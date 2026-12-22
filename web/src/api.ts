@@ -131,6 +131,8 @@ export type Catalog = {
   items: ProfileItem[];
   pieces: Piece[];
   testReward: TitleReward;
+  /** Dia da próxima estreia de cartas (AAAA-MM-DD), ou null. */
+  nextRelease: string | null;
 };
 
 export type PieceKind = "forma" | "destaque" | "moldura" | "estampa" | "disposicao";

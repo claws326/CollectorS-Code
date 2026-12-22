@@ -86,6 +86,8 @@ No [Developer Portal](https://discord.com/developers/applications), crie a aplic
 
 ## 3. Rodar
 
+**Não sabe em que passo está?** `npm run conferir` diz o que já está pronto e qual é o próximo comando. Ele só lê, não muda nada e não mostra nenhuma chave.
+
 Requer Node.js 20.12 ou mais recente.
 
 ```powershell
@@ -161,6 +163,7 @@ O upload monta cada carta (arte + moldura + textos) e a máscara final, envia ao
 | `sticker` | não | ID da figurinha do servidor, usado por `/figurinha`. |
 | `test` | não | `true` = carta só de teste (arte sem licença). Só existe no modo de teste (`npm run start:teste` ou `npm run dev`); com `npm start` ela some do bot e do site. Não precisa de `artist`. **Troque a arte por uma licenciada antes de tirar o `test`.** |
 | `special` | não | `true` = carta especial: não sai em pacote, só é entregue por comando (`npm run carta:entregar`). |
+| `release` | não | Dia da estreia (`"2027-02-08"`). Antes dele, a carta fica escondida de todo mundo. Sem o campo, vale desde já. |
 | `active` | não | `false` tira a carta dos pacotes, do inventory e dos álbuns, sem apagar de quem já tem. |
 
 Para trocar ou renomear raridades, edite `rarities` em `cards.json`; a ordem da lista vai da mais comum para a mais rara. O campo `chance` diz quanto cada raridade sai no pacote em relação às outras (hoje 50, 25, 15, 7 e 3); raridade sem carta ativa não conta, e a chance dela é repartida. O sorteio fica em `src/services/sorteio.ts` e as chances aparecem na tela do pacote.
@@ -297,6 +300,7 @@ catalog/
   images/               artes e máscaras originais (não vai para o Git)
   previews/             prévias das cartas montadas (não vai para o Git)
 scripts/
+  conferir.ts           diz em que passo está a instalação (npm run conferir); passos.ts tem as regras
   numeros.ts            medidas do jogo, sem ID de ninguém (npm run numeros); relatorio.ts monta o texto
   zerar-teste.ts        fim do teste: cópia e zerar (npm run teste:zerar)
   restaurar-teste.ts    volta atrás a partir da cópia (npm run teste:restaurar)
@@ -337,6 +341,7 @@ src/
     backgrounds.ts      ★ lista de fundos prontos
     pecas.ts            ★ peças do perfil: forma, cor, moldura, estampa e disposição
     itens.ts            itens de perfil para quem tem todas as cartas
+    estreia.ts          data de estreia das cartas
     trocas.ts           regras das trocas entre pessoas (desligadas no cards.json)
     vistos.ts           o que a pessoa já viu uma vez (convite, cena, dica)
     cartas-especiais.ts entregar e tirar carta especial, zerar e restaurar

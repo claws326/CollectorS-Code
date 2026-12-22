@@ -1,4 +1,6 @@
 import { getMetrics } from "../src/services/historico.js";
+import { isReleased } from "../src/services/estreia.js";
+import { localDate } from "../src/services/time.js";
 import { readConfig, testFolder } from "../src/services/teste-fechado.js";
 import { readCatalog } from "./comum.js";
 
@@ -6,7 +8,8 @@ import { readCatalog } from "./comum.js";
 export async function buildReport() {
   const config = readConfig();
   const catalog = readCatalog();
-  const cards = catalog.cards.filter((card) => card.active && !card.special);
+  const today = localDate(process.env.PACK_TIME_ZONE || "America/Sao_Paulo");
+  const cards = catalog.cards.filter((card) => card.active && !card.special && isReleased(card, today));
   const m = await getMetrics({
     from: config.inicio,
     to: config.fim,

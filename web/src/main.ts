@@ -9,6 +9,7 @@ import { clearMedia, protectCards } from "./media";
 import { openCompletionScene } from "./cena";
 import { openTargetPicker, progressPanel, saveTarget } from "./progress";
 import { avatarElement } from "./avatar";
+import { forgetOpened, isNew, loadOpened, markOpened } from "./novas";
 import { newPieces, pieceNews, setPieces, setRarityColors } from "./pecas";
 import { profilePage } from "./profile";
 import { saveTradesSetting, tradesPage } from "./trocas";
@@ -205,6 +206,8 @@ async function loadCatalog() {
 /** Cartas que acabaram de sair no pacote: troca a versão bloqueada pela completa. */
 function unlockCards(cards: Card[]) {
   for (const card of cards) state.cardsById.set(card.id, card);
+  // Carta que estreou com a página aberta ainda não está na lista: busca o catálogo de novo.
+  if (cards.some((card) => !state.catalog!.cards.some((entry) => entry.id === card.id))) loadCatalog().then(render).catch(console.error);
   state.catalog!.cards = state.catalog!.cards.map((card) => state.cardsById.get(card.id) ?? card);
 }
 
@@ -223,6 +226,7 @@ async function loadMe() {
   state.owned = new Map(
     state.me.collection.map((entry) => [entry.id, { quantity: entry.quantity, obtainedAt: entry.obtainedAt }]),
   );
+  loadOpened(state.me.user.id, [...state.owned.keys()]);
   state.favorites = new Set(state.me.favorites);
   state.favoriteCounts = new Map(Object.entries(state.me.favoriteCounts));
   // O perfil próprio é carregado de novo (a coleção pode ter mudado).
@@ -447,6 +451,7 @@ function openDeleteDialog() {
     busy = false;
     close();
     state.profiles.clear();
+    forgetOpened();
     clearMedia();
     redraw = () =>
       screenMessage(
@@ -507,7 +512,7 @@ function profileView(view: Extract<View, { name: "profile" }>) {
     albumId: view.albumId,
     highlight: view.highlight,
     onOpenAlbum: (albumId) => goTo({ name: "profile", userId: view.userId, albumId, focusAlbums: true }),
-    onOpenCard: (card) => showDetail(card, state.catalog!.cards.findIndex((entry) => entry.id === card.id) + 1, true),
+    onOpenCard: (card) => showDetail(card, state.catalog!.cards.findIndex((entry) => entry.id === card.id) + 1, { reveal: true }),
     onWatch: (album) => playScene([album]),
     onCustomized: () => {
       const { seen } = state.me!;
@@ -832,7 +837,8 @@ function packPanel() {
     const tick = () => {
       if (new Date(pack.nextResetAt).getTime() > Date.now()) return;
       window.clearInterval(state.countdown);
-      reloadMe();
+      // O dia virou: além do pacote, cartas novas podem ter estreado.
+      Promise.all([loadCatalog(), loadMe()]).then(render).catch(console.error);
     };
     state.countdown = window.setInterval(tick, 30_000);
   }
@@ -841,10 +847,18 @@ function packPanel() {
     "section",
     { class: `pack-panel ${pack.available ? "is-ready" : ""}` },
     el("div", { class: "pack-panel__art" }, el("span", { class: "mini-pack" }, logoSvg())),
-    el("div", { class: "pack-panel__text" }, el("h2", {}, t().dailyPack), text),
+    el("div", { class: "pack-panel__text" }, el("h2", {}, t().dailyPack), text, releaseLine()),
     button,
     chancesDetails(),
   );
+}
+
+/** "Novas cartas em 8 de fevereiro.": só a data, sem contagem. */
+function releaseLine() {
+  const day = state.catalog!.nextRelease;
+  if (!day) return null;
+  const date = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+  return el("p", { class: "muted" }, t().newCardsOn(date));
 }
 
 /** Barra das repetidas. null enquanto o banco não tem os pontos (falta a migração 011). */
@@ -882,9 +896,11 @@ function barPanel() {
       else reloadMe();
       state.profiles.delete(state.me!.user.id);
       render();
-      showDetail(card, state.catalog!.cards.findIndex((entry) => entry.id === card.id) + 1, false, () => {
-        tellNewPieces(before);
-        showOnce();
+      showDetail(card, state.catalog!.cards.findIndex((entry) => entry.id === card.id) + 1, {
+        onClose: () => {
+          tellNewPieces(before);
+          showOnce();
+        },
       });
     },
   });
@@ -1005,17 +1021,21 @@ function grid(catalog: Catalog) {
     return emptyGrid();
   }
 
+  // Ordem da tela: as especiais ficam no fim.
+  const sequence = [...cards.filter(({ card }) => !card.special), ...cards.filter(({ card }) => card.special)];
   const tiles = (list: typeof cards) =>
     list.map(({ card, number }) => {
       const rarity = state.raritiesById.get(card.rarity)!;
       const quantity = state.owned.get(card.id)?.quantity ?? 0;
       const owned = quantity > 0;
+      const fresh = owned && isNew(card.id);
       const tile = el(
         "button",
-        { class: `tile ${owned ? "" : "tile--missing"}`, type: "button", ariaLabel: owned ? card.name : t().missingCard(number) },
+        { class: `tile ${owned ? "" : "tile--missing"}`, type: "button", ariaLabel: fresh ? t().newCardLabel(card.name) : owned ? card.name : t().missingCard(number) },
         cardElement(card, { rarity, owned, interactive: owned }),
         quantity > 1 ? el("span", { class: "tile__count", title: t().youHave(quantity) }, `×${quantity}`) : null,
         state.favorites.has(card.id) ? el("span", { class: "tile__fav", title: t().favorite }, "★") : null,
+        fresh ? el("span", { class: "tile__new", ariaHidden: "true" }, t().newBadge) : null,
         el(
           "span",
           { class: "tile__caption" },
@@ -1024,7 +1044,7 @@ function grid(catalog: Catalog) {
           el("span", { class: "tile__rarity", style: `color:${rarity.color}` }, rarity.symbol),
         ),
       );
-      tile.addEventListener("click", () => showDetail(card, number));
+      tile.addEventListener("click", () => showDetail(card, number, { sequence }));
       return tile;
     });
 
@@ -1042,8 +1062,20 @@ function grid(catalog: Catalog) {
 /**
  * Detalhe da carta. reveal = true mostra a carta mesmo que você não tenha
  * (ex.: aberta no mostruário ou no álbum de outra pessoa).
+ * sequence: cartas da grade, para passar de uma em uma. arrived: veio de outra carta, por este lado.
  */
-function showDetail(card: Card, number: number, reveal = false, onClose?: () => void) {
+type DetailOptions = {
+  reveal?: boolean;
+  onClose?: () => void;
+  sequence?: { card: Card; number: number }[];
+  arrived?: "previous" | "next";
+  /** Alguma carta desta sequência deixou de ser nova: a grade é desenhada de novo ao fechar. */
+  dirty?: boolean;
+};
+
+function showDetail(card: Card, number: number, options: DetailOptions = {}) {
+  const { reveal = false, onClose, sequence } = options;
+  const dirty = (state.owned.has(card.id) && markOpened(card.id)) || Boolean(options.dirty);
   const rarity = state.raritiesById.get(card.rarity)!;
   const entry = state.owned.get(card.id);
   const owned = Boolean(entry);
@@ -1127,10 +1159,30 @@ function showDetail(card: Card, number: number, reveal = false, onClose?: () => 
       : null;
 
   const closeButton = el("button", { class: "icon-button overlay__close", type: "button", ariaLabel: t().close }, "✕");
+  // ‹ › Passar para a carta ao lado, na ordem e no filtro da grade.
+  const position = sequence?.findIndex((entry) => entry.card.id === card.id) ?? -1;
+  const sideButton = (side: "previous" | "next") => {
+    if (!sequence?.[position + (side === "next" ? 1 : -1)]) return null;
+    const label = side === "next" ? t().nextCard : t().previousCard;
+    return el("button", { class: `icon-button detail__side detail__side--${side}`, type: "button", ariaLabel: label, onclick: () => walk(side) }, side === "next" ? "›" : "‹");
+  };
+  const previousButton = sideButton("previous");
+  const nextButton = sideButton("next");
+  const walk = (side: "previous" | "next") => {
+    const target = sequence?.[position + (side === "next" ? 1 : -1)];
+    if (!target) return;
+    leave();
+    overlay.remove();
+    // A carta pode ter mudado com a janela aberta (chegou, por exemplo): usa a versão de agora.
+    showDetail(state.cardsById.get(target.card.id) ?? target.card, target.number, { ...options, dirty, arrived: side });
+  };
+
   const overlay = el(
     "div",
-    { class: "overlay", role: "dialog", ariaModal: "true" },
+    { class: `overlay ${options.arrived ? "is-open" : ""}`, role: "dialog", ariaModal: "true" },
     closeButton,
+    previousButton,
+    nextButton,
     el(
       "div",
       { class: "detail" },
@@ -1155,25 +1207,35 @@ function showDetail(card: Card, number: number, reveal = false, onClose?: () => 
         ),
         el("div", { class: "detail__actions" }, favButton, albumButton, wantButton, tradeButton, favStatus),
         visible && card.holo ? el("p", { class: "muted hint" }, t().holoHint) : null,
+        sequence && sequence.length > 1 ? el("p", { class: "muted detail__position", role: "status" }, t().cardPosition(position + 1, sequence.length)) : null,
       ),
     ),
   );
 
-  const close = () => {
+  const leave = () => {
     stopGyro();
-    onClose?.();
     document.removeEventListener("keydown", onKey);
+  };
+  const close = () => {
+    leave();
+    if (dirty && state.view.name === "inventory") render();
+    onClose?.();
     overlay.classList.add("is-leaving");
     setTimeout(() => overlay.remove(), 220);
   };
-  const onKey = (event: KeyboardEvent) => event.key === "Escape" && close();
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === "Escape") close();
+    if (event.key === "ArrowLeft") walk("previous");
+    if (event.key === "ArrowRight") walk("next");
+  };
 
   closeButton.addEventListener("click", close);
   overlay.addEventListener("click", (event) => event.target === overlay && close());
   document.addEventListener("keydown", onKey);
   document.body.append(overlay);
   requestAnimationFrame(() => overlay.classList.add("is-open"));
-  closeButton.focus();
+  // Ao passar de carta em carta, o foco fica no botão usado.
+  ((options.arrived === "next" ? nextButton : options.arrived === "previous" ? previousButton : null) ?? closeButton).focus();
 }
 
 protectCards();

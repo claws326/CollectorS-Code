@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { env } from "../env.js";
+import { isReleased, nextRelease, todayIn } from "./estreia.js";
 import { parseCatalog, type Album, type ParsedCard, type RenderManifest } from "./catalog-schema.js";
 
 export type { Album, Rarity } from "./catalog-schema.js";
@@ -33,7 +35,7 @@ function readJson(path: string) {
 }
 
 function loadCatalog() {
-  const { rarities, cards: parsed, albums, pointsPerCard, trades } = parseCatalog(readJson(catalogPath), { includeTest: testMode || collaboratorMode });
+  const { rarities, cards: parsed, albums: parsedAlbums, pointsPerCard, trades } = parseCatalog(readJson(catalogPath), { includeTest: testMode || collaboratorMode });
   const manifest: RenderManifest = existsSync(manifestPath)
     ? (readJson(manifestPath) as RenderManifest)
     : { cards: {} };
@@ -84,31 +86,49 @@ function loadCatalog() {
   }
 
   // Álbum de cada carta (o primeiro, se a coleção estiver em mais de um).
+  // A lista de cada álbum é calculada na hora: uma carta entra nele no dia da estreia, sem reiniciar o bot.
+  const byId = new Map(cards.map((card) => [card.id, card]));
   const albumByCard = new Map<string, Album>();
-  for (const album of albums) {
-    for (const id of album.cardIds) if (!albumByCard.has(id)) albumByCard.set(id, album);
-  }
+  const albums: Album[] = parsedAlbums.map(({ cardIds: all, ...rest }) => {
+    const album: Album = {
+      ...rest,
+      get cardIds() {
+        return all.filter((id) => isReleased(byId.get(id)!, today()));
+      },
+    };
+    for (const id of all) if (!albumByCard.has(id)) albumByCard.set(id, album);
+    return album;
+  });
+  // Coleção que ainda vai estrear inteira fica escondida, com nome e tudo.
+  const withCards = new Set(parsedAlbums.filter((album) => album.cardIds.length).map((album) => album.id));
 
   return {
     rarities,
     cards,
-    albums,
+    /** Álbuns à vista hoje. */
+    get albums() {
+      return albums.filter((album) => !withCards.has(album.id) || album.cardIds.length > 0);
+    },
     pointsPerCard,
     trades,
-    byId: new Map(cards.map((card) => [card.id, card])),
-    albumById: new Map(albums.map((album) => [album.id, album])),
+    byId,
     albumByCard,
   };
 }
 
+const today = () => todayIn(env.PACK_TIME_ZONE);
+
 export const catalog = loadCatalog();
+
+/** Dia da próxima estreia de cartas, ou null. */
+export const upcomingRelease = () => nextRelease(catalog.cards.filter((card) => card.active && !card.special), today());
 
 export function getCard(id: string) {
   return catalog.byId.get(id);
 }
 
 export function getAlbum(id: string) {
-  return catalog.albumById.get(id);
+  return catalog.albums.find((album) => album.id === id);
 }
 
 /** Álbum do qual a carta faz parte (ou undefined). */
@@ -121,9 +141,9 @@ export function findCardByName(name: string) {
   return catalog.cards.find((card) => card.name.toLowerCase() === normalized);
 }
 
-/** Carta que qualquer pessoa pode conseguir: ativa e não especial. */
+/** Carta que qualquer pessoa pode conseguir: ativa, não especial e que já estreou. */
 export function isObtainable(card: CatalogCard | undefined): card is CatalogCard {
-  return Boolean(card?.active && !card.special);
+  return Boolean(card?.active && !card.special && isReleased(card, today()));
 }
 
 /** Cartas que saem em pacote e contam no progresso. */

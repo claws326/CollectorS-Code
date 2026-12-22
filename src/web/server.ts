@@ -8,7 +8,7 @@ import { env } from "../env.js";
 import { resolveHolo } from "../holo/efeitos.js";
 import { AlbumError, getSavedAlbums, saveAlbum } from "../services/albums.js";
 import { backgroundPresets } from "../services/backgrounds.js";
-import { activeCards, albumOfCard, catalog, getCard, isObtainable, testMode } from "../services/catalog.js";
+import { activeCards, albumOfCard, catalog, getCard, isObtainable, testMode, upcomingRelease } from "../services/catalog.js";
 import {
   cardsPerPack,
   getCollection,
@@ -441,6 +441,8 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
         pieces,
         /** Título de quem participou do primeiro teste. */
         testReward,
+        /** Dia da próxima estreia (só a data, sem dizer quais cartas), ou null. */
+        nextRelease: upcomingRelease(),
       });
     }
 

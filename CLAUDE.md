@@ -77,6 +77,7 @@ npm run dev       # terminal 1: bot + API na porta 3000
 npm run dev:web   # terminal 2: página com recarga automática em http://localhost:5173
 npm run check     # checagem de tipos
 npm run numeros   # números do jogo, sem dados de ninguém (lê o Supabase)
+npm run conferir   # só lê, mas usa o .env e o Supabase: só o Pedro roda
 npm run teste:zerar | teste:restaurar | teste:esquecer | carta:entregar | carta:desfazer   # mexem no Supabase: só o Pedro roda
 npm test          # testes das regras (testes/); não usa .env, banco nem artes
 ```
@@ -111,6 +112,9 @@ npm run docs:pdf   # gera de novo o PDF a partir de docs/funcionalidades.html (u
 - A pasta `dados-do-teste/` tem IDs de pessoas: não abra, não copie e não tire do `.gitignore`.
 - Com o perfil fechado, `/perfil` e `/colecao` respondem só para a própria pessoa (`src/discord/telas.ts`). Carta especial nunca vai para o canal por esses comandos.
 - `start:colaboradores` só liga com imagem neutra nas cartas de teste: não tire essa trava (`src/services/catalog.ts`).
+- Se uma ação que gasta algo ficar sem resposta, a tela pergunta ao servidor antes de dizer que não deu certo (`isUncertain` em `web/src/api.ts`). Mantenha isso em toda ação nova desse tipo.
+- Carta com `release` no futuro não pode aparecer em nenhuma resposta do servidor. Use `isObtainable` e `activeCards`, nunca `card.active` direto.
+- A 011 está fechada: mudança nova de banco vai em um arquivo novo (012 em diante), e `scripts/conferir.ts` precisa reconhecê-lo.
 - As trocas entre pessoas ficam desligadas (`trades.enabled` no `cards.json`): não ligue sem o Pedro pedir. Sem conversa, lista pública nem notificação. Quem move as cartas é só a função `confirm_trade`, no banco.
 - Peça de perfil que é livre não passa a ser bloqueada. A lista fica em `src/services/pecas.ts`.
 - Nome, cores, cartas, títulos e climas das coleções vêm do `cards.json`; não fixe um tema no código.

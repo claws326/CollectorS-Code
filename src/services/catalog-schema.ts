@@ -102,6 +102,14 @@ const cardSchema = z.object({
    * O Pedro entrega à mão (npm run carta:entregar).
    */
   special: z.boolean().default(false),
+  /**
+   * Dia em que a carta estreia (AAAA-MM-DD, no fuso PACK_TIME_ZONE). Antes dele, ninguém sabe que ela existe.
+   * Sem o campo, a carta vale desde já.
+   */
+  release: z
+    .string()
+    .refine((value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T00:00:00Z`).toJSON()?.slice(0, 10) === value, 'A data de "release" precisa existir e estar no formato AAAA-MM-DD, por exemplo "2027-02-08".')
+    .optional(),
   /** Carta só de teste (arte sem licença): existe apenas no modo de teste (npm run start:teste). */
   test: z.boolean().default(false),
   /**
@@ -209,7 +217,7 @@ const catalogSchema = z
 export type Rarity = z.infer<typeof raritySchema>;
 
 export type Album = z.infer<typeof albumSchema> & {
-  /** Cartas do álbum, na ordem das vagas (ativas, na ordem do catálogo). */
+  /** Cartas do álbum, na ordem das vagas (ativas, na ordem do catálogo). No bot, só as que já estrearam. */
   cardIds: string[];
 };
 export type RawCard = z.infer<typeof cardSchema>;
@@ -231,8 +239,13 @@ export type ParsedCard = Omit<RawCard, "holo" | "holo-type"> & {
 export function parseCatalog(raw: unknown, { includeTest }: { includeTest: boolean }) {
   const parsed = catalogSchema.safeParse(raw);
   if (!parsed.success) {
+    // Nas cartas, diz também o nome: só o número da posição não ajuda a achar.
+    const nameOf = (path: (string | number)[]) => {
+      const card = path[0] === "cards" ? (raw as { cards?: { name?: unknown }[] }).cards?.[Number(path[1])] : undefined;
+      return typeof card?.name === "string" ? ` (${card.name})` : "";
+    };
     const issues = parsed.error.issues
-      .map((issue) => `  • ${issue.path.join(".")}: ${issue.message}`)
+      .map((issue) => `  • ${issue.path.join(".")}${nameOf(issue.path)}: ${issue.message}`)
       .join("\n");
     throw new Error(`catalog/cards.json é inválido:\n${issues}`);
   }

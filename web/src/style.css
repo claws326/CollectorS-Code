@@ -1043,6 +1043,22 @@ button.brand {
 
 /* ---------- Favoritos ---------- */
 
+.tile__new {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 3;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #1b1404;
+  font-size: 12px;
+  font-weight: 800;
+  pointer-events: none;
+}
+.tile__fav + .tile__new {
+  left: 36px;
+}
 .tile__fav {
   position: absolute;
   top: 6px;
@@ -1057,6 +1073,29 @@ button.brand {
   color: var(--gold);
   font-size: 14px;
   pointer-events: none;
+}
+.detail__side {
+  position: fixed;
+  top: 50%;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  font-size: 26px;
+  transform: translateY(-50%);
+}
+.detail__side--previous {
+  left: 12px;
+}
+.detail__side--next {
+  right: 12px;
+}
+@media (max-width: 720px) {
+  /* No celular, as setas ficam embaixo, para não cobrir a carta. */
+  .detail__side {
+    top: auto;
+    bottom: 14px;
+    transform: none;
+  }
 }
 .detail__actions {
   display: flex;

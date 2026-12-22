@@ -187,16 +187,18 @@
   <h3>Tela principal</h3>
   <ul>
     <li><b>Topo:</b> só o logo (volta ao inventory) e a bolinha com a foto (abre o menu). Sem barra de progresso.</li>
-    <li><b>Seus pacotes:</b> quantos a pessoa tem, botão para abrir (o pacote treme, rasga e as cartas viram ao toque), chances de cada raridade e, sem pacotes, o aviso de que o próximo chega amanhã (sem relógio correndo, para não pressionar).</li>
+    <li><b>Seus pacotes:</b> quantos a pessoa tem, botão para abrir (o pacote treme, rasga e as cartas viram ao toque), chances de cada raridade e, sem pacotes, o aviso de que o próximo chega amanhã (sem relógio correndo, para não pressionar). Se houver cartas com data de estreia, uma linha diz só o dia: "Novas cartas em 8 de fevereiro."</li>
     <li><b>Suas repetidas:</b> a barra de pontos e a carta escolhida.</li>
     <li><b>Filtros:</b> por raridade, <b>★ Favoritas</b>, <b>Tenho</b> e <b>Faltam</b>.</li>
-    <li><b>Grade de cartas:</b> cartas que faltam aparecem com um fundo neutro e "?" (<code>???</code>). A arte e a descrição delas nem são enviadas para a página. Selos: <b>×N</b> (quantidade) e <b>★</b> (favorita).</li>
+    <li><b>Grade de cartas:</b> cartas que faltam aparecem com um fundo neutro e "?" (<code>???</code>). A arte e a descrição delas nem são enviadas para a página. Selos: <b>×N</b> (quantidade), <b>★</b> (favorita) e <b>Nova</b> (chegou e ainda não foi aberta). A marca "Nova" fica guardada só no aparelho, por conta.</li>
+    <li><b>Filtro sem resultado:</b> a tela diz por quê e tem um botão que resolve.</li>
   </ul>
   <h3>Detalhe da carta</h3>
   <ul>
     <li>Carta grande com holo que segue o mouse, o toque e o giroscópio do celular.</li>
     <li>Nome, <b>coleção</b> (embaixo do nome), raridade, descrição e <b>artista</b> (embaixo da descrição).</li>
     <li>Quantidade de cópias e data da primeira.</li>
+    <li><b>‹ e ›</b> passam para a carta ao lado, na ordem e no filtro da tela (no teclado, as setas). Embaixo aparece "3 de 15".</li>
     <li><b>☆/★ com o total</b> de pessoas que favoritaram (toggle).</li>
     <li><b>📒 &lt;nome da coleção&gt;:</b> botão com o nome da coleção da carta; abre o álbum dela no seu perfil, com a carta destacada.</li>
   </ul>
@@ -211,6 +213,11 @@
     <tr><td>⚙️ Configurações</td><td>Idioma, quem vê o perfil e apagar os dados.</td></tr>
     <tr><td>Sair</td><td>Só na página web (fora do Discord).</td></tr>
   </table>
+  <h3>Quando a internet cai ou o login vence</h3>
+  <ul>
+    <li>Se a resposta não chega ao abrir um pacote ou usar a barra, a tela <b>pergunta ao servidor</b> antes de dizer algo. Ela diz que deu certo, que nada foi gasto ou, se o servidor não responder, que não sabe e mostra o botão Atualizar.</li>
+    <li>Se o login vence com o app aberto, aparece a tela "Sua entrada venceu", com o botão para entrar de novo.</li>
+  </ul>
   <h3>Idioma (português ou inglês)</h3>
   <ul>
     <li>Toda a interface existe em <b>português (pt-BR)</b> e <b>inglês</b>.</li>
@@ -394,6 +401,7 @@
     <tr><td><code>sticker</code></td><td>não</td><td>ID da figurinha do servidor (para <code>/figurinha</code>).</td></tr>
     <tr><td><code>test</code></td><td>não</td><td><code>true</code> = carta só de teste, com arte sem licença. Só aparece com <code>npm run start:teste</code>, <code>npm run start:colaboradores</code> ou <code>npm run dev</code>. Não precisa de artista.</td></tr>
     <tr><td><code>special</code></td><td>não</td><td><code>true</code> = carta especial: não sai em pacote, só é entregue por comando. Precisa de artista, como as outras.</td></tr>
+    <tr><td><code>release</code></td><td>não</td><td>Dia da estreia, como <code>"2027-02-08"</code>. Antes dele a carta não sai em pacote, não conta em coleção nem prêmio, e o servidor não envia o nome nem a imagem. Vira à meia-noite no fuso <code>PACK_TIME_ZONE</code>, sem reiniciar. Uma coleção em que nada estreou fica escondida. Data errada: o bot não liga e diz qual é a carta. Só serve para expansões: sem o campo, a carta vale desde já.</td></tr>
     <tr><td><code>active</code></td><td>não</td><td><code>false</code> tira dos pacotes, do inventory e dos álbuns, sem apagar de quem já tem.</td></tr>
   </table>
   <h3>Álbuns (<code>albums</code>)</h3>
@@ -463,7 +471,7 @@
     <tr><td><code>pack_log</code></td><td>Histórico só com ID, dia (sem hora) e ação. Some sozinho depois de 90 dias.</td></tr>
     <tr><td><code>pack_log_totals</code></td><td>Totais por dia, sem ID de ninguém.</td></tr>
     <tr><td><code>daily_counts</code></td><td>Contadores por dia (erros de pacote, idioma, tipo de aparelho e outros), sem ID de ninguém.</td></tr>
-    <tr><td><code>trades</code></td><td>Ofertas e trocas: os dois IDs, as duas cartas, o código, a situação e o dia. Some depois de 90 dias. Quem apaga os dados sai daqui também.</td></tr>
+    <tr><td><code>trades</code></td><td>Ofertas e trocas: os dois IDs, as duas cartas, o código, a situação e o dia. Some depois de 90 dias. Quem apaga os dados tem o ID tirado daqui; o registro da outra pessoa continua até os 90 dias.</td></tr>
     <tr><td><code>user_seen</code></td><td>O que a pessoa já viu uma vez: o convite do primeiro pacote, a cena de cada coleção completa e a dica de mostrar o perfil.</td></tr>
     <tr><td><code>open_pack()</code></td><td>Função: abre um pacote, grava as cartas e soma os pontos.</td></tr>
     <tr><td><code>redeem_target()</code></td><td>Função: troca os pontos pela carta escolhida, uma vez só.</td></tr>
@@ -536,6 +544,7 @@
     <tr><td><code>npm run start:colaboradores</code></td><td>Cartas de teste com <b>imagem neutra</b> e 1 pacote por dia. É o modo do teste com artistas e colaboradores.</td></tr>
     <tr><td><code>npm run dev</code></td><td>Inicia em modo desenvolvimento (com as cartas de teste).</td></tr>
     <tr><td><code>npm run build:web</code></td><td>Reconstrói só a página/Activity.</td></tr>
+    <tr><td><code>npm run conferir</code></td><td><b>Por onde começar.</b> Diz o que já está pronto e qual é o próximo passo: banco, imagens e montagem do programa. Só lê: não muda nada e não mostra nenhuma chave.</td></tr>
     <tr><td><code>npm run check</code></td><td>Confere os tipos do bot e da página.</td></tr>
     <tr><td><code>npm run numeros</code></td><td>Mostra as medidas do jogo (seção 11).</td></tr>
     <tr><td><code>npm run teste:zerar</code>, <code>teste:restaurar</code>, <code>teste:esquecer</code></td><td>Fim do teste: zerar, voltar atrás e tirar uma pessoa das cópias (seção 11).</td></tr>
@@ -546,6 +555,7 @@
     <tr><td><code>npm run holo:preview</code></td><td>Gera prévias dos GIFs holográficos.</td></tr>
     <tr><td><code>npm run docs:pdf</code></td><td>Gera de novo este PDF.</td></tr>
   </table>
+  <div class="note">Comandos com opção, como <code>npm run catalog:upload -- --neutras</code>, funcionam com ou sem o <code>--</code> do meio. O PowerShell às vezes o engole, e o comando entende mesmo assim.</div>
   <h3>Activity no Discord (Cloudflare Tunnel)</h3>
   <p>Com o bot rodando, em outro terminal:</p>
   <pre>cloudflared tunnel --url http://localhost:3000</pre>
