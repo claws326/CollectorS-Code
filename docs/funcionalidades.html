@@ -77,7 +77,7 @@
     <li><a href="#pacote">Pacotes e repetidas</a></li>
     <li><a href="#inventory">Inventory (Activity e página web)</a></li>
     <li><a href="#favoritos">Favoritos</a></li>
-    <li><a href="#perfil">Perfil e Display</a></li>
+    <li><a href="#perfil">Perfil</a></li>
     <li><a href="#albuns">Álbuns</a></li>
     <li><a href="#holo">Efeitos holográficos</a></li>
     <li><a href="#catalogo">Catálogo (cards.json)</a></li>
@@ -96,7 +96,7 @@
   <div class="grid2">
     <div class="card"><h4>🤖 Bot no Discord</h4><p>Comandos para abrir pacote, ver coleção, perfis e enviar figurinhas. Cartas holográficas chegam como GIF animado.</p></div>
     <div class="card"><h4>🎒 Inventory</h4><p>Discord Activity (e página web opcional) com todas as cartas, verso neutro nas que faltam, holo interativo e abertura de pacote animada.</p></div>
-    <div class="card"><h4>👤 Perfil</h4><p>Banner, foto e Display (mostruário de uma carta e álbuns), personalizáveis com cores e fundos prontos. Público.</p></div>
+    <div class="card"><h4>👤 Perfil</h4><p>Banner, foto, mostruário com até 3 cartas e álbuns, com cores, fundos, molduras e estampas. Começa fechado.</p></div>
     <div class="card"><h4>🗂️ Catálogo em arquivo</h4><p>Cartas, raridades e álbuns ficam em <code>catalog/cards.json</code>. O banco guarda só imagens e dados dos usuários.</p></div>
   </div>
   <h3>Tecnologias</h3>
@@ -154,8 +154,18 @@
     <li>Para mudar os 10 pontos, edite <code>pointsPerCard</code> no <code>cards.json</code>.</li>
   </ul>
   <h3>Resumo no fim do pacote</h3>
-  <p>Até 3 linhas: quantas cartas novas, a barra das repetidas e a coleção mais perto de completar.</p>
-  <p>O banco guarda o nome de usuário, o apelido e o número do servidor de onde a carta veio. O <b>nome do servidor não é mais gravado</b>. Na Activity, o servidor só é aceito depois que o bot confere que a pessoa é membro dele.</p>
+  <p>Quantas cartas novas, a barra das repetidas, a coleção mais perto de completar e, às vezes, uma estampa que liberou.</p>
+  <h3>Com todas as cartas</h3>
+  <p>A barra cheia passa a liberar <b>itens de perfil</b>, um por vez, em ordem fixa e à vista: o fundo Lua Vermelha, a moldura Escamas e o fundo Maré Alta. A troca só acontece quando a pessoa toca em <b>Pegar item</b>: ela pode guardar as repetidas para as próximas cartas. Entrou carta nova no jogo, a barra volta a valer para cartas.</p>
+  <h3>Primeiros minutos e coleção completa</h3>
+  <ul>
+    <li>Quem entra pela primeira vez já vê o primeiro pacote, na tela toda. A barra das repetidas só aparece depois dele.</li>
+    <li>Depois do primeiro pacote aparece, uma vez só, a pergunta "Qual carta você quer?", com o botão "Escolher depois".</li>
+    <li>Ao completar um álbum, uma cena curta mostra as cartas e o prêmio. Aparece uma vez, dá para pular, e o botão "Ver de novo" fica no álbum. Com o "reduzir movimento" do aparelho, ela começa já no fim.</li>
+  </ul>
+  <h3>Cartas especiais</h3>
+  <p>Carta com <code>"special": true</code> <b>não sai em pacote</b> nem na barra. Só o Pedro entrega, por comando (seção 11). Quem não tem não vê nada dela, a não ser que a dona a coloque no mostruário de um perfil aberto. Ela não conta para completar álbum. No inventory fica no grupo <b>Colaboradores</b>.</p>
+  <p>O banco guarda o nome de usuário e o apelido. O <b>servidor de onde a carta veio não é mais gravado</b>, nem o nome nem o número. Na Activity, o servidor só é usado depois que o bot confere que a pessoa é membro dele.</p>
 </section>
 
 <!-- ================================================================ 4 -->
@@ -182,7 +192,7 @@
   <table>
     <tr><th>Item</th><th>Leva para</th></tr>
     <tr><td>🎒 Inventory</td><td>A tela principal (o logo também volta para ela).</td></tr>
-    <tr><td>👤 Perfil</td><td>Seu perfil (Display e Álbuns).</td></tr>
+    <tr><td>👤 Perfil</td><td>Seu perfil (Mostruário e Álbuns).</td></tr>
     <tr><td>📒 Álbuns</td><td>Seu perfil, já na seção Álbuns.</td></tr>
     <tr><td>🔎 Procurar pessoas</td><td>Busca por nome ou @usuário, só entre quem abriu o perfil.</td></tr>
     <tr><td>⚙️ Configurações</td><td>Idioma, quem vê o perfil e apagar os dados.</td></tr>
@@ -220,12 +230,19 @@
 
 <!-- ================================================================ 6 -->
 <section id="perfil">
-  <h2>6. Perfil e Display</h2>
+  <h2>6. Perfil</h2>
   <p>Todo mundo tem um perfil, e ele <b>começa fechado</b>: ninguém mais vê o perfil, os álbuns nem a coleção, e a pessoa não aparece na busca. Isso vale também para <code>/perfil @pessoa</code> e <code>/colecao @pessoa</code>. Quem quiser abre em <b>⚙️ Configurações → Quem vê meu perfil</b>. Só a dona edita.</p>
+  <h3>Perfil fechado no Discord</h3>
+  <ul>
+    <li>Com o perfil fechado, <code>/perfil</code> e <code>/colecao</code> respondem <b>só para a própria pessoa</b>, com o botão <b>📣 Mostrar no canal</b>. O botão publica daquela vez e não abre o perfil.</li>
+    <li>Pedir o perfil fechado de outra pessoa mostra o aviso só para quem pediu.</li>
+    <li>Carta especial aparece na resposta particular da coleção, nunca na que vai para o canal.</li>
+    <li>O <code>/pacote</code> sempre aparece no canal, com as cartas. O texto da opção "Só eu", nas Configurações, avisa isso.</li>
+  </ul>
   <h3>Título e clima (prêmio por completar)</h3>
   <ul>
     <li>Quem completa um álbum ganha um <b>título</b> para o perfil e, em alguns álbuns, um <b>clima</b> no mostruário (hoje, uma chuva de doces atrás da carta).</li>
-    <li>O prêmio aparece no álbum desde o começo. Só libera com <b>todas as vagas</b> preenchidas: "Em breve" não conta como falta, mas também não libera antes da hora. No modo de teste bastam as cartas que já existem.</li>
+    <li>O prêmio aparece no álbum desde o começo. Só libera com <b>todas as vagas</b> preenchidas: "Em breve" não conta como falta, mas também não libera antes da hora. Nos modos de teste e de colaboradores bastam as cartas que já existem.</li>
     <li>Quem ganhou não perde, mesmo se entrarem cartas novas. O servidor confere tudo.</li>
     <li>Quem está vendo pode <b>parar a chuva</b>, e o "reduzir movimento" do aparelho deixa os doces parados.</li>
   </ul>
@@ -236,21 +253,32 @@
     <li><b>Banner deitado</b> que começa no topo da interface e ocupa toda a largura, sem bordas, indo de 100% a 0% de opacidade de cima para baixo. O logo e a bolinha da foto ficam por cima dele, sem empurrar a página.</li>
     <li><b>Foto:</b> no começo, a do Discord. Pode virar um fundo pronto ou uma cor (com a inicial do nome).</li>
     <li>Nome, @usuário e número de cartas.</li>
-    <li>Botões <b>🎨 Banner</b> e <b>🖼️ Foto</b> (só no próprio perfil).</li>
+    <li>Botão <b>🎨 Personalizar</b> (só no próprio perfil).</li>
   </ul>
   <div class="note warn">Não há envio de imagens. Banner, foto e fundos aceitam apenas <b>cores do seletor RGB</b> ou <b>fundos prontos da plataforma</b> (decisão para evitar moderação de imagens).</div>
-  <p>O perfil tem duas seções, uma embaixo da outra: <b>Display</b> (o mostruário) e <b>Álbuns</b>.</p>
-  <h3>Display (mostruário)</h3>
+  <p>O perfil tem duas seções, uma embaixo da outra: <b>Mostruário</b> e <b>Álbuns</b>.</p>
+  <h3>Mostruário</h3>
   <ul>
-    <li>Um mostruário com <b>uma carta</b> escolhida entre as que a pessoa tem.</li>
-    <li>A carta tem <b>tamanho fixo</b> (não redimensiona), com o holo interativo.</li>
-    <li>O fundo do mostruário pode ser um fundo pronto ou uma cor.</li>
-    <li>Botões: <b>🃏 Escolher/Trocar carta</b> (com busca por nome), <b>🎨 Fundo</b> e <b>Tirar carta</b>.</li>
+    <li>Até <b>3 cartas</b> entre as que a pessoa tem, sobre um fundo pronto ou uma cor.</li>
+    <li>Três disposições: <b>Uma carta</b>, <b>Lado a lado</b> (três do mesmo tamanho) e <b>Pódio</b> (a do meio maior, o padrão). Nenhuma carta fica por cima de outra.</li>
+    <li>Lugar vazio só aparece para a dona, com um "+". Quem visita vê só as cartas.</li>
+    <li>Colocar em um lugar uma carta que já está em outro troca as duas de lugar.</li>
   </ul>
+  <h3>Tela "Personalizar"</h3>
+  <p>Um lugar só para tudo. O perfil de verdade aparece na tela e muda na hora. <b>Nada é salvo até tocar em Salvar</b>; fechar com mudança pergunta "Sair sem salvar?".</p>
+  <table>
+    <tr><th>Aba</th><th>O que muda</th></tr>
+    <tr><td>Mostruário</td><td>Disposição e as cartas de cada lugar, com busca por nome.</td></tr>
+    <tr><td>Fundo</td><td>Fundo do banner e do mostruário (12 prontos ou qualquer cor) e a <b>estampa</b>: Bolinhas, Listras, Ondas, Pegadas, Garras e Estrelas são livres; <b>Lascas</b> libera com 5 cartas diferentes e <b>Constelação</b> com 8.</td></tr>
+    <tr><td>Foto</td><td>Foto do Discord, fundo ou cor; forma (Círculo, Quadrado, Hexágono); moldura (Lisa, Dupla, Pontilhada, Tracejada, Degradê e Brilho são livres; Escamas é prêmio); e 8 cores de destaque, que pintam a moldura, a linha do nome e a barra lateral do <code>/perfil</code>.</td></tr>
+    <tr><td>Título</td><td>Os títulos ganhos. Os que faltam aparecem com o que fazer para ganhar.</td></tr>
+  </table>
+  <p>Item bloqueado aparece com o que falta e dá para ver na prévia, mas não para salvar: o servidor confere. A estampa fica sempre atrás das cartas, e nada nessas peças se mexe. Nada do que já era livre ficou bloqueado.</p>
+  <p>Onde fica: a lista das peças em <code>src/services/pecas.ts</code>, o visual em <code>web/src/pecas.css</code> e <code>web/src/pecas.ts</code>, e a tela em <code>web/src/personalizar.ts</code>.</p>
   <h3>Álbuns</h3>
-  <p>Seção logo abaixo do Display: lista dos álbuns com a capa (no fundo escolhido) e o progresso. Ao abrir um álbum, ele aparece ali mesmo, com o botão "← Álbuns" para voltar à lista. Detalhes na próxima seção.</p>
+  <p>Seção logo abaixo do Mostruário: lista dos álbuns com a capa (no fundo escolhido) e o progresso. Ao abrir um álbum, ele aparece ali mesmo, com o botão "← Álbuns" para voltar à lista. Detalhes na próxima seção.</p>
   <h3>Escolha de fundo</h3>
-  <p>A mesma janela serve para banner, foto, mostruário e álbuns: grade de fundos prontos, opção "Padrão" (ou "Foto do Discord", na foto) e cor personalizada (seletor RGB nativo + campo <code>#rrggbb</code>).</p>
+  <p>As mesmas opções servem para banner, foto e mostruário (na tela Personalizar) e para os álbuns (no botão 🎨 Fundo do álbum): fundos prontos, opção "Padrão" (ou "Foto do Discord", na foto) e cor personalizada (seletor RGB nativo + campo <code>#rrggbb</code>).</p>
 </section>
 
 <!-- ================================================================ 7 -->
@@ -349,7 +377,8 @@
     <tr><td><code>frame</code></td><td>não</td><td><code>borda</code> (padrão), <code>classica</code>, <code>arte-inteira</code> ou <code>nenhuma</code>. Toda carta montada (menos <code>nenhuma</code>) ganha uma faixa diagonal no canto superior esquerdo, na mesma cor da borda e com sombra (parece estar por cima da carta), com o <code>name</code> da carta escrito ao longo dela e centralizado. A faixa brilha como a borda; o texto não.</td></tr>
     <tr><td><code>focus</code></td><td>não</td><td>Parte da arte mantida ao recortar: <code>centro</code> (padrão), <code>topo</code>, <code>base</code> ou <code>auto</code>.</td></tr>
     <tr><td><code>sticker</code></td><td>não</td><td>ID da figurinha do servidor (para <code>/figurinha</code>).</td></tr>
-    <tr><td><code>test</code></td><td>não</td><td><code>true</code> = carta só de teste, com arte sem licença. Só aparece com <code>npm run start:teste</code> (ou <code>npm run dev</code>). Não precisa de artista.</td></tr>
+    <tr><td><code>test</code></td><td>não</td><td><code>true</code> = carta só de teste, com arte sem licença. Só aparece com <code>npm run start:teste</code>, <code>npm run start:colaboradores</code> ou <code>npm run dev</code>. Não precisa de artista.</td></tr>
+    <tr><td><code>special</code></td><td>não</td><td><code>true</code> = carta especial: não sai em pacote, só é entregue por comando. Precisa de artista, como as outras.</td></tr>
     <tr><td><code>active</code></td><td>não</td><td><code>false</code> tira dos pacotes, do inventory e dos álbuns, sem apagar de quem já tem.</td></tr>
   </table>
   <h3>Álbuns (<code>albums</code>)</h3>
@@ -397,16 +426,18 @@
   <p>O Supabase guarda as <b>imagens</b> (Storage, bucket <code>cards</code>, <b>privado</b>: veja a seção 14) e os <b>dados dos usuários</b>. O catálogo fica no projeto. Os GIFs holográficos ficam em cache local (<code>.cache/holo</code>).</p>
   <table>
     <tr><th>Tabela / objeto</th><th>Conteúdo</th></tr>
-    <tr><td><code>user_cards</code></td><td>Uma linha por pessoa + carta: <code>user_id</code>, <code>display_name</code>, <code>card_id</code>, <code>card_count</code> (quantidade), <code>user_name</code>, <code>guild_id</code>, <code>guild_name</code>, datas da primeira e da última cópia.</td></tr>
+    <tr><td><code>user_cards</code></td><td>Uma linha por pessoa + carta: <code>user_id</code>, <code>display_name</code>, <code>card_id</code>, <code>card_count</code> (quantidade), <code>user_name</code>, datas da primeira e da última cópia. As colunas <code>guild_id</code> e <code>guild_name</code> são antigas e não recebem mais nada.</td></tr>
     <tr><td><code>user_daily_pack</code></td><td>Uma linha por pessoa: nomes, dia do último pacote e pacotes guardados.</td></tr>
     <tr><td><code>user_favorites</code></td><td>Favoritos: uma linha por pessoa + carta.</td></tr>
     <tr><td><code>card_favorite_counts</code></td><td>View: quantas pessoas favoritaram cada carta.</td></tr>
     <tr><td><code>user_albums</code></td><td>Arrumação (<code>layout</code>) e fundo (<code>background</code>) de cada álbum, por pessoa.</td></tr>
-    <tr><td><code>user_profiles</code></td><td>Banner, foto, mostruário, título e se o perfil é aberto ou fechado.</td></tr>
+    <tr><td><code>user_profiles</code></td><td>Banner, foto, mostruário (3 cartas), título, peças escolhidas (<code>look</code>) e se o perfil é aberto ou fechado.</td></tr>
     <tr><td><code>user_progress</code></td><td>Pontos das repetidas e a carta escolhida.</td></tr>
-    <tr><td><code>user_rewards</code></td><td>Prêmios ganhos por completar álbuns.</td></tr>
+    <tr><td><code>user_rewards</code></td><td>Prêmios ganhos por completar álbuns e itens de perfil da barra.</td></tr>
     <tr><td><code>pack_log</code></td><td>Histórico só com ID, dia (sem hora) e ação. Some sozinho depois de 90 dias.</td></tr>
     <tr><td><code>pack_log_totals</code></td><td>Totais por dia, sem ID de ninguém.</td></tr>
+    <tr><td><code>daily_counts</code></td><td>Contadores por dia (erros de pacote, idioma, tipo de aparelho e outros), sem ID de ninguém.</td></tr>
+    <tr><td><code>user_seen</code></td><td>O que a pessoa já viu uma vez: o convite do primeiro pacote, a cena de cada coleção completa e a dica de mostrar o perfil.</td></tr>
     <tr><td><code>open_pack()</code></td><td>Função: abre um pacote, grava as cartas e soma os pontos.</td></tr>
     <tr><td><code>redeem_target()</code></td><td>Função: troca os pontos pela carta escolhida, uma vez só.</td></tr>
     <tr><td><code>delete_user_data()</code></td><td>Função: apaga tudo de uma pessoa.</td></tr>
@@ -415,7 +446,21 @@
   </table>
   <p>A coleção é <b>global</b> (a mesma em todos os servidores).</p>
   <h3>Números do jogo</h3>
-  <p><code>npm run numeros</code> mostra, dos últimos 90 dias: quantas pessoas abriram o primeiro pacote, quantas voltaram na segunda semana, pacotes abertos sobre os que podiam abrir, e trocas de pontos. São só contagens, sem dados de ninguém.</p>
+  <p><code>npm run numeros</code> mostra 36 medidas: quantas pessoas abriram o pacote, escolheram uma carta e voltaram na primeira e na segunda semana, erros de pacote, uso do perfil, favoritas e outras, com a meta de cada uma. São só contagens, <b>sem ID</b>. Grupos pequenos aparecem como "menos de 5" quando poderiam indicar alguém.</p>
+  <p>O período do teste fica em <code>dados-do-teste/config.json</code> (criado na primeira vez): <code>inicio</code>, <code>fim</code>, <code>convidados</code> e <code>contas-da-equipe</code> (IDs que ficam fora da conta). O histórico em si fica no Supabase.</p>
+  <p>O aparelho e o idioma são somados e descartados na hora: não ficam ligados a ninguém. Com <code>npm run start:teste</code> os pacotes são livres, então volta, repetidas e tempo até completar não valem. Para medir, use <code>npm run start:colaboradores</code>.</p>
+  <h3>Teste com colaboradores, do começo ao fim</h3>
+  <table>
+    <tr><th>Passo</th><th>Comando</th><th>O que faz</th></tr>
+    <tr><td>1</td><td><code>npm run catalog:upload -- --neutras</code></td><td>Troca a arte das cartas de teste por um desenho neutro. Para voltar às artes de teste, rode o mesmo comando sem <code>--neutras</code>.</td></tr>
+    <tr><td>2</td><td><code>npm run start:colaboradores</code></td><td>Liga com as cartas de teste e o ritmo de verdade: 1 pacote por dia, até 7. Se alguma carta de teste ainda tiver a arte sem licença, <b>não liga</b> e diz qual é.</td></tr>
+    <tr><td>3</td><td><code>npm run numeros</code></td><td>Mostra as medidas do período.</td></tr>
+    <tr><td>4</td><td><code>npm run teste:zerar</code></td><td>Mostra o que seria apagado. Com <code>-- --apagar</code>, guarda o relatório e uma cópia, pede para digitar a confirmação e zera as coleções. Ficam as cartas especiais, o perfil aberto ou fechado e as peças livres.</td></tr>
+    <tr><td>5</td><td><code>npm run teste:restaurar</code></td><td>Desfaz o passo 4 a partir da cópia (com <code>-- --restaurar</code>). Nunca tira nada: se a pessoa ganhou mais depois, fica o maior número. Quem apagou os dados não volta.</td></tr>
+    <tr><td>6</td><td><code>npm run carta:entregar -- &lt;carta&gt; --lista</code></td><td>Entrega uma carta especial a quem está em <code>dados-do-teste/participantes.json</code>, ou a uma pessoa só, com o ID dela no lugar de <code>--lista</code>. <code>npm run carta:desfazer</code> tira.</td></tr>
+  </table>
+  <p>Pare o bot antes dos passos 4 e 5. A lista de participantes é um arquivo assim: <code>{ "aceitaram": ["ID do Discord"] }</code>. A recompensa é igual para todos, por participar, e não é pagamento por arte ou trabalho.</p>
+  <p><b>Cuidado com a pasta <code>dados-do-teste/</code>:</b> ela tem IDs de pessoas. Fica fora do Git e não pode estar no OneDrive, Google Drive ou parecidos. Cada cópia deve ser apagada em até 30 dias; o comando avisa quais venceram. Quem usa "Apagar meus dados" sai também das cópias e da lista. Se a cópia estiver em outro computador, rode lá <code>npm run teste:esquecer -- &lt;ID&gt;</code>.</p>
   <div class="note warn"><b>Antes de abrir ao público:</b> a política de privacidade precisa citar esse histórico (ID, dia e ação, por 90 dias).</div>
   <h3>Instalação e migrações</h3>
   <ul>
@@ -432,7 +477,7 @@
     <tr><td><code>007_favoritos_e_albuns</code></td><td>Favoritos e arrumação dos álbuns.</td></tr>
     <tr><td><code>008_perfil</code></td><td>Perfil (banner, foto, mostruário) e fundo dos álbuns.</td></tr>
     <tr><td><code>009_bucket_privado</code></td><td>Fecha o bucket de imagens (proteção das artes). O <code>npm run catalog:upload</code> também faz isso sozinho.</td></tr>
-    <tr><td><code>011_plataforma</code></td><td>Perfil fechado, apagar dados, histórico, pontos das repetidas, pacotes guardados e prêmios. Não apaga nenhuma carta. Antes de rodá-la, o bot funciona como antes, só sem essas novidades.</td></tr>
+    <tr><td><code>011_plataforma</code></td><td>Perfil fechado, apagar dados, histórico, pontos das repetidas, pacotes guardados, prêmios, peças do perfil, medidas e os comandos do teste. Não apaga nenhuma carta e pode ser rodada de novo. Antes de rodá-la, o bot funciona como antes, só sem essas novidades.</td></tr>
     <tr><td><code>010_ids_das_cartas</code></td><td>Troca a identificação de teste das cartas reais (<code>exemplo-*</code>) por <code>carta-00N</code>, sem perder coleções, favoritos nem álbuns. Rode com o bot parado.</td></tr>
   </table>
 </section>
@@ -461,10 +506,13 @@
     <tr><td><code>npm run build</code></td><td>Limpa <code>dist/</code>, compila o bot e a página.</td></tr>
     <tr><td><code>npm start</code></td><td>Inicia o bot e a página (depois do build), <b>sem as cartas de teste</b>. É o modo do lançamento; o pacote só abre com pelo menos 3 cartas licenciadas.</td></tr>
     <tr><td><code>npm run start:teste</code></td><td>Igual, <b>com as cartas de teste e pacotes sem espera</b>. Use só num servidor fechado, com <code>GUILD_ID</code> preenchido e sem divulgar o endereço.</td></tr>
+    <tr><td><code>npm run start:colaboradores</code></td><td>Cartas de teste com <b>imagem neutra</b> e 1 pacote por dia. É o modo do teste com artistas e colaboradores.</td></tr>
     <tr><td><code>npm run dev</code></td><td>Inicia em modo desenvolvimento (com as cartas de teste).</td></tr>
     <tr><td><code>npm run build:web</code></td><td>Reconstrói só a página/Activity.</td></tr>
     <tr><td><code>npm run check</code></td><td>Confere os tipos do bot e da página.</td></tr>
-    <tr><td><code>npm run numeros</code></td><td>Mostra os números do jogo (seção 11).</td></tr>
+    <tr><td><code>npm run numeros</code></td><td>Mostra as medidas do jogo (seção 11).</td></tr>
+    <tr><td><code>npm run teste:zerar</code>, <code>teste:restaurar</code>, <code>teste:esquecer</code></td><td>Fim do teste: zerar, voltar atrás e tirar uma pessoa das cópias (seção 11).</td></tr>
+    <tr><td><code>npm run carta:entregar</code>, <code>carta:desfazer</code></td><td>Entrega ou tira uma carta especial (seção 11).</td></tr>
     <tr><td><code>npm test</code></td><td>Roda os testes automáticos das regras (sorteio e outras). Não usa o banco nem as artes.</td></tr>
     <tr><td><code>npm run catalog:upload</code></td><td>Monta as cartas (moldura + máscara), envia ao Supabase, deixa o bucket privado e grava <code>catalog/gerado.json</code>. Não envia nada se faltar o artista de alguma carta ativa que não seja de teste.</td></tr>
     <tr><td><code>npm run catalog:examples</code></td><td>Cria cartas de exemplo.</td></tr>

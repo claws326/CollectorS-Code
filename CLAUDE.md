@@ -47,7 +47,7 @@ Documentada no README ("Proteção das artes") e no PDF (seção 14). Não remov
 - **Marca-d'água no Discord:** toda carta enviada pelo bot passa por `src/services/marca.ts`. Nunca anexe a imagem do bucket sem passar por lá.
 - **Artes fora do Git:** `catalog/images/` fica no `.gitignore`. Não tire de lá nem force a inclusão.
 - **Crédito do artista:** o `catalog:upload` recusa cartas ativas sem `artist` (contrato, cláusula 4.1), menos as de teste. Nunca invente um nome para passar.
-- **Cartas de teste:** as com `"test": true` usam arte sem licença e só aparecem no modo de teste. Nunca tire o `test` sem o Pedro confirmar que a arte foi trocada por uma licenciada.
+- **Cartas de teste:** as com `"test": true` usam arte sem licença e só aparecem no modo de teste (e, com imagem neutra, no de colaboradores). Nunca tire o `test` sem o Pedro confirmar que a arte foi trocada por uma licenciada.
 - **Bloqueio de robôs de IA**, `/robots.txt`, cabeçalhos `X-Robots-Tag` (noai/noimageai) e `tdm-reservation`: `src/web/protecao.ts`, aplicados em `src/web/server.ts`. Meta tags em `web/index.html`.
 - O túnel rápido (trycloudflare) não tem painel; as proteções do painel do Cloudflare exigem domínio próprio e túnel nomeado.
 
@@ -67,7 +67,8 @@ Rodar no PowerShell, a partir de `C:\CollectorS\Plataform`.
 ```powershell
 npm run build   # compila o bot (dist/) e a página (web/dist/)
 npm start       # bot + site em http://localhost:3000 (público: sem as cartas de teste)
-npm run start:teste   # igual, com as cartas de teste; só em servidor fechado
+npm run start:teste   # igual, com as cartas de teste e pacotes livres; só em servidor fechado
+npm run start:colaboradores   # cartas de teste com imagem neutra e 1 pacote por dia; recusa ligar se houver arte sem licença
 ```
 
 ### Desenvolvimento
@@ -76,6 +77,7 @@ npm run dev       # terminal 1: bot + API na porta 3000
 npm run dev:web   # terminal 2: página com recarga automática em http://localhost:5173
 npm run check     # checagem de tipos
 npm run numeros   # números do jogo, sem dados de ninguém (lê o Supabase)
+npm run teste:zerar | teste:restaurar | teste:esquecer | carta:entregar | carta:desfazer   # mexem no Supabase: só o Pedro roda
 npm test          # testes das regras (testes/); não usa .env, banco nem artes
 ```
 
@@ -105,7 +107,11 @@ npm run docs:pdf   # gera de novo o PDF a partir de docs/funcionalidades.html (u
 - Público com menores de idade: perfil começa fechado, sem conversa entre desconhecidos, sem pressão para voltar todo dia. Não mude esse padrão.
 - Quem decide pacote, pontos e prêmios é o servidor/banco, nunca a página.
 - `pack_log` guarda só ID, dia e ação. Não acrescente nome, servidor, hora nem IP, e não mostre em tela ou API.
-- Tabela nova com dado de pessoa precisa entrar na função `delete_user_data`.
+- Tabela nova com dado de pessoa precisa entrar na função `delete_user_data` e nas listas de `scripts/zerar-teste.ts`, `reset_collections` e `restore_collections`.
+- A pasta `dados-do-teste/` tem IDs de pessoas: não abra, não copie e não tire do `.gitignore`.
+- Com o perfil fechado, `/perfil` e `/colecao` respondem só para a própria pessoa (`src/discord/telas.ts`). Carta especial nunca vai para o canal por esses comandos.
+- `start:colaboradores` só liga com imagem neutra nas cartas de teste: não tire essa trava (`src/services/catalog.ts`).
+- Peça de perfil que é livre não passa a ser bloqueada. A lista fica em `src/services/pecas.ts`.
 - Nome, cores, cartas, títulos e climas das coleções vêm do `cards.json`; não fixe um tema no código.
 
 ## Outros cuidados

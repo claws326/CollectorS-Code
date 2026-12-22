@@ -710,6 +710,92 @@ begin
 end;
 $$;
 
+-- Voltar atrás depois de zerar ---------------------------------------------------------
+
+-- Só o comando npm run teste:restaurar usa. Junta a cópia com o que existe hoje e nunca tira nada: em cartas,
+-- pontos e pacotes vale o maior número, e no perfil só volta o que está vazio. Quem apagou os dados não volta.
+-- Rodar duas vezes dá o mesmo resultado. p_apply = false apenas conta. Tudo ou nada.
+create or replace function public.restore_collections(p_tables jsonb, p_apply boolean)
+returns table (people integer, cards integer, skipped integer)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_people text[];
+begin
+  if p_apply then
+    lock table public.user_cards, public.user_daily_pack, public.user_progress in exclusive mode;
+  end if;
+
+  -- Zerar mantém a linha de quem já jogou; "Apagar meus dados" remove. Sem a linha, ou com uma mais nova que
+  -- a da cópia (apagou e voltou a jogar), a pessoa fica de fora.
+  select coalesce(array_agg(d.user_id), '{}') into v_people
+    from public.user_daily_pack as d
+    join jsonb_populate_recordset(null::public.user_daily_pack, p_tables -> 'user_daily_pack') as b
+      on b.user_id = d.user_id and d.created_at <= b.created_at + interval '1 second';
+  select count(distinct b.user_id) filter (where b.user_id = any (v_people))::integer,
+         coalesce(sum(b.card_count) filter (where b.user_id = any (v_people)), 0)::integer,
+         count(distinct b.user_id) filter (where b.user_id <> all (v_people))::integer
+    into people, cards, skipped
+    from jsonb_populate_recordset(null::public.user_cards, p_tables -> 'user_cards') as b;
+
+  if p_apply then
+    insert into public.user_cards as c
+      select b.* from jsonb_populate_recordset(null::public.user_cards, p_tables -> 'user_cards') as b where b.user_id = any (v_people)
+      on conflict (user_id, card_id) do update
+        set card_count = greatest(c.card_count, excluded.card_count),
+            first_obtained_at = least(c.first_obtained_at, excluded.first_obtained_at);
+    insert into public.user_favorites
+      select b.* from jsonb_populate_recordset(null::public.user_favorites, p_tables -> 'user_favorites') as b where b.user_id = any (v_people)
+      on conflict do nothing;
+    insert into public.user_progress as g
+      select b.* from jsonb_populate_recordset(null::public.user_progress, p_tables -> 'user_progress') as b where b.user_id = any (v_people)
+      on conflict (user_id) do update
+        set points = greatest(g.points, excluded.points), target_card_id = coalesce(g.target_card_id, excluded.target_card_id);
+    -- Carta escolhida que a pessoa já tem de novo deixa de ser a escolhida.
+    update public.user_progress as g set target_card_id = null
+     where g.user_id = any (v_people)
+       and exists (select 1 from public.user_cards as c where c.user_id = g.user_id and c.card_id = g.target_card_id);
+    insert into public.user_rewards
+      select b.* from jsonb_populate_recordset(null::public.user_rewards, p_tables -> 'user_rewards') as b where b.user_id = any (v_people)
+      on conflict do nothing;
+    insert into public.user_seen
+      select b.* from jsonb_populate_recordset(null::public.user_seen, p_tables -> 'user_seen') as b where b.user_id = any (v_people)
+      on conflict do nothing;
+    update public.user_daily_pack as d
+       set pack_stock = greatest(d.pack_stock, b.pack_stock), last_pack_day = greatest(d.last_pack_day, b.last_pack_day)
+      from jsonb_populate_recordset(null::public.user_daily_pack, p_tables -> 'user_daily_pack') as b
+     where d.user_id = b.user_id and d.user_id = any (v_people);
+    -- Aberto ou fechado não muda: vale a escolha de hoje.
+    update public.user_profiles as p
+       set title_id = coalesce(p.title_id, b.title_id),
+           look = jsonb_strip_nulls(b.look) || jsonb_strip_nulls(p.look),
+           banner = coalesce(p.banner, b.banner),
+           avatar = coalesce(p.avatar, b.avatar),
+           showcase_background = coalesce(p.showcase_background, b.showcase_background),
+           showcase_card_id = coalesce(p.showcase_card_id, case when b.showcase_card_id <> coalesce(p.showcase_left_id, '') and b.showcase_card_id <> coalesce(p.showcase_right_id, '') then b.showcase_card_id end),
+           showcase_left_id = coalesce(p.showcase_left_id, case when b.showcase_left_id <> coalesce(p.showcase_card_id, '') and b.showcase_left_id <> coalesce(p.showcase_right_id, '') then b.showcase_left_id end),
+           showcase_right_id = coalesce(p.showcase_right_id, case when b.showcase_right_id <> coalesce(p.showcase_card_id, '') and b.showcase_right_id <> coalesce(p.showcase_left_id, '') then b.showcase_right_id end)
+      from jsonb_populate_recordset(null::public.user_profiles, p_tables -> 'user_profiles') as b
+     where p.user_id = b.user_id and p.user_id = any (v_people);
+    update public.user_albums as a set background = b.background
+      from jsonb_populate_recordset(null::public.user_albums, p_tables -> 'user_albums') as b
+     where a.user_id = b.user_id and a.user_id = any (v_people) and a.album_id = b.album_id and a.background is null;
+    insert into public.pack_log overriding system value
+      select b.* from jsonb_populate_recordset(null::public.pack_log, p_tables -> 'pack_log') as b where b.user_id = any (v_people)
+      on conflict do nothing;
+    insert into public.pack_log_totals as t
+      select b.* from jsonb_populate_recordset(null::public.pack_log_totals, p_tables -> 'pack_log_totals') as b
+      on conflict (day, action) do update set total = greatest(t.total, excluded.total);
+    insert into public.daily_counts as t
+      select b.* from jsonb_populate_recordset(null::public.daily_counts, p_tables -> 'daily_counts') as b
+      on conflict (day, name) do update set total = greatest(t.total, excluded.total);
+  end if;
+  return next;
+end;
+$$;
+
 -- Limpeza e números do histórico ------------------------------------------------------
 
 -- Registra que a pessoa abriu a plataforma: no máximo uma linha por dia, sem hora.
@@ -902,6 +988,7 @@ revoke all on function
   public.grant_card(text, text),
   public.revoke_card(text, text),
   public.reset_collections(text, text[], boolean, integer, text[]),
+  public.restore_collections(jsonb, boolean),
   public.clean_pack_log(text),
   public.count_events(text, jsonb),
   public.app_metrics(text, date, date, text[], integer, text[])
@@ -917,6 +1004,7 @@ grant execute on function
   public.grant_card(text, text),
   public.revoke_card(text, text),
   public.reset_collections(text, text[], boolean, integer, text[]),
+  public.restore_collections(jsonb, boolean),
   public.clean_pack_log(text),
   public.count_events(text, jsonb),
   public.app_metrics(text, date, date, text[], integer, text[])

@@ -95,7 +95,8 @@ export function openCustomize(options: CustomizeOptions) {
   const saveButton = el("button", { class: "button button--primary", type: "button", onclick: () => void save() }, t().save);
 
   function drawFoot() {
-    const locked = chosen().some((piece) => piece && isLocked(piece));
+    // Peça que já estava salva não trava, mesmo que tenha voltado a ficar bloqueada.
+    const locked = chosen().some((piece) => piece && isLocked(piece) && data.profile.look[piece.kind] !== piece.id);
     status.textContent = locked ? t().lockedChosen : "";
     saveButton.disabled = busy || locked || !isDirty();
     foot.replaceChildren(status, cancelButton, saveButton);

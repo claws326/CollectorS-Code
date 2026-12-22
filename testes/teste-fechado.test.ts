@@ -20,7 +20,7 @@ test("teste fechado: quem pede para sair some da lista e das cópias", () => {
   assert.equal(readConfig().fim, null);
   writeFileSync(join(folder, "participantes.json"), JSON.stringify({ aceitaram: ["10", "20", "10"] }));
   assert.deepEqual(readParticipants(), ["10", "20"]);
-  const { path, deleteBy } = saveBackup({ user_cards: [{ user_id: "10" }, { user_id: "20" }], user_seen: [] }, new Date("2027-01-01T12:00:00Z"));
+  const { path, deleteBy } = saveBackup("banco", { user_cards: [{ user_id: "10" }, { user_id: "20" }], user_seen: [] }, new Date("2027-01-01T12:00:00Z"));
   assert.equal(deleteBy, "2027-01-31");
 
   assert.deepEqual(forgetPerson("10"), { changed: 2, failed: [] });

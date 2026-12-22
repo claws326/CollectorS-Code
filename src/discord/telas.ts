@@ -79,6 +79,8 @@ export async function collectionMessage(lang: Lang, target: User, page: number, 
   // Carta especial só aparece para a própria pessoa.
   const entries = (await getCollection(target.id)).filter((entry) => isPrivate || !entry.card.special);
   const total = activeCards().length;
+  // A lista do canal não tem as especiais, então pode ter menos páginas.
+  const publicPages = Math.max(1, Math.ceil(entries.filter((entry) => !entry.card.special).length / pageSize));
   if (!entries.length) return { content: t.noCards(`${target}`), allowedMentions: { users: [] } };
 
   const pageCount = Math.ceil(entries.length / pageSize);
@@ -108,7 +110,7 @@ export async function collectionMessage(lang: Lang, target: User, page: number, 
     ),
     files: files.filter((file) => file !== null),
     // O Discord aceita no máximo 5 linhas de botões.
-    components: isPrivate ? [...rows.slice(0, 4), showButton(lang, `mostrar/colecao/${page}`)] : rows,
+    components: isPrivate ? [...rows.slice(0, 4), showButton(lang, `mostrar/colecao/${Math.min(page, publicPages)}`)] : rows,
     allowedMentions: { users: [] },
   };
 }

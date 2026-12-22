@@ -1,6 +1,7 @@
 import { env } from "../env.js";
 import { isMissing, NotReadyError } from "./banco.js";
 import { earnedPieces } from "./pecas.js";
+import type { Backup } from "./teste-fechado.js";
 import { supabase } from "./supabase.js";
 
 // Carta especial ("special": true no catálogo): não sai em pacote, e o Pedro entrega à mão
@@ -41,4 +42,11 @@ export async function resetCollections(options: { keep: string[]; apply: boolean
   });
   if (error) throw isMissing(error) ? new NotReadyError() : error;
   return (Array.isArray(data) ? data[0] : data) as ResetCounts;
+}
+
+/** Junta a cópia de segurança com o que existe hoje, sem tirar nada. apply: false só conta. */
+export async function restoreCollections(tables: Backup["tabelas"], apply: boolean) {
+  const { data, error } = await supabase.rpc("restore_collections", { p_tables: tables, p_apply: apply });
+  if (error) throw isMissing(error) ? new NotReadyError() : error;
+  return (Array.isArray(data) ? data[0] : data) as { people: number; cards: number; skipped: number };
 }

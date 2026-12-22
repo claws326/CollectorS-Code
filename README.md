@@ -15,14 +15,18 @@ Documentação completa das funcionalidades: **`CollectorS - Funcionalidades.pdf
 | `/figurinha carta:<nome>` | Envia a figurinha vinculada a uma carta que a pessoa já tem. |
 | `/apagar-dados` | Apaga tudo o que a plataforma guarda de quem usou o comando, depois de confirmar. |
 | `/inventory` | Abre a **Activity**: inventory com o verso neutro das cartas que faltam, quantidade de cada carta, favoritos, holo que segue o mouse/toque/giroscópio, abertura do pacote animada e o **perfil**. |
-| `/perfil [usuario]` | Mostra o perfil de alguém no Discord: carta em destaque, progresso da coleção e dos álbuns. |
+| `/perfil [usuario]` | Mostra o perfil de alguém no Discord: carta em destaque, progresso da coleção e dos álbuns. Com o perfil fechado, `/perfil` e `/colecao` respondem só para a própria pessoa, com o botão **📣 Mostrar no canal**. |
 | Página web | O mesmo inventory fora do Discord, com login pelo Discord (opcional, via `PUBLIC_URL`). |
 
 **Pacotes e repetidas:** cada pessoa ganha 1 pacote por dia, e eles se acumulam até 7. Carta repetida vale 1 ponto, e 10 pontos (`pointsPerCard` no `cards.json`) dão uma carta escolhida entre as que faltam.
 
 **Privacidade:** o perfil começa fechado e fora da busca. Em **⚙️ Configurações** dá para abrir o perfil e apagar os próprios dados.
 
-**Prêmios:** completar um álbum libera um título e, se o álbum tiver `weather`, um clima no mostruário (`reward-title`, `reward-title-en` e `weather` no `cards.json`).
+**Prêmios:** completar um álbum libera um título e, se o álbum tiver `weather`, um clima no mostruário (`reward-title`, `reward-title-en` e `weather` no `cards.json`). Com todas as cartas, a barra das repetidas libera três itens de perfil (`src/services/itens.ts`).
+
+**Cartas especiais:** `"special": true` no `cards.json`. Não saem em pacote; são entregues com `npm run carta:entregar`, e quem não tem não vê nada delas.
+
+**Teste com colaboradores:** `npm run start:colaboradores` liga com as cartas de teste em imagem neutra (`npm run catalog:upload -- --neutras`) e 1 pacote por dia. Ele se recusa a ligar se alguma carta de teste ainda tiver a arte sem licença. No fim: `npm run teste:zerar` (faz cópia e zera), `npm run teste:restaurar` (volta atrás) e `npm run carta:entregar`. Os arquivos ficam em `dados-do-teste/`, fora do Git. O passo a passo está na seção 11 do PDF.
 
 **Embeds do mesmo tamanho:** toda carta aparece no Discord em uma embed com a mesma largura e a mesma altura. A descrição ocupa sempre 2 linhas; se for maior, termina com "…" e o texto completo fica no inventory. Para mudar, veja `descriptionLines` em `src/discord/commands/helpers.ts` e `embedImageWidth` em `src/services/marca.ts`.
 
@@ -30,10 +34,12 @@ Documentação completa das funcionalidades: **`CollectorS - Funcionalidades.pdf
 
 **Favoritos:** cada pessoa tem sua lista, sem limite. A ⭐ marca e desmarca (clicar de novo tira dos favoritos), e o número ao lado é quantas pessoas favoritaram a carta. Só dá para favoritar cartas que você tem.
 
-**Perfil:** aberto pela bolinha com a foto, no canto do inventory (menu com Inventory, Perfil, Álbuns, Procurar pessoas e Configurações). Tem um banner deitado que vai de 100% a 0% de opacidade de cima para baixo e a foto (no começo, a do Discord). Banner e foto podem ser trocados por um **fundo pronto** da plataforma ou uma **cor** do seletor RGB; não há envio de imagens. Qualquer pessoa pode ver o perfil das outras (pelo **🔎 Procurar pessoas** ou pelo `/perfil`), mas só a dona edita.
+**Perfil:** aberto pela bolinha com a foto, no canto do inventory (menu com Inventory, Perfil, Álbuns, Procurar pessoas e Configurações). Começa fechado; quem abre pode ser visto pelos outros (pelo **🔎 Procurar pessoas** ou pelo `/perfil`), mas só a dona edita. Não há envio de imagens.
+
+O botão **🎨 Personalizar** abre uma tela só, com o perfil mudando na hora e nada salvo até tocar em **Salvar**: disposição e cartas do mostruário, fundo e estampa, forma, moldura e cor de destaque da foto, e título. As peças ficam em `src/services/pecas.ts` (lista) e `web/src/pecas.css` (visual).
 
 O perfil tem duas seções, uma embaixo da outra:
-- **Display:** um mostruário com uma carta escolhida entre as que a pessoa tem, em tamanho fixo, sobre um fundo pronto ou uma cor.
+- **Mostruário:** até 3 cartas entre as que a pessoa tem (uma carta, lado a lado ou pódio), sobre um fundo pronto ou uma cor.
 - **Álbuns:** coleções menores, com um número fixo de vagas, definidas no `cards.json` (veja abaixo). Em **✏️ Arrumar**, a pessoa arrasta as cartas para mudar de lugar e puxa o canto ↘ para mudar o tamanho; em **🎨 Fundo**, escolhe o fundo da página. A página do álbum ocupa a largura do perfil (proporção 4:3), nada fica por cima das cartas, e tudo fica salvo na conta e se ajusta a qualquer tela.
 
 Os fundos prontos ficam em `src/services/backgrounds.ts` (lista) e `web/src/backgrounds.css` (visual, classe `.bg--<id>`).
@@ -45,7 +51,7 @@ O pacote sempre traz cartas que a pessoa ainda não tem. Quando sobram menos de 
 - **Catálogo** (nome, raridade, arte, máscara, figurinha): arquivo [`catalog/cards.json`](catalog/cards.json), versionado com o código.
 - **Supabase** guarda só:
   - **imagens** das cartas e das máscaras holográficas (Storage, bucket `cards`, **privado**);
-  - **dados dos usuários**: cartas obtidas com a quantidade (`user_cards`), usuários com o dia do último pacote (`user_daily_pack`), favoritos (`user_favorites`), a arrumação e o fundo de cada álbum (`user_albums`) e o perfil (`user_profiles`).
+  - **dados dos usuários**: cartas obtidas com a quantidade (`user_cards`), usuários com o dia do último pacote (`user_daily_pack`), favoritos (`user_favorites`), a arrumação e o fundo de cada álbum (`user_albums`), o perfil (`user_profiles`), pontos (`user_progress`), prêmios (`user_rewards`), o que já viu uma vez (`user_seen`) e um histórico de 90 dias só com ID, dia e ação (`pack_log`). O servidor de onde a carta veio não é mais gravado.
 
 Os GIFs holográficos são gerados pelo bot e ficam em cache local (`.cache/holo`), não no banco.
 
@@ -60,7 +66,7 @@ Um cuidado: projetos gratuitos **pausam depois de uma semana sem uso**. Com o bo
 1. Crie um projeto em <https://supabase.com>.
 2. Abra o **SQL Editor** e execute [`supabase/schema.sql`](supabase/schema.sql). Ele cria as tabelas, a função `claim_daily_pack` e o bucket **privado** `cards` (veja [Proteção das artes](#proteção-das-artes)).
    - Já usava a versão antiga (com a tabela `cards` no banco)? Rode [`supabase/migrations/002_catalogo_em_arquivo.sql`](supabase/migrations/002_catalogo_em_arquivo.sql). O início do arquivo tem uma consulta que exporta suas cartas no formato do `cards.json`.
-   - Projeto já existente? Rode também, em ordem, `004_quantidade_e_nomes.sql` (quantidade em `card_count`, nomes e servidor; já inclui a `003`) e `005_tabela_users.sql` (troca `daily_pack_claims` pela tabela `users`) e `006_renomear_user_daily_pack.sql` (renomeia `users` para `user_daily_pack`) e `007_favoritos_e_albuns.sql` (favoritos e arrumação dos álbuns) e `008_perfil.sql` (perfil e fundo dos álbuns) e `009_bucket_privado.sql` (fecha o bucket de imagens; o `npm run catalog:upload` também faz isso sozinho) e `010_ids_das_cartas.sql` (troca a identificação de teste das cartas reais, `exemplo-*`, por `carta-00N`; rode com o bot parado) e `011_plataforma.sql` (perfil fechado, apagar dados, histórico, pontos, pacotes guardados e prêmios; não apaga cartas, e o bot funciona sem ela, só sem essas novidades).
+   - Projeto já existente? Rode também, em ordem, `004_quantidade_e_nomes.sql` (quantidade em `card_count`, nomes e servidor; já inclui a `003`) e `005_tabela_users.sql` (troca `daily_pack_claims` pela tabela `users`) e `006_renomear_user_daily_pack.sql` (renomeia `users` para `user_daily_pack`) e `007_favoritos_e_albuns.sql` (favoritos e arrumação dos álbuns) e `008_perfil.sql` (perfil e fundo dos álbuns) e `009_bucket_privado.sql` (fecha o bucket de imagens; o `npm run catalog:upload` também faz isso sozinho) e `010_ids_das_cartas.sql` (troca a identificação de teste das cartas reais, `exemplo-*`, por `carta-00N`; rode com o bot parado) e `011_plataforma.sql` (perfil fechado, apagar dados, histórico, pontos, pacotes guardados, prêmios, peças do perfil, medidas e comandos do teste; não apaga cartas, e o bot funciona sem ela, só sem essas novidades).
 3. Em **Project Settings → API**, copie a **Project URL** e a chave **service_role** para o `.env`.
 
 A chave `service_role` ignora as políticas RLS: deixe-a só no `.env` do servidor, nunca no navegador nem no repositório.
@@ -152,6 +158,7 @@ O upload monta cada carta (arte + moldura + textos) e a máscara final, envia ao
 | `holo-type` | não | Efeito(s) holográfico(s), como classes de CSS: `"ouro"`, `"galaxia purpurina"`, `"brasa intenso"`. Sem ele, vale o `holo-type` da raridade (ou `arco-iris`). **Ignorado se o holo estiver desligado.** Veja a lista abaixo. |
 | `sticker` | não | ID da figurinha do servidor, usado por `/figurinha`. |
 | `test` | não | `true` = carta só de teste (arte sem licença). Só existe no modo de teste (`npm run start:teste` ou `npm run dev`); com `npm start` ela some do bot e do site. Não precisa de `artist`. **Troque a arte por uma licenciada antes de tirar o `test`.** |
+| `special` | não | `true` = carta especial: não sai em pacote, só é entregue por comando (`npm run carta:entregar`). |
 | `active` | não | `false` tira a carta dos pacotes, do inventory e dos álbuns, sem apagar de quem já tem. |
 
 Para trocar ou renomear raridades, edite `rarities` em `cards.json`; a ordem da lista vai da mais comum para a mais rara. O campo `chance` diz quanto cada raridade sai no pacote em relação às outras (hoje 50, 25, 15, 7 e 3); raridade sem carta ativa não conta, e a chance dela é repartida. O sorteio fica em `src/services/sorteio.ts` e as chances aparecem na tela do pacote.
@@ -288,7 +295,11 @@ catalog/
   images/               artes e máscaras originais (não vai para o Git)
   previews/             prévias das cartas montadas (não vai para o Git)
 scripts/
-  numeros.ts            números do jogo, sem dados de ninguém (npm run numeros)
+  numeros.ts            medidas do jogo, sem ID de ninguém (npm run numeros); relatorio.ts monta o texto
+  zerar-teste.ts        fim do teste: cópia e zerar (npm run teste:zerar)
+  restaurar-teste.ts    volta atrás a partir da cópia (npm run teste:restaurar)
+  entregar-carta.ts     entrega ou tira carta especial (npm run carta:entregar / carta:desfazer)
+  esquecer-pessoa.ts    tira uma pessoa das cópias (npm run teste:esquecer)
   gerar-exemplos.ts     cria cartas de exemplo
   enviar-imagens.ts     monta as cartas, envia ao Supabase e grava gerado.json
   holo-preview.ts       pré-visualiza os efeitos holográficos (GIF)
@@ -302,8 +313,9 @@ src/
     camadas.ts          peças usadas pelos efeitos do GIF
     render.ts           gera o GIF a partir dos efeitos
   discord/commands/     /pacote, /colecao, /figurinha, /inventory, /perfil
+  discord/telas.ts      mensagens do /perfil e do /colecao, e quem pode vê-las
   discord/texto.ts      quebra e corte dos textos, para as embeds terem o mesmo tamanho
-  discord/responders/   botões "Abrir inventory", ⭐ favoritar e 📒 ver álbum
+  discord/responders/   botões "Abrir inventory", ⭐ favoritar, 📒 ver álbum e 📣 mostrar no canal
   services/
     catalog-schema.ts   formato do cards.json
     catalog.ts          leitura do catálogo e das cartas montadas
@@ -321,6 +333,11 @@ src/
     albums.ts           arrumação e fundo dos álbuns de cada pessoa
     profile.ts          perfil (banner, foto, mostruário) e busca de pessoas
     backgrounds.ts      ★ lista de fundos prontos
+    pecas.ts            ★ peças do perfil: forma, cor, moldura, estampa e disposição
+    itens.ts            itens de perfil para quem tem todas as cartas
+    vistos.ts           o que a pessoa já viu uma vez (convite, cena, dica)
+    cartas-especiais.ts entregar e tirar carta especial, zerar e restaurar
+    teste-fechado.ts    arquivos da pasta dados-do-teste (período, participantes, cópias)
     marca.ts            cópia pequena com marca-d'água para o Discord e largura das embeds
     holo.ts             busca as imagens e guarda o GIF holográfico em cache
     entry-point.ts      mantém o comando de entrada da Activity
@@ -334,7 +351,10 @@ supabase/
   schema.sql            tabelas, função e bucket (privado)
   migrations/           mudanças para projetos que já existem (rodar em ordem)
 web/                    página do inventory / Activity (Vite + TypeScript)
-  src/profile.ts        perfil: banner, foto e Display (Cards e Álbuns)
+  src/profile.ts        perfil: banner, foto, mostruário e álbuns
+  src/personalizar.ts   tela "Personalizar", com a prévia
+  src/pecas.ts, .css    ★ visual das peças do perfil
+  src/cena.ts, .css     cena de coleção completa
   src/media.ts          carrega e desenha as cartas, sem link para salvar
   src/album.ts          página do álbum e arrumação (arrastar/tamanho)
   src/backgrounds.css   ★ visual dos fundos prontos (.bg--<id>)

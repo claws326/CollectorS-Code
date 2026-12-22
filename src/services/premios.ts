@@ -1,5 +1,5 @@
 import { isMissing } from "./banco.js";
-import { catalog, testMode, type Album } from "./catalog.js";
+import { catalog, collaboratorMode, testMode, type Album } from "./catalog.js";
 import { supabase } from "./supabase.js";
 
 // Prêmios por completar uma coleção: um título para o perfil e, se o álbum tiver "weather", um clima
@@ -20,7 +20,7 @@ export function rewardTitle(album: Album) {
  * No modo de teste bastam as cartas que já existem, para dar para ver o prêmio.
  */
 export function isComplete(album: Album, owned: { has(id: string): boolean }) {
-  if (!album.cardIds.length || (!testMode && album.cardIds.length < album.size)) return false;
+  if (!album.cardIds.length || (!testMode && !collaboratorMode && album.cardIds.length < album.size)) return false;
   return album.cardIds.every((id) => owned.has(id));
 }
 

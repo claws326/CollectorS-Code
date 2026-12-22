@@ -81,12 +81,13 @@ export function deleteParticipants() {
   rmSync(join(testFolder(), "participantes.json"), { force: true });
 }
 
-export type Backup = { criadaEm: string; apagarAte: string; tabelas: Record<string, Record<string, unknown>[]> };
+export type Backup = { /** Projeto do Supabase de onde veio. */ banco: string; criadaEm: string; apagarAte: string; tabelas: Record<string, Record<string, unknown>[]> };
 
 /** Grava a cópia e confere relendo o arquivo. Lança se algo não bater. */
-export function saveBackup(tables: Backup["tabelas"], now = new Date()) {
+export function saveBackup(banco: string, tables: Backup["tabelas"], now = new Date()) {
   const name = `copia-${now.toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`;
   const backup: Backup = {
+    banco,
     criadaEm: now.toISOString(),
     apagarAte: new Date(now.getTime() + backupDays * 86_400_000).toISOString().slice(0, 10),
     tabelas: tables,
@@ -100,6 +101,10 @@ export function saveBackup(tables: Backup["tabelas"], now = new Date()) {
 }
 
 const backupNames = () => (existsSync(testFolder()) ? readdirSync(testFolder()).filter((name) => /^copia-.*\.json$/.test(name)) : []);
+
+/** Nomes das cópias, da mais antiga para a mais nova. */
+export const listBackups = () => backupNames().sort();
+export const readBackup = (name: string) => readJson(name) as Backup;
 
 /** Cópias que já passaram do prazo de 30 dias. */
 export function expiredBackups(today = new Date().toISOString().slice(0, 10)) {

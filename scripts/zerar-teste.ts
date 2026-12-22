@@ -80,7 +80,7 @@ try {
 }
 let backup: ReturnType<typeof saveBackup>;
 try {
-  backup = saveBackup(saved);
+  backup = saveBackup(environment, saved);
 } catch (error) {
   stop(`Não consegui gravar a cópia. Nada foi mudado. (${(error as Error).message})`);
 }
@@ -98,5 +98,6 @@ const [year, month, date] = backup.deleteBy.split("-");
 console.log(`
 ✓ Coleções zeradas.
 ⚠ A cópia tem dados de pessoas. Apague o arquivo até ${date}/${month}/${year} (${backupDays} dias).
+Para voltar atrás: npm run teste:restaurar
 Próximo passo: npm run carta:entregar -- <código da carta> --lista`);
 process.exit(0);

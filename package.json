@@ -14,6 +14,7 @@
     "start:colaboradores": "node --env-file=.env ./dist/index.js --colaboradores",
     "check": "tsc --noEmit && tsc --noEmit -p web",
     "teste:zerar": "tsx --env-file=.env ./scripts/zerar-teste.ts",
+    "teste:restaurar": "tsx --env-file=.env ./scripts/restaurar-teste.ts",
     "teste:esquecer": "tsx ./scripts/esquecer-pessoa.ts",
     "carta:entregar": "tsx --env-file=.env ./scripts/entregar-carta.ts",
     "carta:desfazer": "tsx --env-file=.env ./scripts/entregar-carta.ts --desfazer",
