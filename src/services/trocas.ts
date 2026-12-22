@@ -135,21 +135,22 @@ export async function getTrades(userId: string) {
   };
 }
 
-/** Uma proposta espera a resposta desta pessoa? Só para o aviso da tela principal. */
-export async function hasPendingTrade(userId: string) {
-  if (!tradesEnabled()) return false;
+/** Aviso da tela principal: uma proposta espera "resposta", ou a proposta da pessoa teve "resultado". null = trocas desligadas. */
+export async function tradeNotice(userId: string) {
+  if (!tradesEnabled()) return null;
+  if (!(await setting(userId))) return { on: false, notice: null };
   const { data, error } = await supabase
     .from("trades")
-    .select("id")
-    .eq("from_id", userId)
-    .eq("status", "proposta")
-    .gt("expires_at", new Date().toISOString())
-    .limit(1);
-  if (error) {
-    if (isMissing(error)) return false;
-    throw error;
-  }
-  return data.length > 0;
+    .select("from_id, status, expires_at, to_seen")
+    .or(`from_id.eq.${userId},to_id.eq.${userId}`)
+    .order("id", { ascending: false })
+    .limit(40);
+  if (error) throw error;
+  const rows = data as unknown as Pick<TradeRow, "from_id" | "status" | "expires_at" | "to_seen">[];
+  const alive = (row: (typeof rows)[number]) => row.expires_at !== null && Date.parse(row.expires_at) > Date.now();
+  if (rows.some((row) => row.from_id === userId && row.status === "proposta" && alive(row))) return { on: true, notice: "resposta" as const };
+  const answered = rows.some((row) => row.from_id !== userId && ((row.status === "recusada" && alive(row)) || ((row.status === "feita" || row.status === "cancelada") && !row.to_seen)));
+  return { on: true, notice: answered ? ("resultado" as const) : null };
 }
 
 export async function offerTrade(userId: string, cardId: unknown) {

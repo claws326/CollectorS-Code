@@ -25,7 +25,7 @@ import { getProgress, redeemTarget, setTarget, TargetError } from "../services/p
 import { ItemError, profileItems, redeemItem } from "../services/itens.js";
 import { pieces } from "../services/pecas.js";
 import {
-  closeTrade, confirmTrade, findOffer, getTrades, hasPendingTrade, markTradesSeen, offerTrade, proposeTrade, setTradesOn, TradeError, tradesEnabled,
+  closeTrade, confirmTrade, findOffer, getTrades, tradeNotice, markTradesSeen, offerTrade, proposeTrade, setTradesOn, TradeError, tradesEnabled,
   type TradeErrorCode,
 } from "../services/trocas.js";
 import { deleteUserData } from "../services/dados.js";
@@ -484,8 +484,8 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
         /** O que a pessoa já viu uma vez (convite e cenas). */
         seen,
         testMode,
-        /** null = trocas desligadas: nada delas aparece na tela. pending: uma proposta espera resposta. */
-        trades: tradesEnabled() ? { pending: await hasPendingTrade(user.id).catch(() => false) } : null,
+        /** null = trocas desligadas: nada delas aparece na tela. */
+        trades: await tradeNotice(user.id).catch(() => null),
       });
     }
 

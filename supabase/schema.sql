@@ -739,9 +739,11 @@ begin
   if not has_spare(p_user_id, p_card_id) or not has_spare(v_trade.from_id, v_trade.from_card) then
     raise exception using errcode = 'P0001', message = 'NO_SPARE';
   end if;
-  update public.trades as t set status = 'aberta', to_id = null
-   where t.to_id = p_user_id and t.id <> v_trade.id and t.status in ('proposta', 'recusada') and t.expires_at <= now();
-  if exists (select 1 from public.trades as t where t.to_id = p_user_id and t.id <> v_trade.id and t.status in ('proposta', 'recusada')) then
+  -- Proposta vencida ou recusada em outro código é solta sozinha. Só a que ainda espera resposta impede esta.
+  update public.trades as t set status = 'aberta', to_id = null, to_card = null
+   where t.to_id = p_user_id and t.id <> v_trade.id
+     and (t.status = 'recusada' or (t.status = 'proposta' and t.expires_at <= now()));
+  if exists (select 1 from public.trades as t where t.to_id = p_user_id and t.id <> v_trade.id and t.status = 'proposta') then
     raise exception using errcode = 'P0001', message = 'ALREADY_PROPOSED';
   end if;
 

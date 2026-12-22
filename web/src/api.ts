@@ -70,6 +70,27 @@ export type Progress = {
 /** Item de perfil. value: o fundo ("preset:<id>") ou a moldura da foto. */
 export type ProfileItem = { id: string; kind: "fundo" | "moldura"; value: string; name: string; nameEn: string };
 
+/** Quem está do outro lado da troca. O ID não vem. */
+export type TradePerson = { name: string; username: string | null };
+
+type TradeSides = { id: number; code: string | null; status: "aberta" | "proposta" | "recusada"; expiresAt: string; give: Card | null; get: Card | null; other: TradePerson | null };
+
+/** Tela de trocas. on: false = a pessoa ainda não ligou. barrier: por que não pode trocar agora. */
+export type Trades = { perDay: number; minPacks: number; minDays: number } & (
+  | { on: false }
+  | {
+      on: true;
+      barrier: "OFF" | "NEW_ACCOUNT" | "LIMIT" | null;
+      offer: (TradeSides & { proposal: number }) | null;
+      proposal: TradeSides | null;
+      /** Resultados que a pessoa ainda não viu. */
+      results: { done: boolean; get: Card | null; other: TradePerson | null }[];
+    }
+);
+
+/** Oferta achada por um código, com as repetidas que servem. */
+export type FoundOffer = { from: TradePerson | null; card: Card; choices: { id: string; quantity: number }[] };
+
 /** Resposta da troca de pontos por um item. */
 export type RedeemedItem = { after: { progress: Progress | null; rewards: string[] } | null };
 
@@ -165,6 +186,8 @@ export type Me = {
   seen: string[] | null;
   /** Bot ligado no modo de teste: pacotes sem espera. */
   testMode: boolean;
+  /** null = trocas desligadas na plataforma: nada delas aparece. notice: o aviso da tela principal. */
+  trades: { on: boolean; notice: "resposta" | "resultado" | null } | null;
 };
 
 export type Config = { name: string; clientId: string; webLogin: boolean };

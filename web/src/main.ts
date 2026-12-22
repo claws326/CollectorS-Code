@@ -11,6 +11,7 @@ import { openTargetPicker, progressPanel, saveTarget } from "./progress";
 import { avatarElement } from "./avatar";
 import { setPieces } from "./pecas";
 import { profilePage } from "./profile";
+import { saveTradesSetting, tradesPage } from "./trocas";
 import { signIn, signOut } from "./session";
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -68,6 +69,7 @@ type Filter = { rarity: string; onlyOwned: boolean; onlyMissing: boolean; onlyFa
 type View =
   | { name: "inventory" }
   | { name: "settings" }
+  | { name: "trades" }
   | {
       name: "profile";
       userId: string;
@@ -100,6 +102,8 @@ const state = {
   /** Cartas que a pessoa tem: id → quantidade e data da primeira. */
   owned: new Map<string, { quantity: number; obtainedAt: string }>(),
   countdown: 0,
+  /** Tela de trocas aberta: continua a mesma quando o resto da página é desenhado de novo. */
+  tradesPage: null as HTMLElement | null,
 };
 
 let dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "long" });
@@ -214,12 +218,49 @@ function render() {
       ? [profileView(view)]
       : view.name === "settings"
         ? [settingsView()]
-        : [packPanel(), barPanel(), filters(catalog), grid(catalog)].filter((node) => node !== null);
+        : view.name === "trades"
+          ? [(state.tradesPage ??= newTradesPage())]
+          : [tradeLine(), packPanel(), barPanel(), filters(catalog), grid(catalog)].filter((node) => node !== null);
   // No perfil, o banner começa no topo da interface e o menu flutua sobre ele.
   app.replaceChildren(el("div", { class: `shell ${onProfile ? "shell--profile" : ""}` }, header(me), ...content, fanNotice()));
 }
 
+/** Abre a tela de trocas; cardId = já oferecendo esta carta. */
+function openTrades(cardId?: string) {
+  state.tradesPage = newTradesPage(cardId);
+  goTo({ name: "trades" });
+}
+
+function newTradesPage(offerCardId?: string) {
+  return tradesPage({
+    raritiesById: state.raritiesById,
+    cardsById: () => state.cardsById,
+    owned: () => state.owned,
+    offerCardId,
+    onChanged: () => {
+      Promise.all([loadCatalog(), loadMe()]).then(render).catch(console.error);
+    },
+  });
+}
+
+/** Uma linha discreta na tela principal quando uma troca espera a pessoa. */
+function tradeLine() {
+  const notice = state.me!.trades?.notice;
+  if (!notice) return null;
+  return el(
+    "div",
+    { class: "trade-line" },
+    el("p", {}, `🔁 ${notice === "resposta" ? t().tradeWaiting : t().tradeAnswered}`),
+    el("button", { class: "button", type: "button", onclick: () => openTrades() }, t().view),
+  );
+}
+
 function goTo(view: View) {
+  if (view.name !== "trades" && state.tradesPage) {
+    // Ao sair das trocas, o aviso da tela principal é conferido de novo.
+    state.tradesPage = null;
+    reloadMe();
+  }
   state.view = view;
   render();
   const albums = view.name === "profile" && (view.focusAlbums || view.albumId) ? document.getElementById("albuns") : null;
@@ -246,6 +287,7 @@ function settingsView() {
       el("div", { class: "setting-options" }, option("pt", t().langPt), option("en", t().langEn)),
     ),
     privacySetting(),
+    state.me!.trades ? tradesSetting() : null,
     el(
       "section",
       { class: "setting" },
@@ -293,6 +335,34 @@ function privacySetting() {
       option(false, t().privacyClosed, t().privacyClosedHint),
       option(true, t().privacyOpen, t().privacyOpenHint),
     ),
+    status,
+  );
+}
+
+/** Liga e desliga as trocas da própria pessoa. Desligar cancela o que estiver aberto. */
+function tradesSetting() {
+  const { on } = state.me!.trades!;
+  const status = el("p", { class: "muted", role: "status" });
+  const button = el("button", { class: "button", type: "button" }, on ? t().tradesTurnOff : t().tradesTurnOn);
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      await saveTradesSetting(!on);
+      state.me!.trades = { on: !on, notice: null };
+      render();
+    } catch (error) {
+      button.disabled = false;
+      status.textContent = error instanceof ApiError ? error.message : t().saveError;
+    }
+  });
+  return el(
+    "section",
+    { class: "setting" },
+    el("h2", {}, t().tradesSetting),
+    el("p", { class: "muted" }, t().tradesOffText),
+    el("p", { class: "muted" }, t().tradeWarning),
+    on ? el("p", { class: "muted" }, t().tradesOffWarning) : null,
+    button,
     status,
   );
 }
@@ -484,6 +554,7 @@ function userMenu(me: Me) {
     item(t().menuInventory, () => goTo({ name: "inventory" }), view.name === "inventory"),
     item(t().menuProfile, () => goTo({ name: "profile", userId: "me" }), onMyProfile),
     item(t().menuAlbums, () => goTo({ name: "profile", userId: "me", focusAlbums: true })),
+    me.trades ? item(t().menuTrades, () => openTrades(), view.name === "trades") : null,
     item(t().menuSearch, openPlayerSearch),
     item(t().menuSettings, () => goTo({ name: "settings" }), view.name === "settings"),
     inDiscord ? null : item(t().signOut, () => (signOut(), loginScreen())),
@@ -957,6 +1028,12 @@ function showDetail(card: Card, number: number, reveal = false, onClose?: () => 
     }
   });
 
+  // 🔁 Oferecer a repetida em uma troca.
+  const tradeButton =
+    state.me!.trades && entry && entry.quantity > 1 && !card.special && state.view.name === "inventory"
+      ? el("button", { class: "button", type: "button", onclick: () => (close(), openTrades(card.id)) }, t().offerInTrade)
+      : null;
+
   const closeButton = el("button", { class: "icon-button overlay__close", type: "button", ariaLabel: t().close }, "✕");
   const overlay = el(
     "div",
@@ -984,7 +1061,7 @@ function showDetail(card: Card, number: number, reveal = false, onClose?: () => 
               : t().obtained(dateFormat.format(new Date(entry!.obtainedAt)))
             : t().notOwned,
         ),
-        el("div", { class: "detail__actions" }, favButton, albumButton, wantButton, favStatus),
+        el("div", { class: "detail__actions" }, favButton, albumButton, wantButton, tradeButton, favStatus),
         visible && card.holo ? el("p", { class: "muted hint" }, t().holoHint) : null,
       ),
     ),
