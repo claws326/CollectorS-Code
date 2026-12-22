@@ -10,12 +10,18 @@ type OpenPackOptions = {
   /** Quantos pacotes a tela mostra (o servidor recusa o segundo de dois cliques juntos). */
   count: number;
   onOpened: (result: PackResult) => void;
+  /** Primeiro pacote da pessoa: ocupa a tela toda, com título. */
+  first?: boolean;
+  /** O pacote já tinha sido aberto em outra tela: hora de atualizar esta. */
+  onStale: () => void;
+  /** Chamado ao fechar; opened = false se a pessoa fechou sem abrir. */
+  onClosed?: (opened: boolean) => void;
 };
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Tela de abertura: pacote treme → rasga → cartas viradas → toque para revelar. */
-export function openPackOverlay({ raritiesById, albumsById, count, onOpened }: OpenPackOptions) {
+export function openPackOverlay({ raritiesById, albumsById, count, onOpened, onStale, first = false, onClosed }: OpenPackOptions) {
   const status = el("p", { class: "pack-stage__hint" }, t().tapToOpen);
   const pack = el(
     "button",
@@ -24,13 +30,15 @@ export function openPackOverlay({ raritiesById, albumsById, count, onOpened }: O
     el("span", { class: "pack__brand" }, logoSvg(), el("strong", {}, "CollectorS")),
     el("span", { class: "pack__tear" }),
   );
-  const stage = el("div", { class: "pack-stage" }, pack, status);
+  const stage = el("div", { class: "pack-stage" }, first ? el("h1", { class: "pack-stage__title" }, t().firstPack) : null, pack, status);
   const closeButton = el("button", { class: "icon-button overlay__close", type: "button", ariaLabel: t().close }, "✕");
-  const overlay = el("div", { class: "overlay overlay--pack", role: "dialog", ariaModal: "true" }, closeButton, stage);
+  const overlay = el("div", { class: `overlay overlay--pack ${first ? "overlay--first" : ""}`, role: "dialog", ariaModal: "true" }, closeButton, stage);
 
   let busy = false;
+  let opened = false;
   const close = () => {
     if (busy) return;
+    onClosed?.(opened);
     overlay.classList.add("is-leaving");
     setTimeout(() => overlay.remove(), 220);
   };
@@ -51,9 +59,11 @@ export function openPackOverlay({ raritiesById, albumsById, count, onOpened }: O
         }),
         wait(900),
       ]);
+      opened = true;
       onOpened(result);
     } catch (error) {
       busy = false;
+      if (error instanceof ApiError && error.status === 409) onStale();
       pack.classList.remove("is-shaking");
       status.textContent = error instanceof ApiError ? error.message : t().packError;
       status.classList.add("is-error");
@@ -69,7 +79,8 @@ export function openPackOverlay({ raritiesById, albumsById, count, onOpened }: O
   });
 
   /** Até 3 linhas: cartas novas, barra das repetidas e a coleção mais perto (ou completa). */
-  function summaryView({ summary, progress }: PackResult) {
+  function summaryView({ summary, after }: PackResult) {
+    const progress = after?.progress;
     const albumName = (id: string) => {
       const album = albumsById.get(id);
       return album ? pick(album.title, album.titleEn) : "";

@@ -32,6 +32,8 @@ type ProfilePageOptions = {
   /** Abre um álbum (ou volta para a lista, com undefined). */
   onOpenAlbum: (albumId?: string) => void;
   onOpenCard: (card: Card) => void;
+  /** Mostra de novo a cena de coleção completa. */
+  onWatch: (album: Album) => void;
   /** Chamado depois de salvar algo (a página é desenhada de novo com os dados novos). */
   onChange: (data: ProfileData) => void;
 };
@@ -130,7 +132,7 @@ export function profilePage(options: ProfilePageOptions) {
       background: saved?.background ?? null,
       editable: data.isMe,
       highlight: options.highlight,
-      reward: rewardView(album, data, saveProfile),
+      reward: rewardView(album, data, saveProfile, options.onWatch),
       onBack: () => options.onOpenAlbum(undefined),
       onOpenCard: options.onOpenCard,
       onSave: (layout) => saveAlbum({ layout }),
@@ -172,7 +174,7 @@ export function profilePage(options: ProfilePageOptions) {
 }
 
 /** Prêmio do álbum: aparece desde o começo, com o que falta para ganhar. */
-function rewardView(album: Album, data: ProfileData, saveProfile: (update: { title: string | null }) => Promise<void>) {
+function rewardView(album: Album, data: ProfileData, saveProfile: (update: { title: string | null }) => Promise<void>, onWatch: (album: Album) => void) {
   const { reward } = album;
   const earned = data.rewards.includes(reward.id);
   const using = data.profile.title === reward.id;
@@ -194,7 +196,9 @@ function rewardView(album: Album, data: ProfileData, saveProfile: (update: { tit
       ? el("div", { class: "reward__preview", ariaHidden: "true" }, weatherLayer(reward.weather, 6))
       : el("span", { ariaHidden: "true" }, "🏅"),
     el("div", {}, el("strong", {}, t().rewardTitle), el("p", {}, t().rewardText(pick(reward.name, reward.nameEn), Boolean(reward.weather))), status),
-    earned && data.isMe ? button : null,
+    earned && data.isMe
+      ? el("div", { class: "reward__actions" }, el("button", { class: "button", type: "button", onclick: () => onWatch(album) }, t().watchAgain), button)
+      : null,
   );
 }
 

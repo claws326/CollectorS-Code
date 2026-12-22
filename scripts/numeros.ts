@@ -10,7 +10,10 @@ if (!numbers) {
   console.log(`
 📊 Últimos 90 dias
 
+  Pessoas que abriram a plataforma:      ${numbers.visitors}
+  Abriram e nunca abriram um pacote:     ${numbers.visitors_without_pack}
   Pessoas que abriram o primeiro pacote: ${numbers.first_packs}
+  Voltaram na primeira semana:           ${numbers.returned_first_week} de ${numbers.could_return_first_week} (${percent(numbers.returned_first_week, numbers.could_return_first_week)})
   Voltaram na segunda semana:            ${numbers.returned} de ${numbers.could_return} (${percent(numbers.returned, numbers.could_return)})
   Pacotes abertos, dos que podiam abrir: ${numbers.packs_opened} de ${numbers.packs_available} (${percent(numbers.packs_opened, numbers.packs_available)})
   Pessoas que escolheram uma carta:      ${numbers.chose_target}

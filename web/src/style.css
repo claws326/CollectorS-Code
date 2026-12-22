@@ -1877,11 +1877,27 @@ button.brand {
   margin: 0;
   font-size: 13px;
 }
+.reward__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---------- Primeiro pacote ---------- */
+.overlay--first {
+  background: var(--bg);
+}
+.pack-stage__title {
+  margin: 0;
+  font-size: clamp(26px, 6vw, 44px);
+  text-align: center;
+}
+
 @media (max-width: 560px) {
   .reward {
     grid-template-columns: auto 1fr;
   }
-  .reward .button {
+  .reward__actions {
     grid-column: 1 / -1;
   }
 }

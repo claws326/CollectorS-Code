@@ -83,8 +83,11 @@ function redeemTarget(progress: Progress) {
   return api<Redeemed>("/api/target/redeem", { method: "POST", body: JSON.stringify({ cardId: progress.target, points: progress.points }) });
 }
 
-/** Janela com as cartas que faltam. Aparecem o nome, o número e a raridade; a arte continua secreta. */
-function openTargetPicker({ missing, raritiesById, progress, onChange }: PanelOptions) {
+/**
+ * Janela com as cartas que faltam. Aparecem o nome, o número e a raridade; a arte continua secreta.
+ * invite: versão de depois do primeiro pacote, com a pergunta e o botão "Escolher depois".
+ */
+export function openTargetPicker({ missing, raritiesById, progress, onChange, invite = false }: Omit<PanelOptions, "onRedeemed"> & { invite?: boolean }) {
   const status = el("p", { class: "picker__status muted", role: "status" });
   const closeButton = el("button", { class: "icon-button overlay__close", type: "button", ariaLabel: t().close }, "✕");
   let busy = false;
@@ -119,9 +122,17 @@ function openTargetPicker({ missing, raritiesById, progress, onChange }: PanelOp
 
   const overlay = el(
     "div",
-    { class: "overlay", role: "dialog", ariaModal: "true", ariaLabel: t().chooseTarget },
+    { class: "overlay", role: "dialog", ariaModal: "true", ariaLabel: invite ? t().inviteTitle : t().chooseTarget },
     closeButton,
-    el("div", { class: "picker picker--wide" }, el("h2", {}, t().chooseTarget), el("p", { class: "muted" }, t().targetHint), el("div", { class: "picker__cards" }, ...cards), status),
+    el(
+      "div",
+      { class: "picker picker--wide" },
+      el("h2", {}, invite ? t().inviteTitle : t().chooseTarget),
+      el("p", { class: "muted" }, invite ? t().inviteHint(progress.goal) : t().targetHint),
+      el("div", { class: "picker__cards" }, ...cards),
+      status,
+      invite ? el("button", { class: "button", type: "button", onclick: () => close() }, t().chooseLater) : null,
+    ),
   );
   const close = () => {
     document.removeEventListener("keydown", onKey);

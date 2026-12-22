@@ -6,7 +6,8 @@ import { attachGyro, cardElement, el, logoSvg } from "./card";
 import { openPackOverlay } from "./pack";
 import { getLang, locale, pick, setLang, t, type Lang } from "./i18n";
 import { clearMedia, protectCards } from "./media";
-import { progressPanel, saveTarget } from "./progress";
+import { openCompletionScene } from "./cena";
+import { openTargetPicker, progressPanel, saveTarget } from "./progress";
 import { avatarElement, profilePage } from "./profile";
 import { signIn, signOut } from "./session";
 
@@ -147,6 +148,9 @@ async function boot() {
     if (session.status === "login-required") return loginScreen();
     await Promise.all([loadCatalog(), loadMe()]);
     render();
+    // Quem nunca abriu um pacote começa por ele.
+    if (state.me!.pack.first && state.me!.pack.available) openPack(true);
+    else showOnce();
   } catch (error) {
     console.error(error);
     if (error instanceof ApiError && error.status === 401 && !inDiscord) {
@@ -401,6 +405,7 @@ function profileView(view: Extract<View, { name: "profile" }>) {
     highlight: view.highlight,
     onOpenAlbum: (albumId) => goTo({ name: "profile", userId: view.userId, albumId, focusAlbums: true }),
     onOpenCard: (card) => showDetail(card, state.catalog!.cards.findIndex((entry) => entry.id === card.id) + 1, true),
+    onWatch: (album) => playScene([album]),
     onChange: (next) => {
       state.profiles.set(userId, next);
       if (next.isMe) state.me!.profile = next.profile;
@@ -576,6 +581,78 @@ function openPlayerSearch() {
   input.focus();
 }
 
+/** Busca de novo os dados da pessoa e redesenha a tela. */
+function reloadMe() {
+  loadMe().then(render).catch(console.error);
+}
+
+/** Abre um pacote. first = primeiro pacote da pessoa, na tela toda. */
+function openPack(first = false) {
+  openPackOverlay({
+    raritiesById: state.raritiesById,
+    albumsById: state.albumsById,
+    count: state.me!.pack.count,
+    first,
+    onStale: reloadMe,
+    onOpened: ({ cards: opened, after }) => {
+      if (after) Object.assign(state.me!, after);
+      else reloadMe();
+      unlockCards(opened.map((entry) => entry.card));
+      const now = new Date().toISOString();
+      opened.forEach(({ id, quantity }) => state.owned.set(id, { quantity, obtainedAt: state.owned.get(id)?.obtainedAt ?? now }));
+      state.profiles.delete(state.me!.user.id);
+      state.filter = { ...state.filter, onlyOwned: false, onlyMissing: false, onlyFavorites: false };
+      render();
+    },
+    onClosed: (opened) => opened && showOnce(),
+  });
+}
+
+/** Cartas que faltam, com o número delas no inventory. */
+const missingCards = () =>
+  state.catalog!.cards.map((card, index) => ({ card, number: index + 1 })).filter(({ card }) => !state.owned.has(card.id));
+
+/** Marca como visto na conta. Se falhar, a pessoa só vê de novo na próxima visita. */
+function markSeen(item: string) {
+  state.me!.seen?.push(item);
+  api("/api/seen", { method: "POST", body: JSON.stringify({ item }) }).catch(console.error);
+}
+
+/** O que aparece uma vez só: a cena de coleção completa e o convite para escolher uma carta. */
+function showOnce() {
+  const { seen, rewards, progress, pack } = state.me!;
+  if (!seen) return;
+
+  const completed = state.catalog!.albums.filter((album) => rewards.includes(album.reward.id) && !seen.includes(`cena:${album.id}`));
+  if (completed.length) {
+    completed.forEach((album) => markSeen(`cena:${album.id}`));
+    playScene(completed, showOnce);
+    return;
+  }
+
+  const missing = missingCards();
+  if (pack.first || seen.includes("convite") || !progress || progress.target || !missing.length) return;
+  markSeen("convite");
+  openTargetPicker({
+    progress,
+    missing,
+    raritiesById: state.raritiesById,
+    invite: true,
+    onChange: (next) => {
+      state.me!.progress = next;
+      render();
+    },
+  });
+}
+
+function playScene(albums: Album[], onClose?: () => void) {
+  const next = state
+    .catalog!.albums.map((album) => ({ album, have: album.cards.filter((id) => state.owned.has(id)).length }))
+    .filter(({ album, have }) => have < album.cards.length)
+    .sort((a, b) => b.have / b.album.cards.length - a.have / a.album.cards.length)[0];
+  openCompletionScene({ albums, cardsById: state.cardsById, raritiesById: state.raritiesById, next: next ?? null, onClose });
+}
+
 function packPanel() {
   const pack = state.me!.pack;
 
@@ -587,26 +664,7 @@ function packPanel() {
     pack.available ? t().openDaily : t().packOpened,
   );
 
-  button.addEventListener("click", () =>
-    openPackOverlay({
-      raritiesById: state.raritiesById,
-      albumsById: state.albumsById,
-      count: pack.count,
-      onOpened: ({ cards: opened, pack: status, progress, rewards }) => {
-        state.me!.progress = progress;
-        state.me!.rewards = rewards;
-        unlockCards(opened.map((entry) => entry.card));
-        const now = new Date().toISOString();
-        opened.forEach(({ id, quantity }) =>
-          state.owned.set(id, { quantity, obtainedAt: state.owned.get(id)?.obtainedAt ?? now }),
-        );
-        state.me!.pack = status;
-        state.profiles.delete(state.me!.user.id);
-        state.filter = { ...state.filter, onlyOwned: false, onlyMissing: false, onlyFavorites: false };
-        render();
-      },
-    }),
-  );
+  button.addEventListener("click", () => openPack());
 
   let text: HTMLElement;
   if (pack.available) {
@@ -621,11 +679,11 @@ function packPanel() {
     );
   } else {
     // Sem relógio correndo, para não pressionar. Quando o dia vira, a tela se atualiza sozinha.
-    text = el("p", {}, t().nextPackIn);
+    text = el("p", {}, t().nextPackIn(pack.max));
     const tick = () => {
       if (new Date(pack.nextResetAt).getTime() > Date.now()) return;
       window.clearInterval(state.countdown);
-      loadMe().then(render).catch(console.error);
+      reloadMe();
     };
     state.countdown = window.setInterval(tick, 30_000);
   }
@@ -643,23 +701,24 @@ function packPanel() {
 /** Barra das repetidas. null enquanto o banco não tem os pontos (falta a migração 011). */
 function barPanel() {
   const progress = state.me!.progress;
-  if (!progress) return null;
+  // Antes da primeira carta, a barra só atrapalha.
+  if (!progress || !state.owned.size) return null;
   return progressPanel({
     progress,
-    missing: state.catalog!.cards.map((card, index) => ({ card, number: index + 1 })).filter(({ card }) => !state.owned.has(card.id)),
+    missing: missingCards(),
     raritiesById: state.raritiesById,
     onChange: (next) => {
       state.me!.progress = next;
       render();
     },
-    onRedeemed: ({ card, progress: next, rewards }) => {
+    onRedeemed: ({ card, after }) => {
       unlockCards([card]);
       state.owned.set(card.id, { quantity: 1, obtainedAt: new Date().toISOString() });
-      state.me!.progress = next;
-      state.me!.rewards = rewards;
+      if (after) Object.assign(state.me!, after);
+      else reloadMe();
       state.profiles.delete(state.me!.user.id);
       render();
-      showDetail(card, state.catalog!.cards.findIndex((entry) => entry.id === card.id) + 1);
+      showDetail(card, state.catalog!.cards.findIndex((entry) => entry.id === card.id) + 1, false, showOnce);
     },
   });
 }
@@ -787,7 +846,7 @@ function grid(catalog: Catalog) {
  * Detalhe da carta. reveal = true mostra a carta mesmo que você não tenha
  * (ex.: aberta no mostruário ou no álbum de outra pessoa).
  */
-function showDetail(card: Card, number: number, reveal = false) {
+function showDetail(card: Card, number: number, reveal = false, onClose?: () => void) {
   const rarity = state.raritiesById.get(card.rarity)!;
   const entry = state.owned.get(card.id);
   const owned = Boolean(entry);
@@ -899,6 +958,7 @@ function showDetail(card: Card, number: number, reveal = false) {
 
   const close = () => {
     stopGyro();
+    onClose?.();
     document.removeEventListener("keydown", onKey);
     overlay.classList.add("is-leaving");
     setTimeout(() => overlay.remove(), 220);

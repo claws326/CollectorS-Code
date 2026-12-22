@@ -325,7 +325,7 @@ export async function replyWithCommandError(
   if (error instanceof PackError && error.code === "PACK_ALREADY_OPENED") {
     content = t.packAlreadyOpened(nextPackTimestamp());
   } else if (error instanceof PackError && error.code === "NOT_ENOUGH_NEW_CARDS") {
-    content = t.notEnoughCards(cardsPerPack);
+    content = t.notEnoughCards;
   } else {
     console.error(`Erro no comando /${interaction.commandName}:`, error);
   }

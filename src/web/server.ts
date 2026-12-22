@@ -23,6 +23,8 @@ import { packSummary } from "../services/resumo.js";
 import { getRewards, rewardOf, rewardTitle, syncRewards } from "../services/premios.js";
 import { getProgress, redeemTarget, setTarget, TargetError } from "../services/progresso.js";
 import { deleteUserData } from "../services/dados.js";
+import { logVisit } from "../services/historico.js";
+import { getSeen, markSeen } from "../services/vistos.js";
 import { NotReadyError } from "../services/banco.js";
 import { getProfileSettings, getStoredName, ProfileError, searchPlayers, updateProfile } from "../services/profile.js";
 import { avatarUrl, discordAvatarSource, exchangeCode, userFromToken, type DiscordUser } from "./auth.js";
@@ -257,17 +259,20 @@ async function publicProfile(userId: string, viewer: DiscordUser) {
   };
 }
 
+/** Falha ao ler o estado novo depois de gravar: a página recebe null e busca de novo. */
+function logAfterSave(error: unknown) {
+  console.error("Gravado, mas não consegui ler o estado novo:", error);
+  return null;
+}
+
 function packErrorMessage(error: PackError): Text {
   switch (error.code) {
     case "PACK_ALREADY_OPENED":
       return tx("Você não tem pacotes agora.", "You don't have any packs right now.");
     case "PACK_CHANGED":
-      return tx("Esse pacote já foi aberto. Atualize a página.", "This pack was already opened. Refresh the page.");
+      return tx("Esse pacote já foi aberto.", "This pack was already opened.");
     case "NOT_ENOUGH_NEW_CARDS":
-      return tx(
-        `O catálogo ainda não tem ${cardsPerPack} cartas ativas. O pacote não foi consumido.`,
-        `The catalog doesn't have ${cardsPerPack} active cards yet. The pack was not used.`,
-      );
+      return tx("Os pacotes ainda não estão prontos. O seu continua guardado.", "Packs aren't ready yet. Yours is still saved.");
     default:
       return tx("Não consegui abrir o pacote.", "Couldn't open the pack.");
   }
@@ -333,12 +338,14 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
 
     case "GET /api/me": {
       const user = await requireUser(req);
-      const [collection, pack, favorites, favoriteCounts, profile] = await Promise.all([
+      logVisit(user.id);
+      const [collection, pack, favorites, favoriteCounts, profile, seen] = await Promise.all([
         getCollection(user.id),
         getPackStatus(user.id),
         getUserFavorites(user.id),
         getFavoriteCounts(),
         getProfileSettings(user.id),
+        getSeen(user.id),
       ]);
       const owned = new Set(collection.map((entry) => entry.card.id));
       const [progress, { earned }] = await Promise.all([getProgress(user.id, owned), syncRewards(user.id, owned)]);
@@ -356,6 +363,8 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
         profile,
         progress,
         rewards: [...earned],
+        /** O que a pessoa já viu uma vez (convite e cenas). */
+        seen,
         testMode,
       });
     }
@@ -392,6 +401,14 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       return sendJson(res, 200, { deleted: true });
     }
 
+    case "POST /api/seen": {
+      const user = await requireUser(req);
+      rateLimit(`seen:${user.id}`, 30);
+      const { item } = await readJson(req);
+      if (!(await markSeen(user.id, item))) throw new HttpError(400, tx("Escolha inválida.", "Invalid choice."));
+      return sendJson(res, 200, { seen: true });
+    }
+
     case "PUT /api/target": {
       // Escolhe a carta que os pontos das repetidas vão buscar.
       const user = await requireUser(req);
@@ -412,13 +429,14 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
         cardId,
         points,
       );
-      const owned = new Set((await getCollection(user.id)).map((entry) => entry.card.id));
-      const [progress, rewards] = await Promise.all([getProgress(user.id, owned), syncRewards(user.id, owned)]);
+      // A troca já está gravada: a carta aparece mesmo se a leitura do resto falhar.
+      const after = await getCollection(user.id)
+        .then((entries) => new Set(entries.map((entry) => entry.card.id)))
+        .then((owned) => Promise.all([getProgress(user.id, owned), syncRewards(user.id, owned)]))
+        .catch(logAfterSave);
       return sendJson(res, 200, {
         card: publicCard(card, user.id),
-        progress,
-        rewards: [...rewards.earned],
-        completed: rewards.fresh.map((entry) => entry.id),
+        after: after && { progress: after[0], rewards: [...after[1].earned] },
       });
     }
 
@@ -459,22 +477,21 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       const { guildId, expected } = await readJson(req);
       try {
         const opened = await openPack(await packOwnerFrom(user, guildId), Number.isInteger(expected) ? (expected as number) : null);
-        const [pack, progress, rewards] = await Promise.all([
+        // As cartas já estão gravadas: se algo daqui para baixo falhar, elas aparecem do mesmo jeito.
+        const after = await Promise.all([
           getPackStatus(user.id),
           getProgress(user.id, opened.owned),
           syncRewards(user.id, opened.owned),
-        ]);
+        ]).catch(logAfterSave);
         const { newCards, repeated, album } = packSummary(opened);
         return sendJson(res, 200, {
           cards: opened.cards.map((entry) => ({ id: entry.card.id, quantity: entry.quantity, card: publicCard(entry.card, user.id) })),
-          pack,
-          progress,
-          rewards: [...rewards.earned],
+          after: after && { pack: after[0], progress: after[1], rewards: [...after[2].earned] },
           summary: {
             newCards,
             repeated,
             album: album && { id: album.album.id, have: album.have, total: album.total },
-            completed: rewards.fresh.map((entry) => entry.id),
+            completed: after?.[2].fresh.map((entry) => entry.id) ?? [],
           },
         });
       } catch (error) {

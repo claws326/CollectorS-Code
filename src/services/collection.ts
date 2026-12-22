@@ -78,6 +78,8 @@ export async function ownsCard(userId: string, cardId: string) {
 
 export type PackStatus = {
   available: boolean;
+  /** Nunca abriu um pacote. */
+  first: boolean;
   /** Pacotes que a pessoa pode abrir agora (juntam até maxStoredPacks). */
   count: number;
   max: number;
@@ -107,6 +109,7 @@ export async function getPackStatus(userId: string): Promise<PackStatus> {
   return {
     // No modo de teste (npm run start:teste), dá para abrir pacotes sem esperar.
     available: testMode || count > 0,
+    first: row === null,
     count,
     max,
     claimDay,

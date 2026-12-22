@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { ApplicationCommandType, AttachmentBuilder, EmbedBuilder } from "discord.js";
-import type { CatalogCard } from "../../services/catalog.js";
+import { activeCards, getCard, type CatalogCard } from "../../services/catalog.js";
 import { getPackStatus, openPack } from "../../services/collection.js";
 import { syncRewards } from "../../services/premios.js";
 import { getProgress } from "../../services/progresso.js";
@@ -79,19 +79,28 @@ createCommand({
 
       const gifs = await holoRenders;
       // O pacote já está gravado: se o resumo falhar, as cartas aparecem do mesmo jeito.
-      const [status, progress] = await Promise.all([
+      const [status, progress, rewards] = await Promise.all([
         getPackStatus(interaction.user.id),
         getProgress(interaction.user.id, pack.owned),
         syncRewards(interaction.user.id, pack.owned),
       ]).catch((error) => {
         console.error("Não consegui montar o resumo do pacote:", error);
-        return [null, null] as const;
+        return [null, null, null] as const;
       });
       const summary = packSummary(pack);
+      const barLine = () => {
+        if (!progress) return null;
+        if (progress.points < progress.goal) return t.summaryBar(progress.points, progress.goal);
+        if (activeCards().every((card) => pack.owned.has(card.id))) return t.summaryBarSaved;
+        return t.summaryBarFull(progress.target ? getCard(progress.target)!.name : null);
+      };
+      const done = rewards?.fresh[0];
       const summaryLines = [
         summary.newCards ? t.summaryNew(summary.newCards) : null,
-        progress ? t.summaryBar(Math.min(progress.points, progress.goal), progress.goal, progress.points >= progress.goal) : null,
-        summary.album
+        barLine(),
+        done
+          ? t.summaryDone(pick(lang, done.title, done["title-en"]))
+          : summary.album
           ? t.summaryAlbum(pick(lang, summary.album.album.title, summary.album.album["title-en"]), summary.album.have, summary.album.total)
           : null,
       ].filter(Boolean);

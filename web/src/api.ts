@@ -60,7 +60,7 @@ export type Weather = "doces";
 export type Progress = { points: number; goal: number; target: string | null };
 
 /** Resposta da troca de pontos por uma carta. */
-export type Redeemed = { card: Card; progress: Progress; rewards: string[]; completed: string[] };
+export type Redeemed = { card: Card; /** null = gravado, mas o servidor não leu o estado novo (busque /api/me). */ after: { progress: Progress | null; rewards: string[] } | null };
 
 export type PackSummary = {
   newCards: number;
@@ -72,7 +72,12 @@ export type PackSummary = {
 };
 
 /** Resposta da abertura de um pacote. */
-export type PackResult = { cards: OpenedCard[]; pack: PackStatus; progress: Progress | null; rewards: string[]; summary: PackSummary };
+export type PackResult = {
+  cards: OpenedCard[];
+  /** null = gravado, mas o servidor não leu o estado novo (busque /api/me). */
+  after: { pack: PackStatus; progress: Progress | null; rewards: string[] } | null;
+  summary: PackSummary;
+};
 
 /** Posição e tamanho de uma carta no álbum, em % da largura da página (página 4:5, y até 125). */
 export type SlotLayout = { x: number; y: number; w: number; z: number };
@@ -116,7 +121,7 @@ export type ProfileData = {
   rewards: string[];
 };
 
-export type PackStatus = { available: boolean; /** Pacotes guardados agora, e o máximo. */ count: number; max: number; claimDay: string; nextResetAt: string; timeZone: string };
+export type PackStatus = { available: boolean; /** Nunca abriu um pacote. */ first: boolean; /** Pacotes guardados agora, e o máximo. */ count: number; max: number; claimDay: string; nextResetAt: string; timeZone: string };
 
 export type Me = {
   user: { id: string; name: string; username: string; avatar: string };
@@ -131,6 +136,8 @@ export type Me = {
   /** null = o banco ainda não tem os pontos (a tela esconde a barra). */
   progress: Progress | null;
   rewards: string[];
+  /** O que já viu uma vez: "convite" e "cena:<álbum>". null = o banco ainda não guarda isso. */
+  seen: string[] | null;
   /** Bot ligado no modo de teste: pacotes sem espera. */
   testMode: boolean;
 };

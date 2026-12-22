@@ -43,7 +43,7 @@ const pt = {
   comingSoon: "*Em breve*",
   moreSlots: (count: number) => `… e mais ${count} vagas. Veja tudo no inventory.`,
   albumCards: (have: number, total: number, soon: number) => `**${have}/${total}** cartas${soon ? ` (+${soon} em breve)` : ""}`,
-  albumFooter: "Arrume as cartas do seu jeito no seu perfil: Display → Álbuns, no inventory.",
+  albumFooter: "Arrume os álbuns do seu jeito no seu perfil, dentro do inventory.",
   albumGone: "Esse álbum não existe mais.",
   albumError: "Não consegui abrir o álbum. Tente de novo em instantes.",
 
@@ -56,11 +56,10 @@ const pt = {
   favoriteRemoved: (name: string, people: string) => `☆ **${name}** saiu dos seus favoritos. (${people})`,
 
   // erros gerais
-  launchError:
-    "Não consegui abrir o inventory. Confira se as Activities estão ativadas no Developer Portal (Activities → Settings) e se o URL Mapping aponta para o servidor do bot.",
+  launchError: "Não consegui abrir suas cartas agora. Tente de novo em instantes.",
   genericError: "Tive um problema ao acessar a coleção. Tente de novo em instantes.",
   packAlreadyOpened: (when: string) => `Você não tem pacotes agora. O próximo chega ${when}.`,
-  notEnoughCards: (count: number) => `O catálogo ainda não tem ${count} cartas ativas. O pacote não foi consumido.`,
+  notEnoughCards: "Os pacotes ainda não estão prontos. O seu continua guardado.",
 
   // /pacote
   packOpening: (user: string) => `${user} está abrindo um pacote…`,
@@ -68,13 +67,15 @@ const pt = {
   packOpenedMore: (user: string, count: number) =>
     `${user}, seu pacote foi aberto! Você ainda tem ${count} pacote${count === 1 ? "" : "s"}.`,
   summaryNew: (count: number) => `🆕 ${count} carta${count === 1 ? " nova" : "s novas"}`,
-  summaryBar: (points: number, goal: number, full: boolean) =>
-    full ? `🔁 Barra cheia (${points} de ${goal}): escolha sua carta no inventory` : `🔁 Repetidas: ${points} de ${goal}`,
+  summaryBar: (points: number, goal: number) => `🔁 Repetidas: ${points} de ${goal}`,
+  summaryBarFull: (target: string | null) => (target ? `🔁 Barra cheia: pegue **${target}** no inventory` : "🔁 Barra cheia: escolha sua carta no inventory"),
+  summaryBarSaved: "🔁 Barra cheia, guardada para as próximas cartas",
+  summaryDone: (name: string) => `🏅 Coleção completa: ${name}. O prêmio está no seu perfil.`,
   summaryAlbum: (name: string, have: number, total: number) => `📒 ${name}: ${have} de ${total}`,
   packOpened: (user: string, when: string) => `${user}, seu pacote foi aberto! Próximo pacote ${when}.`,
 
   // /colecao
-  noCards: (user: string) => `${user} ainda não tem cartas. Use /pacote para abrir o primeiro!`,
+  noCards: (user: string) => `${user} ainda não tem cartas. O primeiro pacote abre com /pacote.`,
   pageRange: (count: number) =>
     `Essa coleção tem ${count} página${count === 1 ? "" : "s"}. Escolha uma página entre 1 e ${count}.`,
   collectionHeader: (user: string, have: number, total: number, percent: number) =>
@@ -94,7 +95,7 @@ const pt = {
   profileClosed: "🔒 Esse perfil está fechado. Só a própria pessoa pode abrir, em Configurações, no inventory.",
   notReady: "Essa função ainda não está disponível.",
   deleteAsk:
-    "**Apagar seus dados?**\nIsso apaga suas cartas, repetidas, pontos, favoritos, álbuns, prêmios, perfil e histórico. **Não tem como desfazer.**",
+    "**Apagar seus dados?**\nIsso apaga suas cartas, repetidas, barra, favoritos, álbuns, prêmios, perfil e histórico. **Não tem como desfazer.**",
   deleteConfirm: "Apagar tudo",
   deleteCancel: "Manter meus dados",
   deleteDone: "Pronto, seus dados foram apagados.",
@@ -104,7 +105,7 @@ const pt = {
   // /figurinha
   stickerNotFound: "Não encontrei uma carta com esse nome. Confira /colecao e tente novamente.",
   stickerLocked: "Você ainda não desbloqueou essa carta.",
-  stickerMissing: "Essa carta ainda não tem uma figurinha vinculada.",
+  stickerMissing: "Essa carta ainda não tem figurinha.",
   stickerChannel: "Não consigo enviar a figurinha neste canal.",
   stickerUnlocked: (user: string, card: string) => `${user} desbloqueou a figurinha **${card}**!`,
   stickerSent: (card: string) => `Figurinha **${card}** enviada no canal.`,
@@ -131,7 +132,7 @@ const en: Messages = {
   comingSoon: "*Coming soon*",
   moreSlots: (count) => `… and ${count} more slots. See everything in the inventory.`,
   albumCards: (have, total, soon) => `**${have}/${total}** cards${soon ? ` (+${soon} coming soon)` : ""}`,
-  albumFooter: "Arrange the cards your way on your profile: Display → Albums, in the inventory.",
+  albumFooter: "Arrange your albums your way on your profile, in the inventory.",
   albumGone: "This album no longer exists.",
   albumError: "Couldn't open the album. Please try again shortly.",
 
@@ -142,22 +143,23 @@ const en: Messages = {
   favoriteAdded: (name, people) => `⭐ **${name}** was added to your favorites. (${people})`,
   favoriteRemoved: (name, people) => `☆ **${name}** was removed from your favorites. (${people})`,
 
-  launchError:
-    "Couldn't open the inventory. Check that Activities are enabled in the Developer Portal (Activities → Settings) and that the URL Mapping points to the bot's server.",
+  launchError: "Couldn't open your cards right now. Please try again shortly.",
   genericError: "I had a problem accessing the collection. Please try again shortly.",
   packAlreadyOpened: (when) => `You don't have any packs right now. The next one arrives ${when}.`,
-  notEnoughCards: (count) => `The catalog doesn't have ${count} active cards yet. The pack was not used.`,
+  notEnoughCards: "Packs aren't ready yet. Yours is still saved.",
 
   packOpening: (user) => `${user} is opening a pack…`,
   packShakes: "The pack shakes… and opens!",
   packOpenedMore: (user, count) => `${user}, your pack is open! You still have ${count} pack${count === 1 ? "" : "s"}.`,
   summaryNew: (count) => `🆕 ${count} new card${count === 1 ? "" : "s"}`,
-  summaryBar: (points, goal, full) =>
-    full ? `🔁 Bar full (${points} of ${goal}): choose your card in the inventory` : `🔁 Duplicates: ${points} of ${goal}`,
+  summaryBar: (points, goal) => `🔁 Duplicates: ${points} of ${goal}`,
+  summaryBarFull: (target) => (target ? `🔁 Bar full: get **${target}** in the inventory` : "🔁 Bar full: choose your card in the inventory"),
+  summaryBarSaved: "🔁 Bar full, saved for the next cards",
+  summaryDone: (name) => `🏅 Collection complete: ${name}. Your reward is on your profile.`,
   summaryAlbum: (name, have, total) => `📒 ${name}: ${have} of ${total}`,
   packOpened: (user, when) => `${user}, your pack is open! Next pack ${when}.`,
 
-  noCards: (user) => `${user} doesn't have any cards yet. Use /pack to open the first one!`,
+  noCards: (user) => `${user} doesn't have any cards yet. The first pack opens with /pack.`,
   pageRange: (count) => `This collection has ${count} page${count === 1 ? "" : "s"}. Choose a page between 1 and ${count}.`,
   collectionHeader: (user, have, total, percent) => `📖 ${user}'s collection · **${have}/${total}** cards (${percent}%)`,
   withDuplicates: (copies) => ` · ${copies} in total, counting duplicates`,
@@ -173,7 +175,7 @@ const en: Messages = {
   profileClosed: "🔒 This profile is private. Only its owner can open it, in Settings, in the inventory.",
   notReady: "This feature isn't available yet.",
   deleteAsk:
-    "**Delete your data?**\nThis deletes your cards, duplicates, points, favorites, albums, rewards, profile and history. **It can't be undone.**",
+    "**Delete your data?**\nThis deletes your cards, duplicates, bar, favorites, albums, rewards, profile and history. **It can't be undone.**",
   deleteConfirm: "Delete everything",
   deleteCancel: "Keep my data",
   deleteDone: "Done, your data was deleted.",

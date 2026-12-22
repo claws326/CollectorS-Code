@@ -6,8 +6,9 @@
 -- • user_daily_pack: pacotes guardados (até 7).
 -- • user_progress: pontos das repetidas e a carta que a pessoa quer buscar.
 -- • user_rewards: prêmios ganhos por completar coleções (não se perdem).
+-- • user_seen: o que a pessoa já viu uma vez (convite do primeiro pacote, cena de coleção completa).
 -- • pack_log: histórico só com ID, dia e ação; some sozinho depois de 90 dias (ficam só totais).
--- • search_players, open_pack, redeem_target, set_target, delete_user_data, clean_pack_log, pack_numbers: funções.
+-- • search_players, open_pack, redeem_target, set_target, delete_user_data, log_visit, clean_pack_log, pack_numbers: funções.
 --
 -- A função antiga claim_daily_pack continua no banco, para a versão anterior do bot funcionar.
 
@@ -63,6 +64,14 @@ create table if not exists public.user_rewards (
   primary key (user_id, reward_id)
 );
 
+-- O que a pessoa já viu ------------------------------------------------------------
+
+create table if not exists public.user_seen (
+  user_id text not null check (user_id ~ '^[0-9]{1,20}$'),
+  item text not null check (item ~ '^[a-z0-9][a-z0-9_:-]{0,79}$'),
+  primary key (user_id, item)
+);
+
 -- Histórico ---------------------------------------------------------------------
 
 -- Só ID, dia (sem hora) e ação. Sem nome, servidor, IP nem aparelho.
@@ -70,8 +79,11 @@ create table if not exists public.pack_log (
   id bigint generated always as identity primary key,
   user_id text not null check (user_id ~ '^[0-9]{1,20}$'),
   day date not null,
-  action text not null check (action in ('primeiro_pacote', 'pacote', 'alvo', 'resgate'))
+  action text not null
 );
+alter table public.pack_log drop constraint if exists pack_log_action_check;
+alter table public.pack_log add constraint pack_log_action_check
+  check (action in ('abriu', 'primeiro_pacote', 'pacote', 'alvo', 'resgate', 'item'));
 create index if not exists pack_log_user_id_idx on public.pack_log (user_id);
 create index if not exists pack_log_day_idx on public.pack_log (day);
 
@@ -100,7 +112,8 @@ as $$
 $$;
 
 -- Abre UM pacote. Tudo ou nada: se algo falhar, o pacote não é gasto.
--- p_expected: quantos pacotes a tela mostrava. Num clique duplo, o segundo pedido não bate e é recusado.
+-- p_expected: quantos pacotes a tela mostrava. Num clique duplo, o segundo encontra um a menos
+-- e é recusado. Se o dia virou com a tela aberta, há um a mais e o pedido vale.
 -- p_points_cap: com a coleção completa, a barra para neste valor.
 -- p_free: modo de teste (não gasta pacote).
 create or replace function public.open_pack(
@@ -155,7 +168,7 @@ begin
     if v_ready < 1 then
       raise exception using errcode = 'P0001', message = 'PACK_ALREADY_OPENED';
     end if;
-    if p_expected is not null and p_expected <> v_ready then
+    if p_expected is not null and p_expected > v_ready then
       raise exception using errcode = 'P0001', message = 'PACK_CHANGED';
     end if;
     v_ready := v_ready - 1;
@@ -317,11 +330,34 @@ begin
   delete from public.user_profiles as t where t.user_id = p_user_id;
   delete from public.user_progress as t where t.user_id = p_user_id;
   delete from public.user_rewards as t where t.user_id = p_user_id;
+  delete from public.user_seen as t where t.user_id = p_user_id;
   delete from public.pack_log as t where t.user_id = p_user_id;
 end;
 $$;
 
 -- Limpeza e números do histórico ------------------------------------------------------
+
+-- Registra que a pessoa abriu a plataforma: no máximo uma linha por dia, sem hora.
+create or replace function public.log_visit(p_user_id text, p_timezone text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_today date := (now() at time zone p_timezone)::date;
+begin
+  if p_user_id is null or p_user_id !~ '^[0-9]{1,20}$' then
+    raise exception using errcode = '22023', message = 'INVALID_DISCORD_USER_ID';
+  end if;
+  perform pg_advisory_xact_lock(0, hashtext(p_user_id));
+  if not exists (
+    select 1 from public.pack_log as l where l.user_id = p_user_id and l.day = v_today and l.action = 'abriu'
+  ) then
+    insert into public.pack_log (user_id, day, action) values (p_user_id, v_today, 'abriu');
+  end if;
+end;
+$$;
 
 -- O bot chama uma vez por dia: soma o que passou de 90 dias nos totais e apaga as linhas com ID.
 create or replace function public.clean_pack_log(p_timezone text)
@@ -349,9 +385,14 @@ end;
 $$;
 
 -- Contagens do conjunto (npm run numeros). Nunca devolve ID nem dado de uma pessoa.
-create or replace function public.pack_numbers(p_timezone text)
+drop function if exists public.pack_numbers(text);
+create function public.pack_numbers(p_timezone text)
 returns table (
+  visitors integer,
+  visitors_without_pack integer,
   first_packs integer,
+  could_return_first_week integer,
+  returned_first_week integer,
   could_return integer,
   returned integer,
   packs_opened integer,
@@ -367,13 +408,24 @@ as $$
   with today as (select (now() at time zone p_timezone)::date as day),
   firsts as (select l.user_id, min(l.day) as day from pack_log l where l.action = 'primeiro_pacote' group by l.user_id)
   select
+    -- Quem abriu a plataforma, e quem abriu e nunca abriu um pacote.
+    (select count(distinct l.user_id) from pack_log l where l.action = 'abriu')::integer,
+    (select count(distinct l.user_id) from pack_log l where l.action = 'abriu'
+      and not exists (select 1 from user_daily_pack d where d.user_id = l.user_id))::integer,
     (select count(*) from firsts)::integer,
+    -- Quem já completou 7 dias, e quem abriu pacote em outro dia da primeira semana (dias 1 a 6).
+    (select count(*) from firsts f, today t where t.day - f.day >= 7)::integer,
+    (select count(*) from firsts f, today t where t.day - f.day >= 7 and exists (
+      select 1 from pack_log l where l.user_id = f.user_id and l.action = 'pacote' and l.day between f.day + 1 and f.day + 6))::integer,
     -- Quem já teve a segunda semana inteira para voltar, e quem voltou nela (dias 7 a 13).
     (select count(*) from firsts f, today t where t.day - f.day >= 14)::integer,
     (select count(*) from firsts f, today t where t.day - f.day >= 14 and exists (
       select 1 from pack_log l where l.user_id = f.user_id and l.action = 'pacote' and l.day between f.day + 7 and f.day + 13))::integer,
     (select count(*) from pack_log l join firsts f using (user_id) where l.action = 'pacote')::integer,
-    (select coalesce(sum(t.day - f.day + 1), 0) from firsts f, today t)::integer,
+    -- Os que foram abertos mais os que estão guardados agora. O que passou do limite de 7 não conta.
+    (select count(*) from pack_log l join firsts f using (user_id) where l.action = 'pacote')::integer
+      + (select coalesce(sum(packs_ready(d.pack_stock, d.stock_day, d.last_pack_day, t.day)), 0)
+           from firsts f join user_daily_pack d using (user_id), today t)::integer,
     (select count(distinct l.user_id) from pack_log l where l.action = 'alvo')::integer,
     (select count(*) from pack_log l where l.action = 'resgate')::integer;
 $$;
@@ -382,11 +434,12 @@ $$;
 
 alter table public.user_progress enable row level security;
 alter table public.user_rewards enable row level security;
+alter table public.user_seen enable row level security;
 alter table public.pack_log enable row level security;
 alter table public.pack_log_totals enable row level security;
-revoke all on public.user_progress, public.user_rewards, public.pack_log, public.pack_log_totals from anon, authenticated;
+revoke all on public.user_progress, public.user_rewards, public.user_seen, public.pack_log, public.pack_log_totals from anon, authenticated;
 grant select on public.user_progress, public.pack_log, public.pack_log_totals to service_role;
-grant select, insert on public.user_rewards to service_role;
+grant select, insert on public.user_rewards, public.user_seen to service_role;
 
 revoke all on function
   public.packs_ready(integer, date, date, date),
@@ -395,6 +448,7 @@ revoke all on function
   public.set_target(text, text, text),
   public.redeem_target(text, text, integer, integer, text, text, text),
   public.delete_user_data(text),
+  public.log_visit(text, text),
   public.clean_pack_log(text),
   public.pack_numbers(text)
 from public, anon, authenticated;
@@ -404,6 +458,7 @@ grant execute on function
   public.set_target(text, text, text),
   public.redeem_target(text, text, integer, integer, text, text, text),
   public.delete_user_data(text),
+  public.log_visit(text, text),
   public.clean_pack_log(text),
   public.pack_numbers(text)
 to service_role;
