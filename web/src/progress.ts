@@ -1,4 +1,4 @@
-import { api, ApiError, type Card, type ProfileItem, type Progress, type Rarity, type Redeemed, type RedeemedItem } from "./api";
+import { api, ApiError, isUncertain, type Card, type ProfileItem, type Progress, type Rarity, type Redeemed, type RedeemedItem } from "./api";
 import { paintBackground } from "./backgrounds";
 import { cardElement, el } from "./card";
 import { pick, t } from "./i18n";
@@ -28,7 +28,28 @@ type PanelOptions = {
   items: ProfileItem[];
   rewards: string[];
   onItem: (item: ProfileItem, result: RedeemedItem) => void;
+  /** A resposta não chegou: pergunta ao servidor se a troca foi gravada. null = também não respondeu. */
+  wasSaved: () => Promise<boolean | null>;
 };
+
+/** Mostra o que houve com uma troca que falhou. Sem resposta, pergunta ao servidor antes de dizer que não deu. */
+async function showFailure({ wasSaved }: Pick<PanelOptions, "wasSaved">, error: unknown, button: HTMLButtonElement, status: HTMLElement) {
+  if (!isUncertain(error)) {
+    button.disabled = false;
+    status.textContent = error instanceof ApiError ? error.message : t().genericError;
+    return;
+  }
+  status.textContent = t().checking;
+  const saved = await wasSaved();
+  // Se deu certo, a tela já foi desenhada de novo, com o aviso.
+  if (saved) return;
+  if (saved === false) {
+    button.disabled = false;
+    status.textContent = t().notSaved;
+  } else {
+    status.replaceChildren(t().redeemError, " ", el("button", { class: "text-button", type: "button", onclick: () => location.reload() }, t().refresh));
+  }
+}
 
 export function progressPanel(options: PanelOptions) {
   const { progress, missing, raritiesById } = options;
@@ -46,8 +67,7 @@ export function progressPanel(options: PanelOptions) {
     try {
       options.onRedeemed(await redeemTarget(progress));
     } catch (error) {
-      redeem.disabled = false;
-      status.textContent = error instanceof ApiError ? error.message : t().redeemError;
+      await showFailure(options, error, redeem, status);
     }
   });
 
@@ -81,7 +101,7 @@ export function progressPanel(options: PanelOptions) {
 }
 
 /** Os três itens à vista, com o próximo em destaque. A troca só acontece no botão. */
-function itemView({ progress, items, rewards, onItem }: PanelOptions, next: ProfileItem, full: boolean, status: HTMLElement) {
+function itemView({ progress, items, rewards, onItem, wasSaved }: PanelOptions, next: ProfileItem, full: boolean, status: HTMLElement) {
   const button = el("button", { class: "button button--primary button--glow", type: "button" }, t().getItem);
   button.addEventListener("click", async () => {
     button.disabled = true;
@@ -89,8 +109,7 @@ function itemView({ progress, items, rewards, onItem }: PanelOptions, next: Prof
     try {
       onItem(next, await api<RedeemedItem>("/api/item/redeem", { method: "POST", body: JSON.stringify({ itemId: next.id, points: progress.points }) }));
     } catch (error) {
-      button.disabled = false;
-      status.textContent = error instanceof ApiError ? error.message : t().redeemError;
+      await showFailure({ wasSaved }, error, button, status);
     }
   });
   return el(

@@ -9,6 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 import { parseCatalog, type ParsedCard, type RenderManifest } from "../src/services/catalog-schema.js";
 import { frameHash, renderFramedCard } from "../src/services/frame.js";
+import { hasFlag } from "./comum.js";
 
 const url = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -65,7 +66,7 @@ async function listFolder(folder: string) {
  * --neutras: as cartas de teste ("test": true) vão com um desenho simples no lugar da arte, para
  * mostrar o app a artistas sem usar imagem de ninguém. Os arquivos de catalog/images não mudam.
  */
-const neutral = process.argv.includes("--neutras");
+const neutral = hasFlag("neutras");
 
 function neutralArt(card: ParsedCard) {
   const hue = (card.number * 67) % 360;

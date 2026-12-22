@@ -46,7 +46,7 @@ O perfil tem duas seções, uma embaixo da outra:
 
 Os fundos prontos ficam em `src/services/backgrounds.ts` (lista) e `web/src/backgrounds.css` (visual, classe `.bg--<id>`).
 
-O pacote sempre traz cartas que a pessoa ainda não tem. Quando sobram menos de 3 novas, as vagas restantes são completadas com cartas que ela já tem.
+O pacote sorteia primeiro a raridade e depois a carta. Dentro da raridade, uma carta que a pessoa ainda não tem sai 3 vezes mais fácil, e um pacote nunca traz a mesma carta duas vezes. Pode vir repetida.
 
 ## Como os dados ficam guardados
 

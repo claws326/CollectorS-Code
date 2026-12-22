@@ -3,7 +3,7 @@ import { resetCollections } from "../src/services/cartas-especiais.js";
 import { supabase } from "../src/services/supabase.js";
 import { backupDays, expiredBackups, isSyncedFolder, readParticipants, saveBackup, saveReport, testFolder } from "../src/services/teste-fechado.js";
 import { buildReport } from "./relatorio.js";
-import { confirmTyping, readCatalog, stop } from "./comum.js";
+import { confirmTyping, hasFlag, readCatalog, stop } from "./comum.js";
 
 // npm run teste:zerar              só mostra o que seria apagado
 // npm run teste:zerar -- --apagar  faz a cópia, pede a confirmação digitada e zera
@@ -55,7 +55,7 @@ Cada pessoa que já jogou volta a ter 1 pacote.
 `);
 for (const path of expiredBackups()) console.log(`⚠ Passou do prazo, apague este arquivo: ${path}`);
 
-if (!process.argv.includes("--apagar")) {
+if (!hasFlag("apagar")) {
   console.log("Nada foi mudado. Para apagar: npm run teste:zerar -- --apagar");
   process.exit(0);
 }

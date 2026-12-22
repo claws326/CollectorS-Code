@@ -1,4 +1,4 @@
-import { getLang } from "./i18n";
+import { getLang, t } from "./i18n";
 
 // Dentro do Discord a página roda num iframe em <app_id>.discordsays.com,
 // e o Discord passa frame_id na URL. As chamadas vão pelo proxy (/.proxy).
@@ -226,6 +226,19 @@ export async function fetchMedia(path: string) {
   return response.blob();
 }
 
+let onSignInExpired: (() => void) | null = null;
+
+/** O que fazer se o login vencer com o app já aberto. */
+export function whenSignInExpires(action: () => void) {
+  onSignInExpired = action;
+}
+
+/**
+ * A resposta não chegou, ou o servidor falhou no meio: não dá para saber se a ação foi gravada.
+ * Uma recusa clara (carta inválida, sem pacotes…) não entra aqui.
+ */
+export const isUncertain = (error: unknown) => !(error instanceof ApiError) || error.status >= 500;
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -238,10 +251,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const body = await response.json().catch(() => ({}));
 
   if (!response.ok) {
+    if (response.status === 401) onSignInExpired?.();
     throw new ApiError(
       response.status,
       body.error ?? `HTTP_${response.status}`,
-      body.message ?? "Algo deu errado. Tente novamente.",
+      body.message ?? t().genericError,
     );
   }
   return body as T;

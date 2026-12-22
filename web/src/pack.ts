@@ -1,4 +1,4 @@
-import { api, ApiError, type Album, type OpenedCard, type PackResult, type Piece, type Rarity } from "./api";
+import { api, ApiError, isUncertain, type Album, type OpenedCard, type PackResult, type Piece, type Rarity } from "./api";
 import { cardBackElement, cardElement, el, logoSvg } from "./card";
 import { pick, t } from "./i18n";
 import { pieceNews } from "./pecas";
@@ -18,6 +18,8 @@ type OpenPackOptions = {
   first?: boolean;
   /** O pacote já tinha sido aberto em outra tela: hora de atualizar esta. */
   onStale: () => void;
+  /** A resposta não chegou: pergunta ao servidor se o pacote foi gravado. null = também não respondeu. */
+  wasSaved: () => Promise<boolean | null>;
   /** Chamado ao fechar; opened = false se a pessoa fechou sem abrir. */
   onClosed?: (opened: boolean) => void;
 };
@@ -25,7 +27,7 @@ type OpenPackOptions = {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Tela de abertura: pacote treme → rasga → cartas viradas → toque para revelar. */
-export function openPackOverlay({ raritiesById, albumsById, count, onOpened, unlocked, onStale, first = false, onClosed }: OpenPackOptions) {
+export function openPackOverlay({ raritiesById, albumsById, count, onOpened, unlocked, onStale, wasSaved, first = false, onClosed }: OpenPackOptions) {
   const status = el("p", { class: "pack-stage__hint" }, t().tapToOpen);
   const pack = el(
     "button",
@@ -66,11 +68,16 @@ export function openPackOverlay({ raritiesById, albumsById, count, onOpened, unl
       opened = true;
       onOpened(result);
     } catch (error) {
+      pack.classList.remove("is-shaking");
+      status.classList.add("is-error");
+      if (isUncertain(error)) {
+        status.textContent = t().checking;
+        await askIfSaved();
+        return;
+      }
       busy = false;
       if (error instanceof ApiError && error.status === 409) onStale();
-      pack.classList.remove("is-shaking");
-      status.textContent = error instanceof ApiError ? error.message : t().packError;
-      status.classList.add("is-error");
+      status.textContent = error instanceof ApiError ? error.message : t().genericError;
       return;
     }
 
@@ -81,6 +88,23 @@ export function openPackOverlay({ raritiesById, albumsById, count, onOpened, unl
     revealCards(result.cards, result);
     busy = false;
   });
+
+  /** Só diz que o pacote abriu ou não depois de o servidor responder. */
+  async function askIfSaved() {
+    const saved = await wasSaved();
+    busy = false;
+    if (saved === false) {
+      status.textContent = t().packNotOpened;
+      return;
+    }
+    status.textContent = saved ? t().packWasOpened : t().redeemError;
+    opened = Boolean(saved);
+    if (saved) status.classList.remove("is-error");
+    pack.remove();
+    stage.append(
+      el("button", { class: "button button--primary", type: "button", onclick: () => (saved ? close() : location.reload()) }, saved ? t().seeInInventory : t().refresh),
+    );
+  }
 
   /** Cartas novas, barra das repetidas, a coleção mais perto (ou completa) e, às vezes, uma estampa que liberou. */
   function summaryView({ summary, after }: PackResult) {

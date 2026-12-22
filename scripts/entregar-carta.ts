@@ -1,6 +1,6 @@
 import { grantCard, revokeCard } from "../src/services/cartas-especiais.js";
 import { deleteParticipants, readParticipants } from "../src/services/teste-fechado.js";
-import { confirmTyping, readCatalog, stop } from "./comum.js";
+import { confirmTyping, hasFlag, readCatalog, stop } from "./comum.js";
 
 // npm run carta:entregar -- <carta> <ID do Discord>   entrega a uma pessoa
 // npm run carta:entregar -- <carta,carta> --lista     entrega a todos da lista de participantes
@@ -9,9 +9,9 @@ import { confirmTyping, readCatalog, stop } from "./comum.js";
 // Com --so-carta, vai só a carta: use para cartas especiais que não são do primeiro teste.
 // Só cartas com "special": true no catalog/cards.json.
 
-const undo = process.argv.includes("--desfazer");
-const useList = process.argv.includes("--lista");
-const withTestReward = !process.argv.includes("--so-carta");
+const undo = hasFlag("desfazer");
+const useList = hasFlag("lista");
+const withTestReward = !hasFlag("so-carta");
 const [codes, userId] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 
 const catalog = readCatalog();

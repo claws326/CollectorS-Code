@@ -2,7 +2,7 @@ import { basename } from "node:path";
 import { env } from "../src/env.js";
 import { restoreCollections } from "../src/services/cartas-especiais.js";
 import { listBackups, readBackup } from "../src/services/teste-fechado.js";
-import { confirmTyping, stop } from "./comum.js";
+import { confirmTyping, hasFlag, stop } from "./comum.js";
 
 // npm run teste:restaurar                         só mostra o que voltaria, da cópia mais nova
 // npm run teste:restaurar -- copia-....json       escolhe outra cópia
@@ -36,7 +36,7 @@ Voltariam: ${counts.cards} carta(s) de ${counts.people} pessoa(s), com pontos, p
 Ninguém perde nada: se a pessoa ganhou mais depois de zerar, fica o maior número.
 ${counts.skipped ? `Ficam de fora ${counts.skipped} pessoa(s) que apagaram os dados depois da cópia.\n` : ""}`);
 
-if (!process.argv.includes("--restaurar")) {
+if (!hasFlag("restaurar")) {
   console.log("Nada foi mudado. Para restaurar: npm run teste:restaurar -- --restaurar");
   process.exit(0);
 }

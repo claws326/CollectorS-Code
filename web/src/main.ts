@@ -1,6 +1,6 @@
 import "./style.css";
 import "./holo.css";
-import { api, ApiError, inDiscord, resolveUrl, type Album, type Card, type Catalog, type Config, type Me, type ProfileData, type PublicUser, type Rarity } from "./api";
+import { api, ApiError, inDiscord, resolveUrl, whenSignInExpires, type Album, type Card, type Catalog, type Config, type Me, type ProfileData, type PublicUser, type Rarity } from "./api";
 import { setBackgroundPresets, setEarnedItems } from "./backgrounds";
 import { attachGyro, cardElement, el, logoSvg } from "./card";
 import { openPackOverlay } from "./pack";
@@ -102,6 +102,8 @@ const state = {
   /** Cartas que a pessoa tem: id → quantidade e data da primeira. */
   owned: new Map<string, { quantity: number; obtainedAt: string }>(),
   countdown: 0,
+  /** O login venceu: a tela de entrar fica até a pessoa agir. */
+  expired: false,
   /** Tela de trocas aberta: continua a mesma quando o resto da página é desenhado de novo. */
   tradesPage: null as HTMLElement | null,
 };
@@ -143,6 +145,25 @@ function errorScreen(message: string | null) {
   );
 }
 
+/** O login venceu com o app aberto. */
+function expiredScreen() {
+  if (state.expired) return;
+  state.expired = true;
+  document.querySelectorAll(".overlay, .tip").forEach((node) => node.remove());
+  const draw = () => {
+    screenMessage(
+      t().signInExpired,
+      t().signInAgain,
+      inDiscord || !state.config?.webLogin
+        ? actionButton(t().retry, () => location.reload())
+        : el("a", { class: "button button--primary", href: resolveUrl("/auth/login") }, t().login),
+    );
+  };
+  if (!inDiscord) signOut();
+  redraw = draw;
+  draw();
+}
+
 async function boot() {
   redraw = () => screenMessage("CollectorS", t().loading);
   redraw();
@@ -153,6 +174,7 @@ async function boot() {
     const session = await signIn(state.config);
     if (session.status === "login-required") return loginScreen();
     await Promise.all([loadCatalog(), loadMe()]);
+    whenSignInExpires(expiredScreen);
     render();
     // Quem nunca abriu um pacote começa por ele.
     if (state.me!.pack.first && state.me!.pack.available) openPack(true);
@@ -209,7 +231,7 @@ async function loadMe() {
 
 function render() {
   const { catalog, me } = state;
-  if (!catalog || !me) return;
+  if (!catalog || !me || state.expired) return;
   redraw = render;
   setEarnedItems(me.rewards);
 
@@ -466,12 +488,11 @@ function profileView(view: Extract<View, { name: "profile" }>) {
   if (!data) {
     const message = state.profileErrors.get(userId);
     if (message) {
-      return el(
-        "div",
-        { class: "empty" },
-        el("p", {}, message),
-        el("button", { class: "button", type: "button", onclick: () => goTo({ name: "inventory" }) }, t().backToInventory),
-      );
+      const retry = () => {
+        state.profileErrors.delete(userId);
+        render();
+      };
+      return emptyState("👤", message, actionButton(t().retry, retry), actionButton(t().backToInventory, () => goTo({ name: "inventory" })));
     }
     void loadProfile(userId);
     return el("p", { class: "empty" }, t().loadingProfile);
@@ -670,6 +691,26 @@ function openPlayerSearch() {
   input.focus();
 }
 
+/**
+ * Pergunta ao servidor se algo mudou na conta desde a última leitura: cartas, pontos ou prêmios.
+ * true = a ação foi gravada mesmo sem a resposta ter chegado. null = o servidor não respondeu.
+ */
+async function wasSaved(): Promise<boolean | null> {
+  const account = ({ collection, progress, rewards }: Me) => JSON.stringify([collection.reduce((sum, entry) => sum + entry.quantity, 0), progress?.points, rewards.length]);
+  // state.owned acompanha a sessão; state.me.collection é de quando a página abriu.
+  const before = account({ ...state.me!, collection: [...state.owned].map(([id, entry]) => ({ id, ...entry })) });
+  try {
+    // Um instante para o pedido que ficou no caminho terminar.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await Promise.all([loadCatalog(), loadMe()]);
+  } catch {
+    return null;
+  }
+  if (account(state.me!) === before) return false;
+  render();
+  return true;
+}
+
 /** Busca de novo os dados da pessoa e redesenha a tela. */
 function reloadMe() {
   loadMe().then(render).catch(console.error);
@@ -694,6 +735,7 @@ function openPack(first = false) {
     first,
     unlocked: () => newPieces(before, obtainedCards(), state.catalog!.cards),
     onStale: reloadMe,
+    wasSaved: () => wasSaved(),
     onOpened: ({ cards: opened, after }) => {
       if (after) Object.assign(state.me!, after);
       else reloadMe();
@@ -815,6 +857,11 @@ function barPanel() {
     missing: missingCards(),
     items: state.catalog!.items,
     rewards: state.me!.rewards,
+    wasSaved: async () => {
+      const saved = await wasSaved();
+      if (saved) showTip(t().wasSaved);
+      return saved;
+    },
     onItem: (item, { after }) => {
       if (after) Object.assign(state.me!, after);
       else reloadMe();
@@ -917,6 +964,33 @@ function filters(catalog: Catalog) {
   );
 }
 
+/** Tela vazia: ícone, uma frase e, quando ajuda, um botão que resolve. */
+function emptyState(icon: string, text: string, ...actions: (HTMLElement | null)[]) {
+  return el("div", { class: "empty" }, el("span", { class: "empty__icon", ariaHidden: "true" }, icon), el("p", {}, text), ...actions);
+}
+
+const actionButton = (label: string, action: () => void) => el("button", { class: "button", type: "button", onclick: action }, label);
+
+/** Nenhuma carta com os filtros escolhidos: diz por quê e oferece a saída. */
+function emptyGrid() {
+  const { filter } = state;
+  const show = (change: Partial<Filter>) => () => {
+    state.filter = { ...filter, ...change };
+    render();
+  };
+  const all: Filter = { rarity: "all", onlyOwned: false, onlyMissing: false, onlyFavorites: false };
+  if (filter.onlyFavorites) {
+    return state.favorites.size
+      ? emptyState("☆", t().noFavoritesOfRarity, actionButton(t().showAllRarities, show({ rarity: "all" })))
+      : emptyState("☆", t().noFavorites, actionButton(t().showAll, show(all)));
+  }
+  if (filter.onlyMissing && !missingCards().length) return emptyState("🎉", t().nothingMissing, actionButton(t().showAll, show(all)));
+  if (filter.onlyOwned && !state.owned.size) {
+    return emptyState("🎴", t().noCardsOwned, state.me!.pack.available ? actionButton(t().openDaily, () => openPack()) : actionButton(t().showAll, show(all)));
+  }
+  return emptyState("🔍", t().emptyFilter, actionButton(t().clearFilters, show(all)));
+}
+
 function grid(catalog: Catalog) {
   const rarityOrder = new Map(catalog.rarities.map((rarity, index) => [rarity.id, index]));
   const cards = catalog.cards
@@ -928,11 +1002,7 @@ function grid(catalog: Catalog) {
     .sort((a, b) => (rarityOrder.get(a.card.rarity)! - rarityOrder.get(b.card.rarity)!) || a.number - b.number);
 
   if (!cards.length) {
-    return el(
-      "p",
-      { class: "empty" },
-      state.filter.onlyFavorites ? t().noFavorites : t().emptyFilter,
-    );
+    return emptyGrid();
   }
 
   const tiles = (list: typeof cards) =>
