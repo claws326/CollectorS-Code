@@ -1,0 +1,2 @@
+// npm test: roda todos os testes. Não usa o .env, o banco nem as artes.
+import "./sorteio.test.js";

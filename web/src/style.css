@@ -442,6 +442,35 @@ button.brand {
   animation: wiggle 2.8s ease-in-out infinite;
 }
 
+.chances {
+  grid-column: 1 / -1;
+  font-size: 0.9rem;
+}
+.chances summary {
+  width: fit-content;
+  padding: 4px 0;
+  color: var(--muted);
+  cursor: pointer;
+}
+.chances ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.chances li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  /* Barra da cor da raridade, do tamanho da chance. */
+  background: linear-gradient(var(--rarity), var(--rarity)) bottom left / var(--chance) 3px no-repeat, var(--panel-2);
+}
+
 /* ---------- Filtros ---------- */
 
 .filters {

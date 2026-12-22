@@ -147,7 +147,7 @@ O upload monta cada carta (arte + moldura + textos) e a máscara final, envia ao
 | `test` | não | `true` = carta só de teste (arte sem licença). Só existe no modo de teste (`npm run start:teste` ou `npm run dev`); com `npm start` ela some do bot e do site. Não precisa de `artist`. **Troque a arte por uma licenciada antes de tirar o `test`.** |
 | `active` | não | `false` tira a carta dos pacotes, do inventory e dos álbuns, sem apagar de quem já tem. |
 
-Para trocar ou renomear raridades, edite `rarities` em `cards.json`; a ordem da lista vai da mais comum para a mais rara.
+Para trocar ou renomear raridades, edite `rarities` em `cards.json`; a ordem da lista vai da mais comum para a mais rara. O campo `chance` diz quanto cada raridade sai no pacote em relação às outras (hoje 50, 25, 15, 7 e 3); raridade sem carta ativa não conta, e a chance dela é repartida. O sorteio fica em `src/services/sorteio.ts` e as chances aparecem na tela do pacote.
 
 ### Álbuns
 
@@ -285,6 +285,7 @@ scripts/
   enviar-imagens.ts     monta as cartas, envia ao Supabase e grava gerado.json
   holo-preview.ts       pré-visualiza os efeitos holográficos (GIF)
   gerar-documentacao.ts gera o PDF de funcionalidades (npm run docs:pdf)
+testes/                 testes automáticos das regras (npm test)
 docs/
   funcionalidades.html  ★ fonte do PDF de funcionalidades
 src/
@@ -299,7 +300,8 @@ src/
     catalog-schema.ts   formato do cards.json
     catalog.ts          leitura do catálogo e das cartas montadas
     frame.ts            moldura: monta a carta e a máscara final
-    collection.ts       coleção, pacote diário (sorteio + gravação atômica)
+    collection.ts       coleção, pacote diário (gravação atômica)
+    sorteio.ts          ★ sorteio do pacote: chance por raridade, sem repetir carta
     favorites.ts        favoritos (marcar/desmarcar e totais)
     albums.ts           arrumação e fundo dos álbuns de cada pessoa
     profile.ts          perfil (banner, foto, mostruário) e busca de pessoas

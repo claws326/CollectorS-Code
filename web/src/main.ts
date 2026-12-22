@@ -517,6 +517,32 @@ function packPanel() {
     el("div", { class: "pack-panel__art" }, el("span", { class: "mini-pack" }, logoSvg())),
     el("div", { class: "pack-panel__text" }, el("h2", {}, t().dailyPack), text),
     button,
+    chancesDetails(),
+  );
+}
+
+/** Chances de cada raridade, abertas para todo mundo ver. */
+function chancesDetails() {
+  const percent = new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 });
+  return el(
+    "details",
+    { class: "chances" },
+    el("summary", {}, t().chances),
+    el(
+      "ul",
+      {},
+      ...state.catalog!.rarities
+        .filter((rarity) => rarity.chance > 0)
+        .map((rarity) =>
+          el(
+            "li",
+            { style: `--rarity:${rarity.color};--chance:${rarity.chance}%` },
+            el("span", {}, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}`),
+            el("strong", {}, `${percent.format(rarity.chance)}%`),
+          ),
+        ),
+    ),
+    el("p", {}, t().chancesHint),
   );
 }
 

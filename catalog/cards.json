@@ -1,10 +1,10 @@
 {
   "rarities": [
-    { "id": "comum", "name": "Comum", "name-en": "Common", "symbol": "◆", "color": "#a3a3a3", "holo": true },
-    { "id": "incomum", "name": "Incomum", "name-en": "Uncommon", "symbol": "◆◆", "color": "#03C04A", "holo": true },
-    { "id": "rara", "name": "Rara", "name-en": "Rare", "symbol": "◆◆◆", "color": "#2832C2", "holo": true },
-    { "id": "epica", "name": "Épica", "name-en": "Epic", "symbol": "★", "color": "#8968CD", "holo": true },
-    { "id": "lendaria", "name": "Lendária", "name-en": "Legendary", "symbol": "★★", "color": "#D4AF37", "holo": true }
+    { "id": "comum", "name": "Comum", "name-en": "Common", "symbol": "◆", "color": "#a3a3a3", "chance": 50, "holo": true },
+    { "id": "incomum", "name": "Incomum", "name-en": "Uncommon", "symbol": "◆◆", "color": "#03C04A", "chance": 25, "holo": true },
+    { "id": "rara", "name": "Rara", "name-en": "Rare", "symbol": "◆◆◆", "color": "#2832C2", "chance": 15, "holo": true },
+    { "id": "epica", "name": "Épica", "name-en": "Epic", "symbol": "★", "color": "#8968CD", "chance": 7, "holo": true },
+    { "id": "lendaria", "name": "Lendária", "name-en": "Legendary", "symbol": "★★", "color": "#D4AF37", "chance": 3, "holo": true }
   ],
   "albums": [
     {

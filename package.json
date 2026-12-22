@@ -12,6 +12,7 @@
     "start": "node --env-file=.env ./dist/index.js",
     "start:teste": "node --env-file=.env ./dist/index.js --teste",
     "check": "tsc --noEmit && tsc --noEmit -p web",
+    "test": "tsx ./testes/todos.ts",
     "catalog:examples": "tsx ./scripts/gerar-exemplos.ts",
     "catalog:upload": "tsx --env-file=.env ./scripts/enviar-imagens.ts",
     "holo:preview": "tsx ./scripts/holo-preview.ts",

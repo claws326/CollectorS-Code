@@ -65,6 +65,11 @@ const raritySchema = z.object({
   "name-en": optionalText(40),
   symbol: z.string().min(1),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  /**
+   * Chance de sair no pacote, em relação às outras raridades (50, 25, 15…). Sem o campo, vale 1.
+   * Uma raridade sem carta ativa não conta: a chance dela é repartida entre as outras.
+   */
+  chance: z.number().min(0).max(1000).default(1),
   holo: z.boolean().default(false),
   /** Efeito padrão das cartas desta raridade (cada carta pode trocar o seu). */
   "holo-type": holoTypeSchema.optional(),

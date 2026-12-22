@@ -1,5 +1,6 @@
 import { env } from "../env.js";
-import { activeCards, compareCards, getCard, testMode, type CatalogCard } from "./catalog.js";
+import { activeCards, catalog, compareCards, getCard, testMode, type CatalogCard } from "./catalog.js";
+import { drawPack } from "./sorteio.js";
 import { supabase } from "./supabase.js";
 import { localDate, nextMidnight } from "./time.js";
 
@@ -101,15 +102,6 @@ export async function getPackStatus(userId: string): Promise<PackStatus> {
   };
 }
 
-function pickRandom<T>(items: T[], count: number) {
-  const pool = [...items];
-  for (let index = pool.length - 1; index > 0; index--) {
-    const swap = Math.floor(Math.random() * (index + 1));
-    [pool[index], pool[swap]] = [pool[swap]!, pool[index]!];
-  }
-  return pool.slice(0, count);
-}
-
 function packErrorFrom(error: { message?: string } | null): PackError | null {
   const message = error?.message ?? "";
   if (message.includes("PACK_ALREADY_OPENED")) return new PackError("PACK_ALREADY_OPENED");
@@ -135,8 +127,8 @@ export type PackCard = {
 };
 
 /**
- * Abre o pacote diário: sorteia 3 cartas, priorizando as que a pessoa ainda não tem.
- * Se sobrarem menos de 3 novas, completa com cartas que ela já tem (somam +1 na quantidade).
+ * Abre o pacote diário: sorteia 3 cartas diferentes pela chance de cada raridade (sorteio.ts).
+ * Carta que a pessoa já tem soma +1 na quantidade.
  * Tudo é registrado numa única transação no banco (função claim_daily_pack).
  */
 export async function openDailyPack(owner: PackOwner): Promise<PackCard[]> {
@@ -150,15 +142,7 @@ export async function openDailyPack(owner: PackOwner): Promise<PackCard[]> {
   if (cards.length < cardsPerPack) throw new PackError("NOT_ENOUGH_NEW_CARDS");
 
   const owned = new Map((await getCollection(owner.id)).map((entry) => [entry.card.id, entry.quantity]));
-  const fresh = pickRandom(
-    cards.filter((card) => !owned.has(card.id)),
-    cardsPerPack,
-  );
-  const repeated = pickRandom(
-    cards.filter((card) => owned.has(card.id)),
-    cardsPerPack - fresh.length,
-  );
-  const picked = [...fresh, ...repeated];
+  const picked = drawPack({ cards, rarities: catalog.rarities, owned, count: cardsPerPack });
 
   // A regra de 1 pacote por dia fica no banco. No modo de teste, a marca do dia é apagada antes
   // de cada abertura; no modo normal, nada muda.

@@ -75,6 +75,7 @@ npm run start:teste   # igual, com as cartas de teste; só em servidor fechado
 npm run dev       # terminal 1: bot + API na porta 3000
 npm run dev:web   # terminal 2: página com recarga automática em http://localhost:5173
 npm run check     # checagem de tipos
+npm test          # testes das regras (testes/); não usa .env, banco nem artes
 ```
 
 ### Túnel do Cloudflare (endereço público https, para a Activity no Discord)

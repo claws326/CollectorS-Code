@@ -8,7 +8,7 @@ import { env } from "../env.js";
 import { resolveHolo } from "../holo/efeitos.js";
 import { AlbumError, getSavedAlbums, saveAlbum } from "../services/albums.js";
 import { backgroundPresets } from "../services/backgrounds.js";
-import { albumOfCard, catalog, testMode } from "../services/catalog.js";
+import { activeCards, albumOfCard, catalog, testMode } from "../services/catalog.js";
 import {
   cardsPerPack,
   getCollection,
@@ -17,6 +17,7 @@ import {
   PackError,
   type PackOwner,
 } from "../services/collection.js";
+import { rarityChances } from "../services/sorteio.js";
 import { FavoriteError, getFavoriteCounts, getUserFavorites, toggleFavorite } from "../services/favorites.js";
 import { getProfileSettings, getStoredName, ProfileError, searchPlayers, updateProfile } from "../services/profile.js";
 import { avatarUrl, discordAvatarSource, exchangeCode, userFromToken, type DiscordUser } from "./auth.js";
@@ -279,9 +280,19 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       // Exige login: cada pessoa só recebe nome e imagem das cartas que tem.
       const user = await requireUser(req);
       const owned = new Set((await getCollection(user.id)).map((entry) => entry.card.id));
+      const chances = rarityChances(catalog.rarities, activeCards());
       return sendJson(res, 200, {
         cardsPerPack,
-        rarities: catalog.rarities.map(({ id, name, "name-en": nameEn, symbol, color, holo }) => ({ id, name, nameEn: nameEn ?? null, symbol, color, holo })),
+        rarities: catalog.rarities.map(({ id, name, "name-en": nameEn, symbol, color, holo }) => ({
+          id,
+          name,
+          nameEn: nameEn ?? null,
+          symbol,
+          color,
+          holo,
+          // Chance no pacote (%), já sem as raridades que não têm carta.
+          chance: chances.get(id) ?? 0,
+        })),
         cards: catalog.cards.filter((card) => card.active).map((card) => (owned.has(card.id) ? publicCard(card, user.id) : lockedCard(card))),
         albums: catalog.albums.map(({ id, title, description, size, cardIds, ...album }) => ({
           id,

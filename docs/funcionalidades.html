@@ -136,7 +136,9 @@
   <h2>3. Pacote diário</h2>
   <ul>
     <li><b>1 pacote por dia, 3 cartas.</b> O dia vira à meia-noite no fuso <code>PACK_TIME_ZONE</code> (padrão <code>America/Sao_Paulo</code>). No modo de teste (<code>npm run start:teste</code>) não há espera: dá para abrir quantos quiser.</li>
-    <li><b>Prioriza cartas novas:</b> sorteia entre as que a pessoa ainda não tem. Se sobrarem menos de 3 novas, completa com cartas que ela já tem (repetidas).</li>
+    <li><b>Sorteio pela raridade:</b> para cada carta, o sistema primeiro sorteia a raridade e depois uma carta dela. Chances: Comum 50%, Incomum 25%, Rara 15%, Épica 7% e Lendária 3%. Raridade sem carta no jogo não conta, e a chance dela é repartida entre as outras.</li>
+    <li><b>Ajuda para completar:</b> dentro da raridade, uma carta que a pessoa ainda não tem sai 3 vezes mais fácil. Um pacote nunca traz a mesma carta duas vezes.</li>
+    <li><b>Chances à vista:</b> a tela do pacote tem o item <b>Chances por carta</b>, para qualquer pessoa conferir.</li>
     <li><b>Repetidas</b> somam +1 na quantidade (<code>card_count</code>); a data da primeira cópia é mantida.</li>
     <li><b>Revelação:</b> da mais comum para a mais rara. Cartas holográficas chegam como GIF animado.</li>
     <li><b>Gravação atômica:</b> abertura do dia e cartas são gravadas numa única transação (função <code>claim_daily_pack</code>). Duplo clique não gera dois pacotes.</li>
@@ -305,6 +307,7 @@
     <tr><td><code>name-en</code></td><td>não</td><td>Nome em inglês.</td></tr>
     <tr><td><code>symbol</code></td><td>sim</td><td>Símbolo (ex.: ◆, ★★).</td></tr>
     <tr><td><code>color</code></td><td>sim</td><td>Cor <code>#rrggbb</code> (moldura e destaques).</td></tr>
+    <tr><td><code>chance</code></td><td>não</td><td>Chance de sair no pacote, em comparação com as outras raridades (padrão <code>1</code>). Não precisa somar 100: o sistema calcula a porcentagem. Para mudar, edite o número e reinicie o bot.</td></tr>
     <tr><td><code>holo</code></td><td>não</td><td>Se as cartas da raridade são holográficas (padrão <code>false</code>).</td></tr>
     <tr><td><code>holo-type</code></td><td>não</td><td>Efeito padrão das cartas da raridade.</td></tr>
   </table>
@@ -428,6 +431,7 @@
     <tr><td><code>npm run dev</code></td><td>Inicia em modo desenvolvimento (com as cartas de teste).</td></tr>
     <tr><td><code>npm run build:web</code></td><td>Reconstrói só a página/Activity.</td></tr>
     <tr><td><code>npm run check</code></td><td>Confere os tipos do bot e da página.</td></tr>
+    <tr><td><code>npm test</code></td><td>Roda os testes automáticos das regras (sorteio e outras). Não usa o banco nem as artes.</td></tr>
     <tr><td><code>npm run catalog:upload</code></td><td>Monta as cartas (moldura + máscara), envia ao Supabase, deixa o bucket privado e grava <code>catalog/gerado.json</code>. Não envia nada se faltar o artista de alguma carta ativa que não seja de teste.</td></tr>
     <tr><td><code>npm run catalog:examples</code></td><td>Cria cartas de exemplo.</td></tr>
     <tr><td><code>npm run holo:preview</code></td><td>Gera prévias dos GIFs holográficos.</td></tr>

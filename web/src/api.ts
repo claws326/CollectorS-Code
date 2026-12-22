@@ -9,7 +9,7 @@ export function resolveUrl(path: string) {
   return path.startsWith("/") ? base + path : path;
 }
 
-export type Rarity = { id: string; name: string; nameEn: string | null; symbol: string; color: string; holo: boolean };
+export type Rarity = { id: string; name: string; nameEn: string | null; symbol: string; color: string; holo: boolean; /** Chance no pacote, em %. */ chance: number };
 
 export type Card = {
   id: string;
