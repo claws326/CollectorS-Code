@@ -1,6 +1,8 @@
 import { basename } from "node:path";
 import { env } from "../src/env.js";
 import { restoreCollections } from "../src/services/cartas-especiais.js";
+import { localDate } from "../src/services/time.js";
+import { withReadyPacks } from "../src/services/pacotes.js";
 import { listBackups, readBackup } from "../src/services/teste-fechado.js";
 import { confirmTyping, hasFlag, stop } from "./comum.js";
 
@@ -26,6 +28,8 @@ const backup = (() => {
 })();
 if (backup.banco !== environment) stop(`Esta cópia é de outro banco (${backup.banco}). Nada foi mudado.`);
 if (backup.apagarAte < new Date().toISOString().slice(0, 10)) stop(`Esta cópia passou do prazo de 30 dias. Apague o arquivo. Nada foi mudado.`);
+
+backup.tabelas.user_daily_pack = withReadyPacks(backup.tabelas.user_daily_pack ?? [], localDate(env.PACK_TIME_ZONE, new Date(backup.criadaEm)));
 
 const failed = (error: Error) => stop(`Nada foi mudado. (${error.message})`);
 const counts = await restoreCollections(backup.tabelas, false).catch(failed);

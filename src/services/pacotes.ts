@@ -15,3 +15,10 @@ export function packsReady(row: PackRow | null, today: string) {
   if (row?.last_pack_day) return Math.min(maxStoredPacks, Math.max(0, dayNumber(today) - dayNumber(row.last_pack_day)));
   return 1;
 }
+
+/**
+ * Cópia de segurança com os pacotes prontos no dia em que ela foi feita. O banco guarda quantos havia no stock_day e
+ * soma os dias depois; ao restaurar, o stock_day já é outro, então a soma precisa vir feita.
+ */
+export const withReadyPacks = (rows: Record<string, unknown>[], day: string) =>
+  rows.map((row) => ({ ...row, pack_stock: packsReady(row as PackRow, day), stock_day: day }));

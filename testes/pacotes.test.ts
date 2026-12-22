@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { packsReady } from "../src/services/pacotes.js";
+import { packsReady, withReadyPacks } from "../src/services/pacotes.js";
 
 /** Simula alguém que entra só nos dias dados e abre tudo o que tem. */
 function opened(days: number[]) {
@@ -41,4 +41,17 @@ test("quem jogava antes da mudança não perde nem ganha pacote a mais", () => {
 
 test("relógio atrasado não tira pacote", () => {
   assert.equal(packsReady({ last_pack_day: "2026-01-10", pack_stock: 2, stock_day: "2026-01-10" }, "2026-01-09"), 2);
+});
+
+test("pacotes: a cópia de segurança leva os pacotes juntados até o dia dela", () => {
+  const rows = withReadyPacks(
+    [
+      { user_id: "1", pack_stock: 2, stock_day: "2027-01-05", last_pack_day: "2027-01-05" },
+      { user_id: "2", pack_stock: 0, stock_day: "2027-01-10", last_pack_day: "2027-01-10" },
+      { user_id: "3", pack_stock: 0, stock_day: null, last_pack_day: "2027-01-07" },
+    ],
+    "2027-01-10",
+  );
+  assert.deepEqual(rows.map((row) => row.pack_stock), [7, 0, 3]);
+  assert.equal((rows[0] as Record<string, unknown>).user_id, "1");
 });
