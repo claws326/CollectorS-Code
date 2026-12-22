@@ -7,16 +7,19 @@ import sharp from "sharp";
 export const discordWidth = 240;
 export const discordHeight = 336;
 /** Aumente ao mudar o desenho da marca, para refazer os GIFs guardados em cache. */
-export const watermarkVersion = 1;
+export const watermarkVersion = 2;
 
 const text = "CollectorS";
 
-/** Nome repetido na diagonal, claro com contorno escuro: aparece em artes claras e escuras. */
+/** Altura da marca: distância da borda de baixo até o meio do nome (0.3 = 30% da carta). */
+const distanceFromBottom = 0.3;
+const fontSize = 30;
+
+/** Nome uma vez só, reto, como um rodapé; claro com contorno escuro para aparecer em qualquer arte. */
+const centerY = discordHeight * (1 - distanceFromBottom);
 const watermark = Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" width="${discordWidth}" height="${discordHeight}">
-    <g transform="rotate(-30 ${discordWidth / 2} ${discordHeight / 2})" text-anchor="middle" font-family="Segoe UI, DejaVu Sans, Arial, sans-serif" font-size="26" font-weight="700" fill="#ffffff" fill-opacity="0.42" stroke="#000000" stroke-opacity="0.35" stroke-width="0.8">
-      ${[-100, 0, 100].map((offset) => `<text x="${discordWidth / 2}" y="${discordHeight / 2 + 9 + offset}">${text}</text>`).join("")}
-    </g>
+    <text x="${discordWidth / 2}" y="${centerY + fontSize * 0.35}" text-anchor="middle" font-family="Segoe UI, DejaVu Sans, Arial, sans-serif" font-size="${fontSize}" font-weight="700" fill="#ffffff" fill-opacity="0.6" stroke="#000000" stroke-opacity="0.4" stroke-width="0.8">${text}</text>
   </svg>`,
 );
 
