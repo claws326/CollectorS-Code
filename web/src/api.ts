@@ -13,7 +13,7 @@ export type Rarity = { id: string; name: string; nameEn: string | null; symbol: 
 
 export type Card = {
   id: string;
-  /** Vazio nas cartas que a pessoa ainda não tem (o servidor não envia nome nem imagem). */
+  /** Vem também nas cartas que faltam, para a pessoa saber qual escolher. Arte e textos não vêm. */
   name: string;
   rarity: string;
   description: string | null;

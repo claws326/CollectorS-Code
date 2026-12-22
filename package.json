@@ -1,7 +1,7 @@
 {
   "name": "sonaria-collector",
   "version": "1.0.0",
-  "description": "Sonaria Collector: bot de cartas colecionáveis para Discord, com álbum web/Activity e cartas holográficas.",
+  "description": "CollectorS: bot de cartas colecionáveis para Discord, com álbum web/Activity e cartas holográficas.",
   "private": true,
   "type": "module",
   "scripts": {

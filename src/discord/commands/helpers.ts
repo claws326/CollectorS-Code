@@ -291,7 +291,7 @@ export function albumEmbed(lang: Lang, album: Album, owned: Map<string, number>)
   return new EmbedBuilder()
     .setColor(brandColor)
     .setTitle(`📒  ${pick(lang, album.title, album["title-en"])}`)
-    .setDescription([pick(lang, album.description, album["description-en"]), t.albumCards(have, album.size), "", list].filter((part) => part !== undefined).join("\n"))
+    .setDescription([pick(lang, album.description, album["description-en"]), t.albumCards(have, album.cardIds.length, album.size - album.cardIds.length), "", list].filter((part) => part !== undefined).join("\n"))
     .setFooter({ text: t.albumFooter });
 }
 

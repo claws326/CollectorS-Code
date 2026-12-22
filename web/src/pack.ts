@@ -21,7 +21,7 @@ export function openPackOverlay({ raritiesById, albumsById, count, onOpened }: O
     "button",
     { class: "pack", type: "button", ariaLabel: t().openPack },
     el("span", { class: "pack__foil" }),
-    el("span", { class: "pack__brand" }, logoSvg(), el("strong", {}, "Sonaria"), el("small", {}, "Collector")),
+    el("span", { class: "pack__brand" }, logoSvg(), el("strong", {}, "CollectorS")),
     el("span", { class: "pack__tear" }),
   );
   const stage = el("div", { class: "pack-stage" }, pack, status);

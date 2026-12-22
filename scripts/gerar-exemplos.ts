@@ -67,7 +67,7 @@ function cardSvg(example: Example) {
   ${motifSvg(example.motif, example.color)}
   <rect x="50" y="600" width="${W - 100}" height="200" rx="14" fill="#1d2034"/>
   <text x="74" y="650" font-family="Segoe UI, DejaVu Sans, Arial, sans-serif" font-size="24" fill="#c9c6dd">Carta de exemplo do</text>
-  <text x="74" y="684" font-family="Segoe UI, DejaVu Sans, Arial, sans-serif" font-size="24" fill="#c9c6dd">Sonaria Collector.</text>
+  <text x="74" y="684" font-family="Segoe UI, DejaVu Sans, Arial, sans-serif" font-size="24" fill="#c9c6dd">CollectorS.</text>
   <text x="74" y="760" font-family="Segoe UI, DejaVu Sans, Arial, sans-serif" font-size="20" fill="#7d7a96">Substitua pelas suas artes.</text>
   <text x="${W / 2}" y="${H - 44}" text-anchor="middle" font-family="Segoe UI, DejaVu Sans, Arial, sans-serif" font-size="18" fill="#7d7a96">SONARIA COLLECTOR · ${example.id}</text>
 </svg>`;

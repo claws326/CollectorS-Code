@@ -30,7 +30,7 @@ import { isMediaSize, reducedImage } from "./imagens.js";
 import { isValidMediaLink, signedMediaUrl } from "./links.js";
 import { isAiBot, protectionHeaders, robotsTxt, tdmRep } from "./protecao.js";
 
-export const botName = "Sonaria Collector";
+export const botName = "CollectorS";
 
 const webDist = fileURLToPath(new URL("../../web/dist/", import.meta.url));
 
@@ -169,11 +169,11 @@ function publicCard(card: (typeof catalog.cards)[number], viewerId: string) {
   };
 }
 
-/** Carta que a pessoa ainda não tem: só o necessário para mostrar a vaga, sem nome, textos nem imagem. */
+/** Carta que a pessoa ainda não tem: a vaga e o nome (para escolher com os pontos), sem textos nem imagem. */
 function lockedCard(card: (typeof catalog.cards)[number]) {
   return {
     id: card.id,
-    name: "",
+    name: card.name,
     rarity: card.rarity,
     description: null,
     descriptionEn: null,
@@ -289,7 +289,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       });
 
     case "GET /api/catalog": {
-      // Exige login: cada pessoa só recebe nome e imagem das cartas que tem.
+      // Exige login: cada pessoa só recebe a imagem e os textos das cartas que tem.
       const user = await requireUser(req);
       const owned = new Set((await getCollection(user.id)).map((entry) => entry.card.id));
       const chances = rarityChances(catalog.rarities, activeCards());

@@ -83,7 +83,7 @@ export const protectionHeaders: Record<string, string> = {
 
 /** /robots.txt: proíbe todos os robôs; os de IA também são listados um a um. */
 export const robotsTxt = [
-  "# Sonaria Collector",
+  "# CollectorS",
   "# As artes desta plataforma são protegidas por contrato com os artistas.",
   "# É proibido coletar, analisar ou usar qualquer conteúdo ou imagem deste site",
   "# para treinar, ajustar ou alimentar sistemas de inteligência artificial.",

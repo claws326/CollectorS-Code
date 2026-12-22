@@ -58,7 +58,7 @@ createCommand({
         embeds: [
           new EmbedBuilder()
             .setColor(brandColor)
-            .setTitle("📦  Sonaria Collector")
+            .setTitle("📦  CollectorS")
             .setDescription(t.packShakes),
         ],
         allowedMentions: mention,

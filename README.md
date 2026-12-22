@@ -1,10 +1,10 @@
-# Sonaria Collector
+# CollectorS
 
 Bot de cartas colecionáveis para Discord, com inventory interativo (página web e Discord Activity), álbuns que cada pessoa arruma do seu jeito, favoritos e cartas holográficas.
 
 Feito com [Constatic](https://constatic-docs.vercel.app/pt/docs), discord.js, Supabase e Vite.
 
-Documentação completa das funcionalidades: **`Sonaria Collector - Funcionalidades.pdf`** (gerado de `docs/funcionalidades.html` com `npm run docs:pdf`).
+Documentação completa das funcionalidades: **`CollectorS - Funcionalidades.pdf`** (gerado de `docs/funcionalidades.html` com `npm run docs:pdf`).
 
 ## O que tem
 
@@ -13,9 +13,16 @@ Documentação completa das funcionalidades: **`Sonaria Collector - Funcionalida
 | `/pacote` | Abre o pacote do dia: 3 cartas, reveladas uma a uma (da mais comum para a mais rara). Cartas holográficas chegam como **GIF animado**. Reinicia à meia-noite (`PACK_TIME_ZONE`). Cada carta tem os botões **⭐ favoritar** (com o total de favoritos) e **📒 ver o álbum**. |
 | `/colecao [usuario] [pagina]` | Mostra a coleção, com o progresso (`12/40 · 30%`), menus para **⭐ favoritar** e **📒 ver o álbum** de cada carta, e o botão **Abrir inventory**. |
 | `/figurinha carta:<nome>` | Envia a figurinha vinculada a uma carta que a pessoa já tem. |
+| `/apagar-dados` | Apaga tudo o que a plataforma guarda de quem usou o comando, depois de confirmar. |
 | `/inventory` | Abre a **Activity**: inventory com o verso neutro das cartas que faltam, quantidade de cada carta, favoritos, holo que segue o mouse/toque/giroscópio, abertura do pacote animada e o **perfil**. |
 | `/perfil [usuario]` | Mostra o perfil de alguém no Discord: carta em destaque, progresso da coleção e dos álbuns. |
 | Página web | O mesmo inventory fora do Discord, com login pelo Discord (opcional, via `PUBLIC_URL`). |
+
+**Pacotes e repetidas:** cada pessoa ganha 1 pacote por dia, e eles se acumulam até 7. Carta repetida vale 1 ponto, e 10 pontos (`pointsPerCard` no `cards.json`) dão uma carta escolhida entre as que faltam.
+
+**Privacidade:** o perfil começa fechado e fora da busca. Em **⚙️ Configurações** dá para abrir o perfil e apagar os próprios dados.
+
+**Prêmios:** completar um álbum libera um título e, se o álbum tiver `weather`, um clima no mostruário (`reward-title`, `reward-title-en` e `weather` no `cards.json`).
 
 **Embeds do mesmo tamanho:** toda carta aparece no Discord em uma embed com a mesma largura e a mesma altura. A descrição ocupa sempre 2 linhas; se for maior, termina com "…" e o texto completo fica no inventory. Para mudar, veja `descriptionLines` em `src/discord/commands/helpers.ts` e `embedImageWidth` em `src/services/marca.ts`.
 
@@ -53,14 +60,14 @@ Um cuidado: projetos gratuitos **pausam depois de uma semana sem uso**. Com o bo
 1. Crie um projeto em <https://supabase.com>.
 2. Abra o **SQL Editor** e execute [`supabase/schema.sql`](supabase/schema.sql). Ele cria as tabelas, a função `claim_daily_pack` e o bucket **privado** `cards` (veja [Proteção das artes](#proteção-das-artes)).
    - Já usava a versão antiga (com a tabela `cards` no banco)? Rode [`supabase/migrations/002_catalogo_em_arquivo.sql`](supabase/migrations/002_catalogo_em_arquivo.sql). O início do arquivo tem uma consulta que exporta suas cartas no formato do `cards.json`.
-   - Projeto já existente? Rode também, em ordem, `004_quantidade_e_nomes.sql` (quantidade em `card_count`, nomes e servidor; já inclui a `003`) e `005_tabela_users.sql` (troca `daily_pack_claims` pela tabela `users`) e `006_renomear_user_daily_pack.sql` (renomeia `users` para `user_daily_pack`) e `007_favoritos_e_albuns.sql` (favoritos e arrumação dos álbuns) e `008_perfil.sql` (perfil e fundo dos álbuns) e `009_bucket_privado.sql` (fecha o bucket de imagens; o `npm run catalog:upload` também faz isso sozinho) e `010_ids_das_cartas.sql` (troca a identificação de teste das cartas reais, `exemplo-*`, por `carta-00N`; rode com o bot parado).
+   - Projeto já existente? Rode também, em ordem, `004_quantidade_e_nomes.sql` (quantidade em `card_count`, nomes e servidor; já inclui a `003`) e `005_tabela_users.sql` (troca `daily_pack_claims` pela tabela `users`) e `006_renomear_user_daily_pack.sql` (renomeia `users` para `user_daily_pack`) e `007_favoritos_e_albuns.sql` (favoritos e arrumação dos álbuns) e `008_perfil.sql` (perfil e fundo dos álbuns) e `009_bucket_privado.sql` (fecha o bucket de imagens; o `npm run catalog:upload` também faz isso sozinho) e `010_ids_das_cartas.sql` (troca a identificação de teste das cartas reais, `exemplo-*`, por `carta-00N`; rode com o bot parado) e `011_plataforma.sql` (perfil fechado, apagar dados, histórico, pontos, pacotes guardados e prêmios; não apaga cartas, e o bot funciona sem ela, só sem essas novidades).
 3. Em **Project Settings → API**, copie a **Project URL** e a chave **service_role** para o `.env`.
 
 A chave `service_role` ignora as políticas RLS: deixe-a só no `.env` do servidor, nunca no navegador nem no repositório.
 
 ## 2. Preparar o Discord
 
-No [Developer Portal](https://discord.com/developers/applications), crie a aplicação **Sonaria Collector**:
+No [Developer Portal](https://discord.com/developers/applications), crie a aplicação **CollectorS**:
 
 1. **Bot**: gere o token (`BOT_TOKEN`).
 2. **General Information**: copie o **Application ID** (`DISCORD_CLIENT_ID`).
@@ -228,7 +235,7 @@ As artes das cartas são protegidas por contrato com os artistas: **nenhuma inte
 | Proteção | O que faz, em palavras simples | Onde fica |
 | --- | --- | --- |
 | **Bucket privado** | As imagens no Supabase não têm mais link público. Só o bot, com a chave secreta, consegue baixá-las. O site recebe as imagens pelo próprio bot (`/media`) e o Discord recebe as imagens como **anexo** da mensagem. | `src/services/supabase.ts`, `scripts/enviar-imagens.ts`, `supabase/migrations/009_bucket_privado.sql` |
-| **Login e links temporários** | A lista de cartas e as imagens só abrem para quem entrou com o Discord. Cada pessoa recebe nome e imagem só das cartas que tem (e das que aparecem no perfil de quem ela visita). O link de cada imagem só funciona para quem o recebeu, dentro da página, e vence em 6 a 12 horas. | `src/web/links.ts`, `src/web/server.ts` |
+| **Login e links temporários** | A lista de cartas e as imagens só abrem para quem entrou com o Discord. Cada pessoa recebe a imagem e os textos só das cartas que tem (e das que aparecem no perfil de quem ela visita). O link de cada imagem só funciona para quem o recebeu, dentro da página, e vence em 6 a 12 horas. | `src/web/links.ts`, `src/web/server.ts` |
 | **Só versões reduzidas no site** | O navegador recebe cópias menores (320 e 480 pixels de largura), nunca a carta em tamanho cheio nem a arte original. Elas ficam só na memória da página, sem cópia no disco. | `src/web/imagens.ts` |
 | **Sem "salvar imagem"** | As cartas são desenhadas na página em vez de abertas por um link, e o botão direito, o toque longo e o arrastar ficam desligados em cima delas. | `web/src/media.ts` |
 | **Marca-d'água no Discord** | As mensagens do bot levam uma cópia pequena (240 pixels de largura) com o nome CollectorS uma vez, reto, a 30% da altura a partir da borda de baixo, inclusive nos GIFs. Para subir ou descer a marca, mude `distanceFromBottom`, rode `npm run build` e reinicie o bot (aumente também `watermarkVersion`, para refazer os GIFs). | `src/services/marca.ts` |
@@ -281,6 +288,7 @@ catalog/
   images/               artes e máscaras originais (não vai para o Git)
   previews/             prévias das cartas montadas (não vai para o Git)
 scripts/
+  numeros.ts            números do jogo, sem dados de ninguém (npm run numeros)
   gerar-exemplos.ts     cria cartas de exemplo
   enviar-imagens.ts     monta as cartas, envia ao Supabase e grava gerado.json
   holo-preview.ts       pré-visualiza os efeitos holográficos (GIF)
@@ -302,6 +310,13 @@ src/
     frame.ts            moldura: monta a carta e a máscara final
     collection.ts       coleção, pacote diário (gravação atômica)
     sorteio.ts          ★ sorteio do pacote: chance por raridade, sem repetir carta
+    pacotes.ts          conta dos pacotes guardados (até 7)
+    progresso.ts        pontos das repetidas e carta escolhida
+    premios.ts          título e clima de quem completa um álbum
+    resumo.ts           resumo do fim do pacote
+    historico.ts        histórico sem nomes (90 dias) e números do jogo
+    dados.ts            apagar os dados de uma pessoa
+    banco.ts            deixa o código funcionar antes da migração 011
     favorites.ts        favoritos (marcar/desmarcar e totais)
     albums.ts           arrumação e fundo dos álbuns de cada pessoa
     profile.ts          perfil (banner, foto, mostruário) e busca de pessoas

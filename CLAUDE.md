@@ -1,4 +1,4 @@
-# Sonaria Collector – instruções para o Claude
+# CollectorS – instruções para o Claude
 
 Plataforma de cartas colecionáveis: um único processo Node sobe o bot do Discord **e** o site/Activity. Documentação completa no [README.md](README.md).
 
@@ -27,7 +27,7 @@ O arquivo `.claude/settings.json` bloqueia a leitura de imagens como reforço. N
 
 O dono da plataforma precisa entender tudo depois, sem ser programador. **Toda mudança de funcionalidade, comando, configuração, segurança ou proteção só está pronta quando a documentação estiver atualizada**, na mesma tarefa:
 
-1. **PDF da plataforma:** edite `docs/funcionalidades.html` (é a fonte do PDF) e rode `npm run docs:pdf` para gerar de novo o `Sonaria Collector - Funcionalidades.pdf`. Atualize também o sumário se criar uma seção.
+1. **PDF da plataforma:** edite `docs/funcionalidades.html` (é a fonte do PDF) e rode `npm run docs:pdf` para gerar de novo o `CollectorS - Funcionalidades.pdf`. Atualize também o sumário se criar uma seção.
 2. **README.md:** atualize a parte técnica correspondente (comandos, campos, arquivos, migrações, estrutura de pastas).
 3. **Este CLAUDE.md:** atualize se mudarem comandos, regras ou cuidados.
 
@@ -42,7 +42,7 @@ Como escrever:
 
 Documentada no README ("Proteção das artes") e no PDF (seção 14). Não remova nem enfraqueça estas proteções:
 - **Bucket privado** no Supabase: `src/services/supabase.ts` baixa com a service_role; o site usa `/media`; o Discord recebe as imagens como anexo (`cardImageAttachment` em `src/discord/commands/helpers.ts`). Nunca volte a usar links públicos do Storage.
-- **Login e links temporários:** `/api/catalog` exige login e só envia nome e imagem das cartas que a pessoa tem (`lockedCard` em `src/web/server.ts`); `/media` exige login e um link assinado para aquela pessoa, dentro da validade (`src/web/links.ts`). Nunca envie ao navegador dados ou imagem de carta bloqueada.
+- **Login e links temporários:** `/api/catalog` exige login e só envia a imagem e os textos das cartas que a pessoa tem; das que faltam vai só o nome (`lockedCard` em `src/web/server.ts`); `/media` exige login e um link assinado para aquela pessoa, dentro da validade (`src/web/links.ts`). Nunca envie ao navegador a imagem, a descrição ou o artista de carta bloqueada.
 - **Só versões reduzidas:** o site recebe as cópias de `src/web/imagens.ts` (nunca a carta em tamanho cheio) e as desenha em `<canvas>` por `web/src/media.ts`. Não volte a usar `<img>` nem link direto para cartas.
 - **Marca-d'água no Discord:** toda carta enviada pelo bot passa por `src/services/marca.ts`. Nunca anexe a imagem do bucket sem passar por lá.
 - **Artes fora do Git:** `catalog/images/` fica no `.gitignore`. Não tire de lá nem force a inclusão.
@@ -75,6 +75,7 @@ npm run start:teste   # igual, com as cartas de teste; só em servidor fechado
 npm run dev       # terminal 1: bot + API na porta 3000
 npm run dev:web   # terminal 2: página com recarga automática em http://localhost:5173
 npm run check     # checagem de tipos
+npm run numeros   # números do jogo, sem dados de ninguém (lê o Supabase)
 npm test          # testes das regras (testes/); não usa .env, banco nem artes
 ```
 
@@ -98,6 +99,14 @@ npm run catalog:upload   # monta as cartas, envia ao Supabase (bucket privado) e
 ```powershell
 npm run docs:pdf   # gera de novo o PDF a partir de docs/funcionalidades.html (usa o Chrome ou o Edge)
 ```
+
+## Regras do jogo e do público
+
+- Público com menores de idade: perfil começa fechado, sem conversa entre desconhecidos, sem pressão para voltar todo dia. Não mude esse padrão.
+- Quem decide pacote, pontos e prêmios é o servidor/banco, nunca a página.
+- `pack_log` guarda só ID, dia e ação. Não acrescente nome, servidor, hora nem IP, e não mostre em tela ou API.
+- Tabela nova com dado de pessoa precisa entrar na função `delete_user_data`.
+- Nome, cores, cartas, títulos e climas das coleções vêm do `cards.json`; não fixe um tema no código.
 
 ## Outros cuidados
 

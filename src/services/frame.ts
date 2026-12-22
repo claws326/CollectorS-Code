@@ -198,7 +198,7 @@ function frameBase(color: string) {
 }
 
 function footer(card: FrameInput, y: number) {
-  return `<text x="${cardWidth / 2}" y="${y}" text-anchor="middle" font-family="${font}" font-size="17" letter-spacing="2" fill="#8d8aa6">SONARIA COLLECTOR · #${String(card.number).padStart(3, "0")}</text>`;
+  return `<text x="${cardWidth / 2}" y="${y}" text-anchor="middle" font-family="${font}" font-size="17" letter-spacing="2" fill="#8d8aa6">COLLECTORS · #${String(card.number).padStart(3, "0")}</text>`;
 }
 
 function rarityLabel(card: FrameInput) {

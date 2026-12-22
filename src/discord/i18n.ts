@@ -42,7 +42,7 @@ const pt = {
   // álbum
   comingSoon: "*Em breve*",
   moreSlots: (count: number) => `… e mais ${count} vagas. Veja tudo no inventory.`,
-  albumCards: (have: number, size: number) => `**${have}/${size}** cartas`,
+  albumCards: (have: number, total: number, soon: number) => `**${have}/${total}** cartas${soon ? ` (+${soon} em breve)` : ""}`,
   albumFooter: "Arrume as cartas do seu jeito no seu perfil: Display → Álbuns, no inventory.",
   albumGone: "Esse álbum não existe mais.",
   albumError: "Não consegui abrir o álbum. Tente de novo em instantes.",
@@ -130,7 +130,7 @@ const en: Messages = {
 
   comingSoon: "*Coming soon*",
   moreSlots: (count) => `… and ${count} more slots. See everything in the inventory.`,
-  albumCards: (have, size) => `**${have}/${size}** cards`,
+  albumCards: (have, total, soon) => `**${have}/${total}** cards${soon ? ` (+${soon} coming soon)` : ""}`,
   albumFooter: "Arrange the cards your way on your profile: Display → Albums, in the inventory.",
   albumGone: "This album no longer exists.",
   albumError: "Couldn't open the album. Please try again shortly.",

@@ -62,7 +62,7 @@ export function progressPanel(options: PanelOptions) {
           "div",
           { class: "bar-panel__target" },
           target && rarity
-            ? el("span", {}, `🎯 ${t().target(cardLabel(target.number))} `, el("b", { style: `color:${rarity.color}` }, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}`))
+            ? el("span", {}, `🎯 ${t().target(target.card.name)} `, el("b", { style: `color:${rarity.color}` }, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}`))
             : el("span", { class: "muted" }, t().noTarget),
           full && target ? redeem : null,
           el("button", { class: target ? "text-button" : "button", type: "button", onclick: choose }, target ? t().changeTarget : t().chooseTarget),
@@ -83,7 +83,7 @@ function redeemTarget(progress: Progress) {
   return api<Redeemed>("/api/target/redeem", { method: "POST", body: JSON.stringify({ cardId: progress.target, points: progress.points }) });
 }
 
-/** Janela com as cartas que faltam. Elas continuam sem nome nem imagem: aparece o número e a raridade. */
+/** Janela com as cartas que faltam. Aparecem o nome, o número e a raridade; a arte continua secreta. */
 function openTargetPicker({ missing, raritiesById, progress, onChange }: PanelOptions) {
   const status = el("p", { class: "picker__status muted", role: "status" });
   const closeButton = el("button", { class: "icon-button overlay__close", type: "button", ariaLabel: t().close }, "✕");
@@ -95,7 +95,8 @@ function openTargetPicker({ missing, raritiesById, progress, onChange }: PanelOp
       "button",
       { class: `picker__card ${card.id === progress.target ? "is-active" : ""}`, type: "button" },
       cardElement(card, { rarity, owned: false }),
-      el("span", {}, cardLabel(number)),
+      el("span", {}, card.name),
+      el("small", { class: "muted" }, cardLabel(number)),
       el("span", { class: "picker__rarity", style: `color:${rarity.color}` }, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}`),
       card.collection ? el("small", { class: "muted" }, card.collection) : null,
     );

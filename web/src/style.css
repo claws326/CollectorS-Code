@@ -1761,6 +1761,13 @@ button.brand {
   font-size: 13px;
 }
 
+.fan-notice {
+  padding: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
 /* ---------- Barra das repetidas ---------- */
 .bar-panel {
   display: grid;

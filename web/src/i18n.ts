@@ -49,6 +49,7 @@ const people = (count: number, lang: Lang) =>
     : `${count} ${count === 1 ? "person favorited" : "people favorited"}`;
 
 const pt = {
+  fanNotice: "Projeto de fã, sem ligação com a Sonar Studios nem com o Creatures of Sonaria.",
   close: "Fechar",
   goHome: "Ir para o inventory",
   openMenu: "Abrir menu",
@@ -94,7 +95,7 @@ const pt = {
   chances: "Chances por carta",
   chancesHint: "Cada carta do pacote sorteia primeiro a raridade e depois a carta. Dentro da raridade, as que você ainda não tem saem 3 vezes mais fácil. As cartas de um pacote nunca se repetem entre si.",
   cardsWaiting: (count: number) => `${count} cartas esperando por você.`,
-  nextPackIn: "Próximo pacote em ",
+  nextPackIn: "Próximo pacote amanhã. Eles ficam guardados por você, até 7.",
   tapToOpen: "Toque no pacote para abrir",
   openPack: "Abrir pacote",
   opening: "Abrindo…",
@@ -120,9 +121,9 @@ const pt = {
   barComplete: "Você tem todas as cartas. A barra fica guardada para as próximas.",
   chooseTarget: "Escolher carta",
   changeTarget: "Trocar escolha",
-  target: (label: string) => `Você quer a carta ${label}`,
+  target: (name: string) => `Você quer: ${name}`,
   noTarget: "Você ainda não escolheu uma carta.",
-  targetHint: "Escolha entre as cartas que faltam. Elas continuam secretas até você ganhar.",
+  targetHint: "Escolha entre as cartas que faltam. A arte continua secreta até você ganhar.",
   getCard: "Pegar minha carta",
   redeemError: "Não consegui trocar os pontos.",
   wantCard: "🎯 Quero esta carta",
@@ -251,6 +252,7 @@ const pt = {
 type Messages = typeof pt;
 
 const en: Messages = {
+  fanNotice: "Fan project, not affiliated with Sonar Studios or Creatures of Sonaria.",
   close: "Close",
   goHome: "Go to inventory",
   openMenu: "Open menu",
@@ -291,7 +293,7 @@ const en: Messages = {
   chances: "Odds per card",
   chancesHint: "Each card in the pack first draws a rarity, then a card. Within a rarity, cards you don't have yet are 3 times more likely. A pack never has the same card twice.",
   cardsWaiting: (count) => `${count} cards waiting for you.`,
-  nextPackIn: "Next pack in ",
+  nextPackIn: "Next pack tomorrow. They're saved for you, up to 7.",
   tapToOpen: "Tap the pack to open it",
   openPack: "Open pack",
   opening: "Opening…",
@@ -316,9 +318,9 @@ const en: Messages = {
   barComplete: "You have every card. The bar is saved for the next ones.",
   chooseTarget: "Choose card",
   changeTarget: "Change choice",
-  target: (label) => `You want card ${label}`,
+  target: (name) => `You want: ${name}`,
   noTarget: "You haven't chosen a card yet.",
-  targetHint: "Choose from the cards you're missing. They stay secret until you get them.",
+  targetHint: "Choose from the cards you're missing. The art stays secret until you get it.",
   getCard: "Get my card",
   redeemError: "Couldn't trade your points.",
   wantCard: "🎯 I want this card",

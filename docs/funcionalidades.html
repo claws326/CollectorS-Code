@@ -2,9 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Sonaria Collector · Funcionalidades</title>
+<title>CollectorS · Funcionalidades</title>
 <!--
-  Fonte do PDF "Sonaria Collector - Funcionalidades.pdf" (na raiz do projeto).
+  Fonte do PDF "CollectorS - Funcionalidades.pdf" (na raiz do projeto).
   Depois de editar: npm run docs:pdf
   {{DATA}} é trocado pela data de geração.
 -->
@@ -63,7 +63,7 @@
 <!-- ================================================================ CAPA -->
 <div class="cover">
   <div class="kicker">Documentação de funcionalidades</div>
-  <h1>Sonaria Collector</h1>
+  <h1>CollectorS</h1>
   <p>Bot de cartas colecionáveis para Discord, com inventory interativo (Discord Activity e página web), cartas holográficas, favoritos, álbuns personalizáveis e perfil público.</p>
   <div class="meta">Gerado em {{DATA}} · versão do código na pasta do projeto</div>
 </div>
@@ -74,7 +74,7 @@
   <ol>
     <li><a href="#visao">Visão geral</a></li>
     <li><a href="#comandos">Comandos do Discord</a></li>
-    <li><a href="#pacote">Pacote diário</a></li>
+    <li><a href="#pacote">Pacotes e repetidas</a></li>
     <li><a href="#inventory">Inventory (Activity e página web)</a></li>
     <li><a href="#favoritos">Favoritos</a></li>
     <li><a href="#perfil">Perfil e Display</a></li>
@@ -92,7 +92,7 @@
 <!-- ================================================================ 1 -->
 <section id="visao" class="keep">
   <h2>1. Visão geral</h2>
-  <p>O Sonaria Collector é um jogo de coleção de cartas dentro do Discord. Cada pessoa abre um pacote por dia, junta cartas (inclusive repetidas), marca favoritas, monta álbuns e mostra a coleção no perfil.</p>
+  <p>O CollectorS é um jogo de coleção de cartas dentro do Discord. Cada pessoa ganha um pacote por dia, junta cartas, troca repetidas por pontos, marca favoritas, monta álbuns e, se quiser, mostra a coleção no perfil. É um projeto de fã, sem ligação com a Sonar Studios nem com o Creatures of Sonaria, e o aviso aparece no pé de todas as telas.</p>
   <div class="grid2">
     <div class="card"><h4>🤖 Bot no Discord</h4><p>Comandos para abrir pacote, ver coleção, perfis e enviar figurinhas. Cartas holográficas chegam como GIF animado.</p></div>
     <div class="card"><h4>🎒 Inventory</h4><p>Discord Activity (e página web opcional) com todas as cartas, verso neutro nas que faltam, holo interativo e abertura de pacote animada.</p></div>
@@ -113,9 +113,10 @@
   <h2>2. Comandos do Discord</h2>
   <table>
     <tr><th>Comando</th><th>O que faz</th></tr>
-    <tr><td><code>/pacote</code></td><td>Abre o pacote do dia (3 cartas), revelado em etapas. Cada carta mostra se é <b>Nova!</b> ou <b>Repetida</b> (com a quantidade). Embaixo: botões <b>⭐ favoritar</b> (com o total de favoritos) e <b>📒 ver o álbum</b>, e o botão <b>Abrir inventory</b>.</td></tr>
+    <tr><td><code>/pacote</code></td><td>Abre um pacote (3 cartas), revelado em etapas, com um resumo de até 3 linhas no fim. Cada carta mostra se é <b>Nova!</b> ou <b>Repetida</b> (com a quantidade). Embaixo: botões <b>⭐ favoritar</b> (com o total de favoritos) e <b>📒 ver o álbum</b>, e o botão <b>Abrir inventory</b>.</td></tr>
     <tr><td><code>/colecao [usuario] [pagina]</code></td><td>Mostra a coleção (10 cartas por página) com o progresso (ex.: <code>12/40 · 30%</code>) e o total contando repetidas. Menus para favoritar e ver o álbum de cada carta.</td></tr>
     <tr><td><code>/perfil [usuario]</code></td><td>Perfil de alguém: carta em destaque, progresso da coleção e dos álbuns. A cor lateral segue o banner da pessoa.</td></tr>
+    <tr><td><code>/apagar-dados</code></td><td>Apaga tudo o que guardamos sobre a pessoa, depois de confirmar num botão. Só ela vê a mensagem.</td></tr>
     <tr><td><code>/inventory</code></td><td>Abre a Activity (o inventory dentro do Discord).</td></tr>
     <tr><td><code>/figurinha carta:&lt;nome&gt;</code></td><td>Envia a figurinha ligada a uma carta que a pessoa já tem (campo <code>sticker</code> no catálogo).</td></tr>
   </table>
@@ -127,24 +128,34 @@
     <li><b>📒 Ver álbum:</b> mostra (só para quem clicou) o álbum da carta, com as vagas: ✅ tem, ❔ falta, ⬜ em breve.</li>
     <li><b>🎒 Abrir inventory:</b> abre a Activity. Botões "Abrir álbum" de mensagens antigas continuam funcionando.</li>
   </ul>
-  <div class="note">Em inglês (Discord configurado em inglês): <code>/pack</code>, <code>/collection [user] [page]</code>, <code>/profile [user]</code>, <code>/inventory</code> e <code>/sticker card:&lt;name&gt;</code>. As respostas seguem o idioma do Discord de quem usou o comando.</div>
+  <div class="note">Em inglês (Discord configurado em inglês): <code>/pack</code>, <code>/collection [user] [page]</code>, <code>/profile [user]</code>, <code>/inventory</code>, <code>/delete-data</code> e <code>/sticker card:&lt;name&gt;</code>. As respostas seguem o idioma do Discord de quem usou o comando.</div>
   <div class="note">Com até 5 cartas na mensagem (ex.: <code>/pacote</code>), as opções são botões. Com mais (ex.: <code>/colecao</code>), viram menus de seleção, por causa do limite de botões do Discord.</div>
 </section>
 
 <!-- ================================================================ 3 -->
 <section id="pacote" class="keep">
-  <h2>3. Pacote diário</h2>
+  <h2>3. Pacotes e repetidas</h2>
   <ul>
-    <li><b>1 pacote por dia, 3 cartas.</b> O dia vira à meia-noite no fuso <code>PACK_TIME_ZONE</code> (padrão <code>America/Sao_Paulo</code>). No modo de teste (<code>npm run start:teste</code>) não há espera: dá para abrir quantos quiser.</li>
+    <li><b>1 pacote por dia, 3 cartas, e eles se acumulam até 7.</b> Quem entra uma vez por semana recebe o mesmo que quem entra todo dia. Conta nova começa com 1. O dia vira à meia-noite no fuso <code>PACK_TIME_ZONE</code> (padrão <code>America/Sao_Paulo</code>). No modo de teste (<code>npm run start:teste</code>) não há espera: dá para abrir quantos quiser.</li>
     <li><b>Sorteio pela raridade:</b> para cada carta, o sistema primeiro sorteia a raridade e depois uma carta dela. Chances: Comum 50%, Incomum 25%, Rara 15%, Épica 7% e Lendária 3%. Raridade sem carta no jogo não conta, e a chance dela é repartida entre as outras.</li>
     <li><b>Ajuda para completar:</b> dentro da raridade, uma carta que a pessoa ainda não tem sai 3 vezes mais fácil. Um pacote nunca traz a mesma carta duas vezes.</li>
     <li><b>Chances à vista:</b> a tela do pacote tem o item <b>Chances por carta</b>, para qualquer pessoa conferir.</li>
     <li><b>Repetidas</b> somam +1 na quantidade (<code>card_count</code>); a data da primeira cópia é mantida.</li>
     <li><b>Revelação:</b> da mais comum para a mais rara. Cartas holográficas chegam como GIF animado.</li>
-    <li><b>Gravação atômica:</b> abertura do dia e cartas são gravadas numa única transação (função <code>claim_daily_pack</code>). Duplo clique não gera dois pacotes.</li>
+    <li><b>Tudo ou nada:</b> o pacote, as cartas e os pontos são gravados juntos (função <code>open_pack</code>). Clique duplo na página abre um só.</li>
     <li>O pacote só é recusado se o catálogo inteiro tiver menos de 3 cartas ativas (e, nesse caso, não é consumido).</li>
   </ul>
-  <p>Também registra o nome de usuário, o apelido no servidor e o servidor de onde a carta veio (só para consulta no banco). Na Activity, o servidor só é aceito depois que o bot confere que a pessoa é membro dele.</p>
+  <h3>Repetidas viram pontos</h3>
+  <ul>
+    <li>Cada carta repetida enche <b>1 ponto</b> da barra. Com <b>10 pontos</b>, a pessoa ganha a carta que escolheu entre as que faltam.</li>
+    <li>O que passa de 10 conta para a próxima. Trocar pontos <b>não tira</b> nenhuma cópia, e os pontos não vencem.</li>
+    <li>Na escolha aparecem o nome, o número e a raridade das cartas que faltam. A arte e a descrição continuam secretas.</li>
+    <li>Com todas as cartas, a barra para em 10 e fica guardada para as próximas.</li>
+    <li>Para mudar os 10 pontos, edite <code>pointsPerCard</code> no <code>cards.json</code>.</li>
+  </ul>
+  <h3>Resumo no fim do pacote</h3>
+  <p>Até 3 linhas: quantas cartas novas, a barra das repetidas e a coleção mais perto de completar.</p>
+  <p>O banco guarda o nome de usuário, o apelido e o número do servidor de onde a carta veio. O <b>nome do servidor não é mais gravado</b>. Na Activity, o servidor só é aceito depois que o bot confere que a pessoa é membro dele.</p>
 </section>
 
 <!-- ================================================================ 4 -->
@@ -154,9 +165,10 @@
   <h3>Tela principal</h3>
   <ul>
     <li><b>Topo:</b> só o logo (volta ao inventory) e a bolinha com a foto (abre o menu). Sem barra de progresso.</li>
-    <li><b>Pacote do dia:</b> botão para abrir (animação: o pacote treme, rasga e as cartas viram ao toque) ou contagem regressiva até o próximo.</li>
+    <li><b>Seus pacotes:</b> quantos a pessoa tem, botão para abrir (o pacote treme, rasga e as cartas viram ao toque), chances de cada raridade e, sem pacotes, o aviso de que o próximo chega amanhã (sem relógio correndo, para não pressionar).</li>
+    <li><b>Suas repetidas:</b> a barra de pontos e a carta escolhida.</li>
     <li><b>Filtros:</b> por raridade, <b>★ Favoritas</b>, <b>Tenho</b> e <b>Faltam</b>.</li>
-    <li><b>Grade de cartas:</b> cartas que faltam aparecem com um fundo neutro e "?" (<code>???</code>). A arte e o nome delas nem são enviados para a página. Selos: <b>×N</b> (quantidade) e <b>★</b> (favorita).</li>
+    <li><b>Grade de cartas:</b> cartas que faltam aparecem com um fundo neutro e "?" (<code>???</code>). A arte e a descrição delas nem são enviadas para a página. Selos: <b>×N</b> (quantidade) e <b>★</b> (favorita).</li>
   </ul>
   <h3>Detalhe da carta</h3>
   <ul>
@@ -172,8 +184,8 @@
     <tr><td>🎒 Inventory</td><td>A tela principal (o logo também volta para ela).</td></tr>
     <tr><td>👤 Perfil</td><td>Seu perfil (Display e Álbuns).</td></tr>
     <tr><td>📒 Álbuns</td><td>Seu perfil, já na seção Álbuns.</td></tr>
-    <tr><td>🔎 Procurar pessoas</td><td>Busca por nome ou @usuário entre quem já jogou; abre o perfil da pessoa.</td></tr>
-    <tr><td>⚙️ Configurações</td><td>Idioma da interface (português ou inglês).</td></tr>
+    <tr><td>🔎 Procurar pessoas</td><td>Busca por nome ou @usuário, só entre quem abriu o perfil.</td></tr>
+    <tr><td>⚙️ Configurações</td><td>Idioma, quem vê o perfil e apagar os dados.</td></tr>
     <tr><td>Sair</td><td>Só na página web (fora do Discord).</td></tr>
   </table>
   <h3>Idioma (português ou inglês)</h3>
@@ -209,7 +221,16 @@
 <!-- ================================================================ 6 -->
 <section id="perfil">
   <h2>6. Perfil e Display</h2>
-  <p>Todo mundo tem um perfil. <b>Qualquer pessoa pode ver</b> o perfil das outras (pelo 🔎 Procurar pessoas ou por <code>/perfil @pessoa</code>), mas <b>só a dona edita</b>.</p>
+  <p>Todo mundo tem um perfil, e ele <b>começa fechado</b>: ninguém mais vê o perfil, os álbuns nem a coleção, e a pessoa não aparece na busca. Isso vale também para <code>/perfil @pessoa</code> e <code>/colecao @pessoa</code>. Quem quiser abre em <b>⚙️ Configurações → Quem vê meu perfil</b>. Só a dona edita.</p>
+  <h3>Título e clima (prêmio por completar)</h3>
+  <ul>
+    <li>Quem completa um álbum ganha um <b>título</b> para o perfil e, em alguns álbuns, um <b>clima</b> no mostruário (hoje, uma chuva de doces atrás da carta).</li>
+    <li>O prêmio aparece no álbum desde o começo. Só libera com <b>todas as vagas</b> preenchidas: "Em breve" não conta como falta, mas também não libera antes da hora. No modo de teste bastam as cartas que já existem.</li>
+    <li>Quem ganhou não perde, mesmo se entrarem cartas novas. O servidor confere tudo.</li>
+    <li>Quem está vendo pode <b>parar a chuva</b>, e o "reduzir movimento" do aparelho deixa os doces parados.</li>
+  </ul>
+  <h3>Apagar meus dados</h3>
+  <p>Em Configurações ou com <code>/apagar-dados</code>. Apaga cartas, pontos, favoritos, álbuns, prêmios, perfil e histórico da pessoa, de uma vez e sem volta. Limite conhecido: quem apaga pode começar de novo, como uma conta nova, com 1 pacote.</p>
   <h3>Cabeçalho</h3>
   <ul>
     <li><b>Banner deitado</b> que começa no topo da interface e ocupa toda a largura, sem bordas, indo de 100% a 0% de opacidade de cima para baixo. O logo e a bolinha da foto ficam por cima dele, sem empurrar a página.</li>
@@ -342,6 +363,7 @@
     <tr><td><code>description</code></td><td>não</td><td>Texto embaixo do título (até 200).</td></tr>
     <tr><td><code>description-en</code></td><td>não</td><td>Texto em inglês.</td></tr>
   </table>
+  <p>Prêmio do álbum (opcionais): <code>reward-title</code> e <code>reward-title-en</code> (título do perfil, sem palavras com gênero) e <code>weather</code> (clima do mostruário; hoje só <code>doces</code>).</p>
   <pre>"albums": [
   { "id": "doces", "title": "Doces de Sonaria", "collection": "Doces", "size": 8,
     "description": "Criaturas açucaradas." }
@@ -376,15 +398,25 @@
   <table>
     <tr><th>Tabela / objeto</th><th>Conteúdo</th></tr>
     <tr><td><code>user_cards</code></td><td>Uma linha por pessoa + carta: <code>user_id</code>, <code>display_name</code>, <code>card_id</code>, <code>card_count</code> (quantidade), <code>user_name</code>, <code>guild_id</code>, <code>guild_name</code>, datas da primeira e da última cópia.</td></tr>
-    <tr><td><code>user_daily_pack</code></td><td>Uma linha por pessoa: nomes e <code>last_pack_day</code> (garante 1 pacote por dia).</td></tr>
+    <tr><td><code>user_daily_pack</code></td><td>Uma linha por pessoa: nomes, dia do último pacote e pacotes guardados.</td></tr>
     <tr><td><code>user_favorites</code></td><td>Favoritos: uma linha por pessoa + carta.</td></tr>
     <tr><td><code>card_favorite_counts</code></td><td>View: quantas pessoas favoritaram cada carta.</td></tr>
     <tr><td><code>user_albums</code></td><td>Arrumação (<code>layout</code>) e fundo (<code>background</code>) de cada álbum, por pessoa.</td></tr>
-    <tr><td><code>user_profiles</code></td><td>Banner, foto, carta do mostruário e fundo do mostruário.</td></tr>
-    <tr><td><code>claim_daily_pack()</code></td><td>Função: registra o pacote do dia e as cartas numa transação.</td></tr>
+    <tr><td><code>user_profiles</code></td><td>Banner, foto, mostruário, título e se o perfil é aberto ou fechado.</td></tr>
+    <tr><td><code>user_progress</code></td><td>Pontos das repetidas e a carta escolhida.</td></tr>
+    <tr><td><code>user_rewards</code></td><td>Prêmios ganhos por completar álbuns.</td></tr>
+    <tr><td><code>pack_log</code></td><td>Histórico só com ID, dia (sem hora) e ação. Some sozinho depois de 90 dias.</td></tr>
+    <tr><td><code>pack_log_totals</code></td><td>Totais por dia, sem ID de ninguém.</td></tr>
+    <tr><td><code>open_pack()</code></td><td>Função: abre um pacote, grava as cartas e soma os pontos.</td></tr>
+    <tr><td><code>redeem_target()</code></td><td>Função: troca os pontos pela carta escolhida, uma vez só.</td></tr>
+    <tr><td><code>delete_user_data()</code></td><td>Função: apaga tudo de uma pessoa.</td></tr>
+    <tr><td><code>claim_daily_pack()</code></td><td>Função antiga do pacote. Fica no banco para a versão anterior do bot.</td></tr>
     <tr><td><code>toggle_favorite()</code></td><td>Função: marca/desmarca favorito e devolve o total.</td></tr>
   </table>
   <p>A coleção é <b>global</b> (a mesma em todos os servidores).</p>
+  <h3>Números do jogo</h3>
+  <p><code>npm run numeros</code> mostra, dos últimos 90 dias: quantas pessoas abriram o primeiro pacote, quantas voltaram na segunda semana, pacotes abertos sobre os que podiam abrir, e trocas de pontos. São só contagens, sem dados de ninguém.</p>
+  <div class="note warn"><b>Antes de abrir ao público:</b> a política de privacidade precisa citar esse histórico (ID, dia e ação, por 90 dias).</div>
   <h3>Instalação e migrações</h3>
   <ul>
     <li><b>Projeto novo:</b> rode <code>supabase/schema.sql</code> no SQL Editor.</li>
@@ -400,6 +432,7 @@
     <tr><td><code>007_favoritos_e_albuns</code></td><td>Favoritos e arrumação dos álbuns.</td></tr>
     <tr><td><code>008_perfil</code></td><td>Perfil (banner, foto, mostruário) e fundo dos álbuns.</td></tr>
     <tr><td><code>009_bucket_privado</code></td><td>Fecha o bucket de imagens (proteção das artes). O <code>npm run catalog:upload</code> também faz isso sozinho.</td></tr>
+    <tr><td><code>011_plataforma</code></td><td>Perfil fechado, apagar dados, histórico, pontos das repetidas, pacotes guardados e prêmios. Não apaga nenhuma carta. Antes de rodá-la, o bot funciona como antes, só sem essas novidades.</td></tr>
     <tr><td><code>010_ids_das_cartas</code></td><td>Troca a identificação de teste das cartas reais (<code>exemplo-*</code>) por <code>carta-00N</code>, sem perder coleções, favoritos nem álbuns. Rode com o bot parado.</td></tr>
   </table>
 </section>
@@ -431,6 +464,7 @@
     <tr><td><code>npm run dev</code></td><td>Inicia em modo desenvolvimento (com as cartas de teste).</td></tr>
     <tr><td><code>npm run build:web</code></td><td>Reconstrói só a página/Activity.</td></tr>
     <tr><td><code>npm run check</code></td><td>Confere os tipos do bot e da página.</td></tr>
+    <tr><td><code>npm run numeros</code></td><td>Mostra os números do jogo (seção 11).</td></tr>
     <tr><td><code>npm test</code></td><td>Roda os testes automáticos das regras (sorteio e outras). Não usa o banco nem as artes.</td></tr>
     <tr><td><code>npm run catalog:upload</code></td><td>Monta as cartas (moldura + máscara), envia ao Supabase, deixa o bucket privado e grava <code>catalog/gerado.json</code>. Não envia nada se faltar o artista de alguma carta ativa que não seja de teste.</td></tr>
     <tr><td><code>npm run catalog:examples</code></td><td>Cria cartas de exemplo.</td></tr>
@@ -454,12 +488,15 @@
     <li><b>Validação no servidor:</b> fundos só aceitam <code>#rrggbb</code> ou fundos da lista; arrumação de álbum só aceita vagas existentes e posições dentro da página; mostruário só aceita carta que a pessoa tem; favorito só com carta que a pessoa tem.</li>
     <li><b>Proxy de imagens:</b> a página só serve imagens citadas no catálogo, com link temporário (seção 14), e avatares do Discord.</li>
     <li><b>Artes protegidas:</b> bucket privado, bloqueio de robôs de IA e avisos "noai" (seção 14).</li>
+    <li><b>Login só deste aplicativo:</b> uma chave do Discord feita para outro app é recusada.</li>
     <li><b>Sem envio de arquivos</b> pelos usuários.</li>
   </ul>
   <h3>Limites por minuto (por pessoa)</h3>
   <table>
     <tr><th>Ação</th><th>Limite</th></tr>
     <tr><td>Abrir pacote</td><td>6</td></tr>
+    <tr><td>Escolher carta / trocar pontos</td><td>30 / 20</td></tr>
+    <tr><td>Apagar os dados</td><td>5</td></tr>
     <tr><td>Favoritar</td><td>60</td></tr>
     <tr><td>Salvar perfil</td><td>30</td></tr>
     <tr><td>Salvar álbum (arrumação/fundo)</td><td>30</td></tr>

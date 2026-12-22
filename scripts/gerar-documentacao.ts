@@ -1,4 +1,4 @@
-// Gera "Sonaria Collector - Funcionalidades.pdf" (na raiz do projeto) a partir de
+// Gera "CollectorS - Funcionalidades.pdf" (na raiz do projeto) a partir de
 // docs/funcionalidades.html, usando o Chrome ou o Edge instalado, sem abrir janela.
 //
 //   npm run docs:pdf
@@ -13,7 +13,7 @@ import { pathToFileURL } from "node:url";
 
 const root = process.cwd();
 const source = join(root, "docs", "funcionalidades.html");
-const output = join(root, "Sonaria Collector - Funcionalidades.pdf");
+const output = join(root, "CollectorS - Funcionalidades.pdf");
 
 const candidates = [
   process.env.CHROME_PATH,

@@ -47,7 +47,7 @@ createCommand({
 
       const albumLines = catalog.albums.slice(0, 8).map((album) => {
         const have = album.cardIds.filter((id) => owned.has(id)).length;
-        return `📒 ${pick(lang, album.title, album["title-en"])} · **${have}/${album.size}**${have === album.size ? " ✅" : ""}`;
+        return `📒 ${pick(lang, album.title, album["title-en"])} · **${have}/${album.cardIds.length}**${album.cardIds.length === album.size && have === album.size ? " ✅" : ""}`;
       });
 
       const embed = new EmbedBuilder()

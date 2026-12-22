@@ -101,6 +101,9 @@ const state = {
 
 let dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "long" });
 
+/** Aviso de projeto de fã, no pé de todas as telas. */
+const fanNotice = () => el("footer", { class: "fan-notice" }, t().fanNotice);
+
 function screenMessage(title: string, text: string, ...actions: HTMLElement[]) {
   app.replaceChildren(
     el(
@@ -110,6 +113,7 @@ function screenMessage(title: string, text: string, ...actions: HTMLElement[]) {
       el("h1", {}, title),
       el("p", {}, text),
       actions.length ? el("div", { class: "splash__actions" }, ...actions) : null,
+      fanNotice(),
     ),
   );
 }
@@ -120,7 +124,7 @@ function loginScreen() {
   if (state.config?.webLogin) {
     actions.push(el("a", { class: "button button--primary", href: resolveUrl("/auth/login") }, t().login));
   }
-  screenMessage("Sonaria Collector", state.config?.webLogin ? t().loginText : t().loginTextDiscord, ...actions);
+  screenMessage("CollectorS", state.config?.webLogin ? t().loginText : t().loginTextDiscord, ...actions);
 }
 
 function errorScreen(message: string | null) {
@@ -133,7 +137,7 @@ function errorScreen(message: string | null) {
 }
 
 async function boot() {
-  redraw = () => screenMessage("Sonaria Collector", t().loading);
+  redraw = () => screenMessage("CollectorS", t().loading);
   redraw();
 
   try {
@@ -204,7 +208,7 @@ function render() {
         ? [settingsView()]
         : [packPanel(), barPanel(), filters(catalog), grid(catalog)].filter((node) => node !== null);
   // No perfil, o banner começa no topo da interface e o menu flutua sobre ele.
-  app.replaceChildren(el("div", { class: `shell ${onProfile ? "shell--profile" : ""}` }, header(me), ...content));
+  app.replaceChildren(el("div", { class: `shell ${onProfile ? "shell--profile" : ""}` }, header(me), ...content, fanNotice()));
 }
 
 function goTo(view: View) {
@@ -426,7 +430,7 @@ function header(me: Me) {
       "button",
       { class: "brand", type: "button", ariaLabel: t().goHome, onclick: () => goTo({ name: "inventory" }) },
       logoSvg(),
-      el("div", {}, el("strong", {}, "Sonaria"), el("span", {}, "Collector")),
+      el("strong", {}, "CollectorS"),
     ),
     userMenu(me),
   );
@@ -572,20 +576,11 @@ function openPlayerSearch() {
   input.focus();
 }
 
-function formatCountdown(ms: number) {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const hours = String(Math.floor(total / 3600)).padStart(2, "0");
-  const minutes = String(Math.floor((total % 3600) / 60)).padStart(2, "0");
-  const seconds = String(total % 60).padStart(2, "0");
-  return `${hours}:${minutes}:${seconds}`;
-}
-
 function packPanel() {
   const pack = state.me!.pack;
 
   window.clearInterval(state.countdown);
 
-  const timer = el("strong", { class: "pack-panel__timer" });
   const button = el(
     "button",
     { class: "button button--primary button--glow", type: "button", disabled: !pack.available },
@@ -625,17 +620,14 @@ function packPanel() {
           : t().cardsWaiting(state.catalog!.cardsPerPack),
     );
   } else {
-    text = el("p", {}, t().nextPackIn, timer);
+    // Sem relógio correndo, para não pressionar. Quando o dia vira, a tela se atualiza sozinha.
+    text = el("p", {}, t().nextPackIn);
     const tick = () => {
-      const left = new Date(pack.nextResetAt).getTime() - Date.now();
-      timer.textContent = formatCountdown(left);
-      if (left <= 0) {
-        window.clearInterval(state.countdown);
-        loadMe().then(render).catch(console.error);
-      }
+      if (new Date(pack.nextResetAt).getTime() > Date.now()) return;
+      window.clearInterval(state.countdown);
+      loadMe().then(render).catch(console.error);
     };
-    tick();
-    state.countdown = window.setInterval(tick, 1000);
+    state.countdown = window.setInterval(tick, 30_000);
   }
 
   return el(
@@ -885,7 +877,7 @@ function showDetail(card: Card, number: number, reveal = false) {
         "div",
         { class: "detail__info" },
         el("span", { class: "detail__number" }, `#${String(number).padStart(3, "0")}`),
-        el("h2", {}, visible ? card.name : t().unknownCard),
+        el("h2", {}, card.name || t().unknownCard),
         visible && card.collection ? el("p", { class: "detail__collection" }, t().collection(card.collection)) : null,
         el("p", { class: "detail__rarity", style: `color:${rarity.color}` }, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}${visible && card.holo ? ` · ${t().holographic}` : ""}`),
         visible && card.description ? el("p", {}, pick(card.description, card.descriptionEn)) : null,
