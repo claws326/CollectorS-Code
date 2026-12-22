@@ -111,6 +111,7 @@ npm run docs:pdf   # gera de novo o PDF a partir de docs/funcionalidades.html (u
 - A pasta `dados-do-teste/` tem IDs de pessoas: não abra, não copie e não tire do `.gitignore`.
 - Com o perfil fechado, `/perfil` e `/colecao` respondem só para a própria pessoa (`src/discord/telas.ts`). Carta especial nunca vai para o canal por esses comandos.
 - `start:colaboradores` só liga com imagem neutra nas cartas de teste: não tire essa trava (`src/services/catalog.ts`).
+- As trocas entre pessoas ficam desligadas (`trades.enabled` no `cards.json`): não ligue sem o Pedro pedir. Sem conversa, lista pública nem notificação. Quem move as cartas é só a função `confirm_trade`, no banco.
 - Peça de perfil que é livre não passa a ser bloqueada. A lista fica em `src/services/pecas.ts`.
 - Nome, cores, cartas, títulos e climas das coleções vêm do `cards.json`; não fixe um tema no código.
 

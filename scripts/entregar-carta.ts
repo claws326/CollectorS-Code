@@ -5,10 +5,13 @@ import { confirmTyping, readCatalog, stop } from "./comum.js";
 // npm run carta:entregar -- <carta> <ID do Discord>   entrega a uma pessoa
 // npm run carta:entregar -- <carta,carta> --lista     entrega a todos da lista de participantes
 // npm run carta:desfazer -- <carta> <ID do Discord>   desfaz uma entrega
+// Junto com a carta vão (e saem) a moldura "Primeiro Teste" e o título "Do primeiro teste".
+// Com --so-carta, vai só a carta: use para cartas especiais que não são do primeiro teste.
 // Só cartas com "special": true no catalog/cards.json.
 
 const undo = process.argv.includes("--desfazer");
 const useList = process.argv.includes("--lista");
+const withTestReward = !process.argv.includes("--so-carta");
 const [codes, userId] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 
 const catalog = readCatalog();
@@ -27,7 +30,7 @@ if (!useList && !/^\d{1,20}$/.test(userId ?? "")) stop("Diga o ID do Discord da 
 const people = useList ? readParticipants() : [userId!];
 if (!people.length) stop("A lista de participantes está vazia.");
 
-console.log(`\n${undo ? "Tirar" : "Entregar"}: ${cards.map((card) => `${card.name} (${card.id})`).join(", ")}`);
+console.log(`\n${undo ? "Tirar" : "Entregar"}: ${cards.map((card) => `${card.name} (${card.id})`).join(", ")}${withTestReward ? ", mais a moldura e o título do primeiro teste" : ""}`);
 console.log(`${undo ? "De" : "Para"}: ${people.length === 1 ? people[0] : `${people.length} pessoas da lista`}\n`);
 if (!(await confirmTyping(undo ? "TIRAR" : "ENTREGAR"))) stop("Cancelado. Nada foi mudado.");
 
@@ -35,10 +38,10 @@ let missing = 0;
 for (const person of people) {
   for (const card of cards) {
     if (undo) {
-      console.log((await revokeCard(person, card.id)) ? `✓ ${person}: ${card.name} retirada` : `= ${person}: não tinha ${card.name}`);
+      console.log((await revokeCard(person, card.id, withTestReward)) ? `✓ ${person}: ${card.name} retirada` : `= ${person}: não tinha ${card.name}`);
       continue;
     }
-    const result = await grantCard(person, card.id).catch((error: Error) => stop(error.message));
+    const result = await grantCard(person, card.id, withTestReward).catch((error: Error) => stop(error.message));
     if (result === "nunca-entrou") missing++;
     console.log(
       {

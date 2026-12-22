@@ -1,8 +1,8 @@
-import type { Album, Card, Look, Piece, PieceKind, ProfileData, ProfileSettings, Rarity } from "./api";
-import { backgroundChoices } from "./backgrounds";
+import type { Album, Card, Look, Piece, PieceKind, ProfileData, ProfileSettings, Rarity, TitleReward } from "./api";
+import { backgroundChoices, usableBackgrounds } from "./backgrounds";
 import { cardElement, el } from "./card";
 import { pick, t } from "./i18n";
-import { applyAccent, applyPattern, photoElement, piecesOf } from "./pecas";
+import { applyAccent, applyPattern, isTestPiece, photoElement, piecesOf, rarityProgress, titlesOf } from "./pecas";
 import { profileHead, showcaseStage } from "./profile";
 
 // Tela "Personalizar": em cima (ou ao lado) o perfil de verdade, mudando na hora; embaixo, as escolhas.
@@ -27,8 +27,8 @@ type CustomizeOptions = {
   albums: Album[];
   cardsById: Map<string, Card>;
   raritiesById: Map<string, Rarity>;
-  /** Cartas diferentes da pessoa, sem as especiais (libera peças por quantidade). */
-  ownedCards: number;
+  /** Cartas da pessoa, sem as especiais (liberam peças). */
+  obtained: Card[];
   /** Abre já escolhendo este lugar do mostruário. */
   slot?: Slot;
   onSave: (update: ProfileUpdate) => Promise<void>;
@@ -50,7 +50,9 @@ function changes(before: ProfileSettings, after: ProfileSettings): ProfileUpdate
 }
 
 export function openCustomize(options: CustomizeOptions) {
-  const { data, albums, cardsById, raritiesById, ownedCards } = options;
+  const { data, albums, cardsById, raritiesById, obtained } = options;
+  const ownedCards = obtained.length;
+  const rarities = rarityProgress(obtained, cardsById.values());
   const draft = structuredClone(data.profile);
   const draftData: ProfileData = { ...data, profile: draft };
   const owned = data.collection.map((entry) => cardsById.get(entry.id)).filter((card) => card !== undefined);
@@ -61,7 +63,7 @@ export function openCustomize(options: CustomizeOptions) {
   const cache = new Map<string, HTMLElement>();
 
   const isLocked = (piece: Piece) =>
-    Boolean((piece.cards && ownedCards < piece.cards) || (piece.reward && !data.rewards.includes(piece.reward)));
+    Boolean((piece.cards && ownedCards < piece.cards) || (piece.everyRarity && rarities.have < rarities.total) || (piece.reward && !data.rewards.includes(piece.reward)));
   const chosen = () => (Object.keys(draft.look) as PieceKind[]).map((kind) => piecesOf(kind).find((piece) => piece.id === draft.look[kind]));
   const isDirty = () => Object.keys(changes(data.profile, draft)).length > 0;
 
@@ -94,12 +96,28 @@ export function openCustomize(options: CustomizeOptions) {
   const cancelButton = el("button", { class: "button", type: "button", onclick: () => close() }, t().cancel);
   const saveButton = el("button", { class: "button button--primary", type: "button", onclick: () => void save() }, t().save);
 
+  /** Mistura fundos e peças que a pessoa já tem. Só na prévia: cartas, foto e título não mudam. */
+  const surpriseButton = el("button", { class: "button custom__surprise", type: "button", onclick: surprise }, t().surprise);
+  function surprise() {
+    if (busy) return;
+    const any = <T>(options: T[]) => options[Math.floor(Math.random() * options.length)]!;
+    for (const kind of Object.keys(draft.look) as PieceKind[]) {
+      const usable = piecesOf(kind).filter((piece) => !isLocked(piece)).map((piece) => piece.id);
+      // Moldura, estampa e cor também podem ficar sem nada.
+      draft.look[kind] = any<string | null>(kind === "forma" || kind === "disposicao" ? usable : [null, ...usable]);
+    }
+    draft.banner = any(usableBackgrounds());
+    draft.showcase.background = any(usableBackgrounds());
+    drawPanel();
+    drawPreview();
+  }
+
   function drawFoot() {
     // Peça que já estava salva não trava, mesmo que tenha voltado a ficar bloqueada.
     const locked = chosen().some((piece) => piece && isLocked(piece) && data.profile.look[piece.kind] !== piece.id);
     status.textContent = locked ? t().lockedChosen : "";
     saveButton.disabled = busy || locked || !isDirty();
-    foot.replaceChildren(status, cancelButton, saveButton);
+    foot.replaceChildren(surpriseButton, status, cancelButton, saveButton);
   }
 
   async function save() {
@@ -158,14 +176,14 @@ export function openCustomize(options: CustomizeOptions) {
       draft.look[kind],
       [
         ...(none ? [{ value: null, label: none, view: looks(null) }] : []),
-        ...piecesOf(kind).map((piece) => {
+        ...piecesOf(kind).filter((piece) => !isTestPiece(piece) || !isLocked(piece)).map((piece) => {
           const locked = isLocked(piece);
           return {
             value: piece.id,
             label: pick(piece.name, piece.nameEn),
             view: looks(piece.id),
             locked,
-            hint: !locked ? undefined : piece.cards ? t().needCards(piece.cards, ownedCards) : t().needItem,
+            hint: !locked ? undefined : piece.cards ? t().needCards(piece.cards, ownedCards) : piece.everyRarity ? t().needRarities(rarities.total, rarities.have) : t().needItem,
           };
         }),
       ],
@@ -310,15 +328,15 @@ export function openCustomize(options: CustomizeOptions) {
   }
 
   function titlePanel() {
-    const earned = albums.filter((album) => data.rewards.includes(album.reward.id));
-    const name = (album: Album) => `🏅 ${pick(album.reward.name, album.reward.nameEn)}`;
+    const earned = titlesOf(albums).filter((reward) => data.rewards.includes(reward.id));
+    const name = (reward: TitleReward) => `🏅 ${pick(reward.name, reward.nameEn)}`;
     return [
-      choices<string | null>(draft.title, [{ value: null, label: t().noTitle }, ...earned.map((album) => ({ value: album.reward.id, label: name(album) }))], (value) => {
+      choices<string | null>(draft.title, [{ value: null, label: t().noTitle }, ...earned.map((reward) => ({ value: reward.id, label: name(reward) }))], (value) => {
         draft.title = value;
       }),
       ...albums
-        .filter((album) => !earned.includes(album))
-        .map((album) => el("p", { class: "muted" }, `🔒 ${name(album)} · ${pick(album.title, album.titleEn)}. ${t().titleLocked}`)),
+        .filter((album) => !earned.includes(album.reward))
+        .map((album) => el("p", { class: "muted" }, `🔒 ${name(album.reward)} · ${pick(album.title, album.titleEn)}. ${t().titleLocked}`)),
     ];
   }
 

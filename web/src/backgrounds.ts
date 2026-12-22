@@ -19,6 +19,9 @@ export function setEarnedItems(rewards: string[]) {
   earned = rewards;
 }
 
+/** Fundos prontos que a pessoa pode usar. */
+export const usableBackgrounds = () => presets.filter((preset) => !preset.item || earned.includes(preset.item)).map((preset) => `preset:${preset.id}`);
+
 /** Pinta um elemento com o fundo escolhido (remove o anterior). */
 export function paintBackground(node: HTMLElement, value: string | null) {
   [...node.classList].filter((name) => name.startsWith("bg--")).forEach((name) => node.classList.remove(name));

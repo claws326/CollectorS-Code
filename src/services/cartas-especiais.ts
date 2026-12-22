@@ -1,6 +1,6 @@
 import { env } from "../env.js";
 import { isMissing, NotReadyError } from "./banco.js";
-import { earnedPieces } from "./pecas.js";
+import { earnedPieces, testReward } from "./pecas.js";
 import type { Backup } from "./teste-fechado.js";
 import { supabase } from "./supabase.js";
 
@@ -9,8 +9,9 @@ import { supabase } from "./supabase.js";
 
 export type GrantResult = "entregue" | "ja-tinha" | "nunca-entrou";
 
-export async function grantCard(userId: string, cardId: string): Promise<GrantResult> {
-  const { data, error } = await supabase.rpc("grant_card", { p_user_id: userId, p_card_id: cardId });
+/** withTestReward: junto vão a moldura e o título do primeiro teste. */
+export async function grantCard(userId: string, cardId: string, withTestReward: boolean): Promise<GrantResult> {
+  const { data, error } = await supabase.rpc("grant_card", { p_user_id: userId, p_card_id: cardId, p_reward: withTestReward ? testReward.id : null });
   if (error) {
     if (isMissing(error)) throw new NotReadyError();
     if (error.message?.includes("UNKNOWN_USER")) return "nunca-entrou";
@@ -20,8 +21,13 @@ export async function grantCard(userId: string, cardId: string): Promise<GrantRe
 }
 
 /** Desfaz uma entrega. false = a pessoa não tinha a carta. */
-export async function revokeCard(userId: string, cardId: string) {
-  const { data, error } = await supabase.rpc("revoke_card", { p_user_id: userId, p_card_id: cardId });
+export async function revokeCard(userId: string, cardId: string, withTestReward: boolean) {
+  const { data, error } = await supabase.rpc("revoke_card", {
+    p_user_id: userId,
+    p_card_id: cardId,
+    p_reward: withTestReward ? testReward.id : null,
+    p_piece: withTestReward ? "primeiro-teste" : null,
+  });
   if (error) throw isMissing(error) ? new NotReadyError() : error;
   return Boolean(data);
 }

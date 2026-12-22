@@ -14,9 +14,17 @@ export type Piece = {
   color?: string;
   /** Libera com esta quantidade de cartas diferentes (as especiais não contam). */
   cards?: number;
+  /** Libera com uma carta de cada raridade que tenha carta ativa (as especiais não contam). */
+  everyRarity?: boolean;
   /** Libera com este prêmio (user_rewards). */
   reward?: string;
 };
+
+/**
+ * Prêmio de quem participou do primeiro teste: a moldura "Primeiro Teste" e este título. Igual para todos.
+ * Entra junto com a carta especial (npm run carta:entregar) e não some ao zerar. Nomes provisórios.
+ */
+export const testReward = { id: "teste:primeiro", name: "Do primeiro teste", nameEn: "From the First Test" } as const;
 
 export const pieces: readonly Piece[] = [
   { kind: "forma", id: "circulo", name: "Círculo", nameEn: "Circle" },
@@ -39,6 +47,8 @@ export const pieces: readonly Piece[] = [
   { kind: "moldura", id: "degrade", name: "Degradê", nameEn: "Gradient" },
   { kind: "moldura", id: "brilho", name: "Brilho", nameEn: "Glow" },
   { kind: "moldura", id: "escamas", name: "Escamas", nameEn: "Scales", reward: "item:escamas" },
+  { kind: "moldura", id: "cinco-cores", name: "Cinco Cores", nameEn: "Five Colors", everyRarity: true },
+  { kind: "moldura", id: "primeiro-teste", name: "Primeiro Teste", nameEn: "First Test", reward: testReward.id },
 
   { kind: "estampa", id: "bolinhas", name: "Bolinhas", nameEn: "Dots" },
   { kind: "estampa", id: "listras", name: "Listras", nameEn: "Stripes" },
@@ -68,9 +78,9 @@ export function readLook(raw: unknown): Look {
   return Object.fromEntries(pieceKinds.map((kind) => [kind, findPiece(kind, saved[kind])?.id ?? null])) as Look;
 }
 
-export function canUsePiece(piece: Piece, has: { cards: number; rewards: { has(id: string): boolean } }) {
-  return (!piece.cards || has.cards >= piece.cards) && (!piece.reward || has.rewards.has(piece.reward));
+export function canUsePiece(piece: Piece, has: { cards: number; everyRarity: boolean; rewards: { has(id: string): boolean } }) {
+  return (!piece.cards || has.cards >= piece.cards) && (!piece.everyRarity || has.everyRarity) && (!piece.reward || has.rewards.has(piece.reward));
 }
 
-/** Peças que se perdem ao zerar o teste, porque foram ganhas com cartas. */
-export const earnedPieces = pieces.filter((piece) => piece.cards || piece.reward).map((piece) => piece.id);
+/** Peças que se perdem ao zerar o teste, porque foram ganhas com cartas. A do primeiro teste fica. */
+export const earnedPieces = pieces.filter((piece) => piece.cards || piece.everyRarity || (piece.reward && piece.reward !== testReward.id)).map((piece) => piece.id);

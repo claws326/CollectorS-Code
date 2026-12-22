@@ -9,7 +9,7 @@ import { clearMedia, protectCards } from "./media";
 import { openCompletionScene } from "./cena";
 import { openTargetPicker, progressPanel, saveTarget } from "./progress";
 import { avatarElement } from "./avatar";
-import { setPieces } from "./pecas";
+import { newPieces, pieceNews, setPieces, setRarityColors } from "./pecas";
 import { profilePage } from "./profile";
 import { saveTradesSetting, tradesPage } from "./trocas";
 import { signIn, signOut } from "./session";
@@ -175,7 +175,9 @@ async function loadCatalog() {
   state.raritiesById = new Map(catalog.rarities.map((rarity) => [rarity.id, rarity]));
   state.albumsById = new Map(catalog.albums.map((album) => [album.id, album]));
   setBackgroundPresets(catalog.backgrounds);
-  setPieces(catalog.pieces);
+  setPieces(catalog.pieces, catalog.testReward);
+  const used = new Set(catalog.cards.filter((card) => !card.special).map((card) => card.rarity));
+  setRarityColors(catalog.rarities.filter((rarity) => used.has(rarity.id)).map((rarity) => rarity.color));
 }
 
 /** Cartas que acabaram de sair no pacote: troca a versão bloqueada pela completa. */
@@ -238,7 +240,13 @@ function newTradesPage(offerCardId?: string) {
     owned: () => state.owned,
     offerCardId,
     onChanged: () => {
-      Promise.all([loadCatalog(), loadMe()]).then(render).catch(console.error);
+      const before = obtainedCards();
+      Promise.all([loadCatalog(), loadMe()])
+        .then(() => {
+          render();
+          tellNewPieces(before);
+        })
+        .catch(console.error);
     },
   });
 }
@@ -667,14 +675,24 @@ function reloadMe() {
   loadMe().then(render).catch(console.error);
 }
 
+/** Cartas da pessoa, sem as especiais. */
+const obtainedCards = () => state.catalog!.cards.filter((card) => !card.special && state.owned.has(card.id));
+
+/** Avisa se as cartas novas liberaram alguma peça de perfil. */
+function tellNewPieces(before: Card[]) {
+  const fresh = newPieces(before, obtainedCards(), state.catalog!.cards);
+  if (fresh.length) showTip(fresh.map(pieceNews).join(" · "));
+}
+
 /** Abre um pacote. first = primeiro pacote da pessoa, na tela toda. */
 function openPack(first = false) {
+  const before = obtainedCards();
   openPackOverlay({
     raritiesById: state.raritiesById,
     albumsById: state.albumsById,
     count: state.me!.pack.count,
     first,
-    ownedCards: () => state.catalog!.cards.filter((card) => !card.special && state.owned.has(card.id)).length,
+    unlocked: () => newPieces(before, obtainedCards(), state.catalog!.cards),
     onStale: reloadMe,
     onOpened: ({ cards: opened, after }) => {
       if (after) Object.assign(state.me!, after);
@@ -810,13 +828,17 @@ function barPanel() {
       render();
     },
     onRedeemed: ({ card, after }) => {
+      const before = obtainedCards();
       unlockCards([card]);
       state.owned.set(card.id, { quantity: 1, obtainedAt: new Date().toISOString() });
       if (after) Object.assign(state.me!, after);
       else reloadMe();
       state.profiles.delete(state.me!.user.id);
       render();
-      showDetail(card, state.catalog!.cards.findIndex((entry) => entry.id === card.id) + 1, false, showOnce);
+      showDetail(card, state.catalog!.cards.findIndex((entry) => entry.id === card.id) + 1, false, () => {
+        tellNewPieces(before);
+        showOnce();
+      });
     },
   });
 }

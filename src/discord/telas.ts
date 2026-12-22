@@ -3,7 +3,7 @@ import { backgroundColor } from "../services/backgrounds.js";
 import { activeCards, catalog, getCard, isObtainable } from "../services/catalog.js";
 import { getCollection } from "../services/collection.js";
 import { getFavoriteCounts } from "../services/favorites.js";
-import { findPiece } from "../services/pecas.js";
+import { findPiece, testReward } from "../services/pecas.js";
 import { rewardOf, rewardTitle } from "../services/premios.js";
 import { canSeeProfile, getProfileSettings } from "../services/profile.js";
 import { brandColor, cardActionRows, cardEmbed, cardImageAttachment, hexColor, inventoryRow } from "./commands/helpers.js";
@@ -40,7 +40,7 @@ export async function profileMessage(lang: Lang, target: User, name: string, isP
   const total = activeCards().length;
   const showcase = profile.showcase.cardId ? getCard(profile.showcase.cardId) : undefined;
   const titleAlbum = catalog.albums.find((album) => rewardOf(album) === profile.title);
-  const title = titleAlbum ? rewardTitle(titleAlbum) : null;
+  const title = titleAlbum ? rewardTitle(titleAlbum) : profile.title === testReward.id ? testReward : null;
 
   const albumLines = catalog.albums.slice(0, 8).map((album) => {
     const have = album.cardIds.filter((id) => owned.has(id)).length;

@@ -1,7 +1,7 @@
-import { api, ApiError, type Album, type OpenedCard, type PackResult, type Rarity } from "./api";
+import { api, ApiError, type Album, type OpenedCard, type PackResult, type Piece, type Rarity } from "./api";
 import { cardBackElement, cardElement, el, logoSvg } from "./card";
 import { pick, t } from "./i18n";
-import { piecesOf } from "./pecas";
+import { pieceNews } from "./pecas";
 import { progressBar } from "./progress";
 import { activityGuildId } from "./session";
 
@@ -12,7 +12,8 @@ type OpenPackOptions = {
   count: number;
   onOpened: (result: PackResult) => void;
   /** Cartas diferentes da pessoa agora, sem as especiais. */
-  ownedCards: () => number;
+  /** Peças de perfil liberadas pelo pacote que acabou de abrir. */
+  unlocked: () => Piece[];
   /** Primeiro pacote da pessoa: ocupa a tela toda, com título. */
   first?: boolean;
   /** O pacote já tinha sido aberto em outra tela: hora de atualizar esta. */
@@ -24,7 +25,7 @@ type OpenPackOptions = {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Tela de abertura: pacote treme → rasga → cartas viradas → toque para revelar. */
-export function openPackOverlay({ raritiesById, albumsById, count, onOpened, ownedCards, onStale, first = false, onClosed }: OpenPackOptions) {
+export function openPackOverlay({ raritiesById, albumsById, count, onOpened, unlocked, onStale, first = false, onClosed }: OpenPackOptions) {
   const status = el("p", { class: "pack-stage__hint" }, t().tapToOpen);
   const pack = el(
     "button",
@@ -88,8 +89,6 @@ export function openPackOverlay({ raritiesById, albumsById, count, onOpened, own
       const album = albumsById.get(id);
       return album ? pick(album.title, album.titleEn) : "";
     };
-    const now = ownedCards();
-    const unlocked = piecesOf("estampa").filter((piece) => piece.cards && piece.cards > now - summary.newCards && piece.cards <= now);
     return el(
       "ul",
       { class: "pack-summary", hidden: true },
@@ -100,7 +99,7 @@ export function openPackOverlay({ raritiesById, albumsById, count, onOpened, own
         : summary.album
           ? el("li", {}, t().summaryAlbum(albumName(summary.album.id), summary.album.have, summary.album.total))
           : null,
-      ...unlocked.map((piece) => el("li", { class: "is-gold" }, t().newPattern(pick(piece.name, piece.nameEn)))),
+      ...unlocked().map((piece) => el("li", { class: "is-gold" }, pieceNews(piece))),
     );
   }
 

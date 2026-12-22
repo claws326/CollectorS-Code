@@ -130,13 +130,16 @@ export type Catalog = {
   /** Itens de perfil, na ordem em que são liberados. */
   items: ProfileItem[];
   pieces: Piece[];
+  testReward: TitleReward;
 };
 
 export type PieceKind = "forma" | "destaque" | "moldura" | "estampa" | "disposicao";
 export type Look = Record<PieceKind, string | null>;
 
-/** Peça para personalizar o perfil (visual em pecas.css). cards e reward: o que falta para liberar. */
-export type Piece = { kind: PieceKind; id: string; name: string; nameEn: string; color?: string; cards?: number; reward?: string };
+/** Peça para personalizar o perfil (visual em pecas.css). cards, everyRarity e reward: o que falta para liberar. */
+export type Piece = { kind: PieceKind; id: string; name: string; nameEn: string; color?: string; cards?: number; everyRarity?: boolean; reward?: string };
+/** Prêmio de título que não vem de álbum. */
+export type TitleReward = { id: string; name: string; nameEn: string };
 
 /** Personalização do perfil. Fundos: "#rrggbb", "preset:<id>" ou null (padrão / foto do Discord). */
 export type ProfileSettings = {

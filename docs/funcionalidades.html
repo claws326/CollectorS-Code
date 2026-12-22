@@ -154,7 +154,7 @@
     <li>Para mudar os 10 pontos, edite <code>pointsPerCard</code> no <code>cards.json</code>.</li>
   </ul>
   <h3>Resumo no fim do pacote</h3>
-  <p>Quantas cartas novas, a barra das repetidas, a coleção mais perto de completar e, às vezes, uma estampa que liberou.</p>
+  <p>Quantas cartas novas, a barra das repetidas, a coleção mais perto de completar e, às vezes, uma estampa ou moldura que liberou. O mesmo aviso aparece quando a carta vem da barra ou de uma troca.</p>
   <h3>Com todas as cartas</h3>
   <p>A barra cheia passa a liberar <b>itens de perfil</b>, um por vez, em ordem fixa e à vista: o fundo Lua Vermelha, a moldura Escamas e o fundo Maré Alta. A troca só acontece quando a pessoa toca em <b>Pegar item</b>: ela pode guardar as repetidas para as próximas cartas. Entrou carta nova no jogo, a barra volta a valer para cartas.</p>
   <h3>Primeiros minutos e coleção completa</h3>
@@ -165,6 +165,18 @@
   </ul>
   <h3>Cartas especiais</h3>
   <p>Carta com <code>"special": true</code> <b>não sai em pacote</b> nem na barra. Só o Pedro entrega, por comando (seção 11). Quem não tem não vê nada dela, a não ser que a dona a coloque no mostruário de um perfil aberto. Ela não conta para completar álbum. No inventory fica no grupo <b>Colaboradores</b>.</p>
+  <h3>Trocas entre pessoas (desligadas)</h3>
+  <p>Uma pessoa dá uma repetida e recebe de um amigo uma carta que não tem. <b>Nasce desligado</b>: com <code>"enabled": false</code>, nada aparece na tela e o servidor recusa tudo. Só ligue depois de decidir as regras para menores de idade com um advogado de verdade.</p>
+  <ul>
+    <li><b>Como funciona:</b> quem oferece escolhe uma repetida e recebe um código de 12 letras e números, válido por 1 dia. O amigo digita o código, escolhe uma repetida dele e envia a proposta. Quem ofereceu vê as duas cartas e confirma ou recusa. As cartas só mudam na confirmação, e não dá para desfazer.</li>
+    <li><b>Só com quem se conhece:</b> o código é passado por fora do app. Não há lista de ofertas, conversa nem aviso no Discord. O código fica com a primeira pessoa que propõe.</li>
+    <li><b>Cada um liga na própria conta,</b> em Configurações ou na tela Trocas. Desligar cancela o que estiver aberto.</li>
+    <li><b>Proteções:</b> a última cópia nunca sai; carta especial não entra; quem recebe não pode ter a carta; as raridades precisam ser iguais ou vizinhas; 1 troca por dia; conta nova espera 3 pacotes e 3 dias.</li>
+    <li><b>Tudo ou nada:</b> as duas cartas mudam juntas no banco. Clique duplo, dois pedidos juntos ou falha no meio não duplicam nem perdem carta.</li>
+    <li><b>Aviso sempre à vista:</b> "Troque só com quem você conhece. Nunca envolva dinheiro, Robux, Nitro ou contas."</li>
+    <li>Uma carta recebida em troca conta para o álbum e para os prêmios.</li>
+  </ul>
+  <p>Ainda não existe denunciar nem bloquear alguém. Onde fica: <code>src/services/trocas.ts</code> (regras), <code>web/src/trocas.ts</code> (telas) e a migração 011 (gravação).</p>
   <p>O banco guarda o nome de usuário e o apelido. O <b>servidor de onde a carta veio não é mais gravado</b>, nem o nome nem o número. Na Activity, o servidor só é usado depois que o bot confere que a pessoa é membro dele.</p>
 </section>
 
@@ -195,6 +207,7 @@
     <tr><td>👤 Perfil</td><td>Seu perfil (Mostruário e Álbuns).</td></tr>
     <tr><td>📒 Álbuns</td><td>Seu perfil, já na seção Álbuns.</td></tr>
     <tr><td>🔎 Procurar pessoas</td><td>Busca por nome ou @usuário, só entre quem abriu o perfil.</td></tr>
+    <tr><td>🔁 Trocas</td><td>Só aparece se as trocas estiverem ligadas (seção 3).</td></tr>
     <tr><td>⚙️ Configurações</td><td>Idioma, quem vê o perfil e apagar os dados.</td></tr>
     <tr><td>Sair</td><td>Só na página web (fora do Discord).</td></tr>
   </table>
@@ -270,9 +283,11 @@
     <tr><th>Aba</th><th>O que muda</th></tr>
     <tr><td>Mostruário</td><td>Disposição e as cartas de cada lugar, com busca por nome.</td></tr>
     <tr><td>Fundo</td><td>Fundo do banner e do mostruário (12 prontos ou qualquer cor) e a <b>estampa</b>: Bolinhas, Listras, Ondas, Pegadas, Garras e Estrelas são livres; <b>Lascas</b> libera com 5 cartas diferentes e <b>Constelação</b> com 8.</td></tr>
-    <tr><td>Foto</td><td>Foto do Discord, fundo ou cor; forma (Círculo, Quadrado, Hexágono); moldura (Lisa, Dupla, Pontilhada, Tracejada, Degradê e Brilho são livres; Escamas é prêmio); e 8 cores de destaque, que pintam a moldura, a linha do nome e a barra lateral do <code>/perfil</code>.</td></tr>
+    <tr><td>Foto</td><td>Foto do Discord, fundo ou cor; forma (Círculo, Quadrado, Hexágono); moldura (Lisa, Dupla, Pontilhada, Tracejada, Degradê e Brilho são livres; Escamas é prêmio da barra, <b>Cinco Cores</b> libera com uma carta de cada raridade e <b>Primeiro Teste</b> é de quem participou do primeiro teste); e 8 cores de destaque, que pintam a moldura, a linha do nome e a barra lateral do <code>/perfil</code>.</td></tr>
     <tr><td>Título</td><td>Os títulos ganhos. Os que faltam aparecem com o que fazer para ganhar.</td></tr>
   </table>
+  <p><b>🎲 Me surpreenda</b> mistura fundos e peças que a pessoa já tem, quantas vezes quiser. Não mexe nas cartas, na foto nem no título, e só vale depois de Salvar.</p>
+  <p>A moldura <b>Primeiro Teste</b> e o título <b>Do primeiro teste</b> (nomes provisórios) vão junto com a carta especial, iguais para todos que participaram. Quem não participou não vê a moldura.</p>
   <p>Item bloqueado aparece com o que falta e dá para ver na prévia, mas não para salvar: o servidor confere. A estampa fica sempre atrás das cartas, e nada nessas peças se mexe. Nada do que já era livre ficou bloqueado.</p>
   <p>Onde fica: a lista das peças em <code>src/services/pecas.ts</code>, o visual em <code>web/src/pecas.css</code> e <code>web/src/pecas.ts</code>, e a tela em <code>web/src/personalizar.ts</code>.</p>
   <h3>Álbuns</h3>
@@ -393,6 +408,17 @@
     <tr><td><code>description-en</code></td><td>não</td><td>Texto em inglês.</td></tr>
   </table>
   <p>Prêmio do álbum (opcionais): <code>reward-title</code> e <code>reward-title-en</code> (título do perfil, sem palavras com gênero) e <code>weather</code> (clima do mostruário; hoje só <code>doces</code>).</p>
+  <h3>Trocas (<code>trades</code>)</h3>
+  <table>
+    <tr><th>Campo</th><th>Padrão</th><th>Descrição</th></tr>
+    <tr><td><code>enabled</code></td><td><code>false</code></td><td>Liga as trocas entre pessoas para todo mundo.</td></tr>
+    <tr><td><code>max-rarity-distance</code></td><td>1</td><td>Distância entre as raridades: <code>0</code> = só a mesma, <code>1</code> = a mesma ou a vizinha.</td></tr>
+    <tr><td><code>per-day</code></td><td>1</td><td>Trocas por pessoa por dia.</td></tr>
+    <tr><td><code>min-packs</code></td><td>3</td><td>Pacotes que a conta precisa ter aberto.</td></tr>
+    <tr><td><code>min-days</code></td><td>3</td><td>Dias desde a primeira entrada.</td></tr>
+  </table>
+  <p>Sem o bloco <code>trades</code>, as trocas ficam desligadas. Depois de mudar, reinicie o bot.</p>
+  <h3>Exemplo de álbum</h3>
   <pre>"albums": [
   { "id": "doces", "title": "Doces de Sonaria", "collection": "Doces", "size": 8,
     "description": "Criaturas açucaradas." }
@@ -431,12 +457,13 @@
     <tr><td><code>user_favorites</code></td><td>Favoritos: uma linha por pessoa + carta.</td></tr>
     <tr><td><code>card_favorite_counts</code></td><td>View: quantas pessoas favoritaram cada carta.</td></tr>
     <tr><td><code>user_albums</code></td><td>Arrumação (<code>layout</code>) e fundo (<code>background</code>) de cada álbum, por pessoa.</td></tr>
-    <tr><td><code>user_profiles</code></td><td>Banner, foto, mostruário (3 cartas), título, peças escolhidas (<code>look</code>) e se o perfil é aberto ou fechado.</td></tr>
+    <tr><td><code>user_profiles</code></td><td>Banner, foto, mostruário (3 cartas), título, peças escolhidas (<code>look</code>), se o perfil é aberto ou fechado e se a pessoa ligou as trocas.</td></tr>
     <tr><td><code>user_progress</code></td><td>Pontos das repetidas e a carta escolhida.</td></tr>
     <tr><td><code>user_rewards</code></td><td>Prêmios ganhos por completar álbuns e itens de perfil da barra.</td></tr>
     <tr><td><code>pack_log</code></td><td>Histórico só com ID, dia (sem hora) e ação. Some sozinho depois de 90 dias.</td></tr>
     <tr><td><code>pack_log_totals</code></td><td>Totais por dia, sem ID de ninguém.</td></tr>
     <tr><td><code>daily_counts</code></td><td>Contadores por dia (erros de pacote, idioma, tipo de aparelho e outros), sem ID de ninguém.</td></tr>
+    <tr><td><code>trades</code></td><td>Ofertas e trocas: os dois IDs, as duas cartas, o código, a situação e o dia. Some depois de 90 dias. Quem apaga os dados sai daqui também.</td></tr>
     <tr><td><code>user_seen</code></td><td>O que a pessoa já viu uma vez: o convite do primeiro pacote, a cena de cada coleção completa e a dica de mostrar o perfil.</td></tr>
     <tr><td><code>open_pack()</code></td><td>Função: abre um pacote, grava as cartas e soma os pontos.</td></tr>
     <tr><td><code>redeem_target()</code></td><td>Função: troca os pontos pela carta escolhida, uma vez só.</td></tr>
@@ -455,9 +482,9 @@
     <tr><td>1</td><td><code>npm run catalog:upload -- --neutras</code></td><td>Troca a arte das cartas de teste por um desenho neutro. Para voltar às artes de teste, rode o mesmo comando sem <code>--neutras</code>.</td></tr>
     <tr><td>2</td><td><code>npm run start:colaboradores</code></td><td>Liga com as cartas de teste e o ritmo de verdade: 1 pacote por dia, até 7. Se alguma carta de teste ainda tiver a arte sem licença, <b>não liga</b> e diz qual é.</td></tr>
     <tr><td>3</td><td><code>npm run numeros</code></td><td>Mostra as medidas do período.</td></tr>
-    <tr><td>4</td><td><code>npm run teste:zerar</code></td><td>Mostra o que seria apagado. Com <code>-- --apagar</code>, guarda o relatório e uma cópia, pede para digitar a confirmação e zera as coleções. Ficam as cartas especiais, o perfil aberto ou fechado e as peças livres.</td></tr>
+    <tr><td>4</td><td><code>npm run teste:zerar</code></td><td>Mostra o que seria apagado. Com <code>-- --apagar</code>, guarda o relatório e uma cópia, pede para digitar a confirmação e zera as coleções. Ficam as cartas especiais, a moldura e o título do primeiro teste, o perfil aberto ou fechado e as peças livres.</td></tr>
     <tr><td>5</td><td><code>npm run teste:restaurar</code></td><td>Desfaz o passo 4 a partir da cópia (com <code>-- --restaurar</code>). Nunca tira nada: se a pessoa ganhou mais depois, fica o maior número. Quem apagou os dados não volta.</td></tr>
-    <tr><td>6</td><td><code>npm run carta:entregar -- &lt;carta&gt; --lista</code></td><td>Entrega uma carta especial a quem está em <code>dados-do-teste/participantes.json</code>, ou a uma pessoa só, com o ID dela no lugar de <code>--lista</code>. <code>npm run carta:desfazer</code> tira.</td></tr>
+    <tr><td>6</td><td><code>npm run carta:entregar -- &lt;carta&gt; --lista</code></td><td>Entrega uma carta especial a quem está em <code>dados-do-teste/participantes.json</code>, ou a uma pessoa só, com o ID dela no lugar de <code>--lista</code>. <code>npm run carta:desfazer</code> tira. Junto vão (e saem) a moldura e o título do primeiro teste. Para mandar só a carta, acrescente <code>--so-carta</code>.</td></tr>
   </table>
   <p>Pare o bot antes dos passos 4 e 5. A lista de participantes é um arquivo assim: <code>{ "aceitaram": ["ID do Discord"] }</code>. A recompensa é igual para todos, por participar, e não é pagamento por arte ou trabalho.</p>
   <p><b>Cuidado com a pasta <code>dados-do-teste/</code>:</b> ela tem IDs de pessoas. Fica fora do Git e não pode estar no OneDrive, Google Drive ou parecidos. Cada cópia deve ser apagada em até 30 dias; o comando avisa quais venceram. Quem usa "Apagar meus dados" sai também das cópias e da lista. Se a cópia estiver em outro computador, rode lá <code>npm run teste:esquecer -- &lt;ID&gt;</code>.</p>
@@ -477,7 +504,7 @@
     <tr><td><code>007_favoritos_e_albuns</code></td><td>Favoritos e arrumação dos álbuns.</td></tr>
     <tr><td><code>008_perfil</code></td><td>Perfil (banner, foto, mostruário) e fundo dos álbuns.</td></tr>
     <tr><td><code>009_bucket_privado</code></td><td>Fecha o bucket de imagens (proteção das artes). O <code>npm run catalog:upload</code> também faz isso sozinho.</td></tr>
-    <tr><td><code>011_plataforma</code></td><td>Perfil fechado, apagar dados, histórico, pontos das repetidas, pacotes guardados, prêmios, peças do perfil, medidas e os comandos do teste. Não apaga nenhuma carta e pode ser rodada de novo. Antes de rodá-la, o bot funciona como antes, só sem essas novidades.</td></tr>
+    <tr><td><code>011_plataforma</code></td><td>Perfil fechado, apagar dados, histórico, pontos das repetidas, pacotes guardados, prêmios, peças do perfil, trocas (desligadas), medidas e os comandos do teste. Não apaga nenhuma carta e pode ser rodada de novo. Antes de rodá-la, o bot funciona como antes, só sem essas novidades.</td></tr>
     <tr><td><code>010_ids_das_cartas</code></td><td>Troca a identificação de teste das cartas reais (<code>exemplo-*</code>) por <code>carta-00N</code>, sem perder coleções, favoritos nem álbuns. Rode com o bot parado.</td></tr>
   </table>
 </section>
@@ -550,6 +577,7 @@
     <tr><td>Salvar álbum (arrumação/fundo)</td><td>30</td></tr>
     <tr><td>Ver perfis</td><td>60</td></tr>
     <tr><td>Procurar pessoas</td><td>40</td></tr>
+    <tr><td>Trocas: ver / mudar / usar um código</td><td>60 / 20 / 10 (e 60 códigos por hora)</td></tr>
     <tr><td>Login (por IP)</td><td>20</td></tr>
   </table>
 </section>

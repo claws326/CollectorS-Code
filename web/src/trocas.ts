@@ -49,7 +49,7 @@ export function tradesPage(options: TradesOptions) {
   };
 
   /** Faz uma ação de cada vez e mostra o erro na própria tela. */
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, onUnknown?: () => void) {
     if (busy) return;
     busy = true;
     message = "";
@@ -58,6 +58,11 @@ export function tradesPage(options: TradesOptions) {
       await action();
     } catch (error) {
       message = messageOf(error);
+      // Sem resposta clara do servidor, a ação pode ter sido gravada mesmo assim.
+      if (onUnknown && !(error instanceof ApiError && error.status < 500)) {
+        message = t().tradeUnknown;
+        onUnknown();
+      }
       // O outro lado pode ter mudado algo: mostra como está agora.
       await refresh().catch(() => undefined);
     }
@@ -126,6 +131,8 @@ export function tradesPage(options: TradesOptions) {
         node.addEventListener("click", () => {
           picked = card.id;
           draw();
+          // A tela foi desenhada de novo: devolve o foco à carta escolhida (teclado e leitor de tela).
+          root.querySelector<HTMLElement>(".picker__card.is-active")?.focus({ preventScroll: true });
         });
         return node;
       }),
@@ -183,7 +190,7 @@ export function tradesPage(options: TradesOptions) {
           gained = { card, from: personLabel(offer.other) };
           options.onChanged();
           trades = await api<Trades>("/api/trades").catch(() => trades);
-        });
+        }, options.onChanged);
       return el(
         "div",
         { class: "trades__box is-waiting" },
@@ -294,6 +301,8 @@ export function tradesPage(options: TradesOptions) {
       ...(give ? pair(give, found.card, name) : [el("div", { class: "trades__pair" }, side(t().youGet, found.card, name))]),
       entries.length ? el("p", {}, t().pickToGive) : el("p", { class: "trades__note" }, t().nothingFits),
       entries.length ? picker(entries) : null,
+      entries.length ? el("p", {}, t().proposeFinal(name)) : null,
+      warning(),
       entries.length ? el("div", { class: "trades__actions trades__actions--stick" }, send) : null,
     ];
   }

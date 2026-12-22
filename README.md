@@ -24,7 +24,9 @@ Documentação completa das funcionalidades: **`CollectorS - Funcionalidades.pdf
 
 **Prêmios:** completar um álbum libera um título e, se o álbum tiver `weather`, um clima no mostruário (`reward-title`, `reward-title-en` e `weather` no `cards.json`). Com todas as cartas, a barra das repetidas libera três itens de perfil (`src/services/itens.ts`).
 
-**Cartas especiais:** `"special": true` no `cards.json`. Não saem em pacote; são entregues com `npm run carta:entregar`, e quem não tem não vê nada delas.
+**Trocas entre pessoas (desligadas):** uma repetida por outra, com um código passado por fora do app. Ligam com `"trades": { "enabled": true }` no `cards.json`, e cada pessoa ainda precisa ligar na própria conta. Os outros campos são `max-rarity-distance`, `per-day`, `min-packs` e `min-days`. Não ligue para menores antes de falar com um advogado. As regras estão na seção 3 do PDF.
+
+**Cartas especiais:** `"special": true` no `cards.json`. Não saem em pacote; são entregues com `npm run carta:entregar`, junto com a moldura e o título do primeiro teste (`--so-carta` manda só a carta), e quem não tem não vê nada delas.
 
 **Teste com colaboradores:** `npm run start:colaboradores` liga com as cartas de teste em imagem neutra (`npm run catalog:upload -- --neutras`) e 1 pacote por dia. Ele se recusa a ligar se alguma carta de teste ainda tiver a arte sem licença. No fim: `npm run teste:zerar` (faz cópia e zera), `npm run teste:restaurar` (volta atrás) e `npm run carta:entregar`. Os arquivos ficam em `dados-do-teste/`, fora do Git. O passo a passo está na seção 11 do PDF.
 
@@ -36,7 +38,7 @@ Documentação completa das funcionalidades: **`CollectorS - Funcionalidades.pdf
 
 **Perfil:** aberto pela bolinha com a foto, no canto do inventory (menu com Inventory, Perfil, Álbuns, Procurar pessoas e Configurações). Começa fechado; quem abre pode ser visto pelos outros (pelo **🔎 Procurar pessoas** ou pelo `/perfil`), mas só a dona edita. Não há envio de imagens.
 
-O botão **🎨 Personalizar** abre uma tela só, com o perfil mudando na hora e nada salvo até tocar em **Salvar**: disposição e cartas do mostruário, fundo e estampa, forma, moldura e cor de destaque da foto, e título. As peças ficam em `src/services/pecas.ts` (lista) e `web/src/pecas.css` (visual).
+O botão **🎨 Personalizar** abre uma tela só, com o perfil mudando na hora e nada salvo até tocar em **Salvar**: disposição e cartas do mostruário, fundo e estampa, forma, moldura e cor de destaque da foto, e título. O **🎲 Me surpreenda** mistura o que a pessoa já tem. As peças ficam em `src/services/pecas.ts` (lista) e `web/src/pecas.css` (visual).
 
 O perfil tem duas seções, uma embaixo da outra:
 - **Mostruário:** até 3 cartas entre as que a pessoa tem (uma carta, lado a lado ou pódio), sobre um fundo pronto ou uma cor.
@@ -66,7 +68,7 @@ Um cuidado: projetos gratuitos **pausam depois de uma semana sem uso**. Com o bo
 1. Crie um projeto em <https://supabase.com>.
 2. Abra o **SQL Editor** e execute [`supabase/schema.sql`](supabase/schema.sql). Ele cria as tabelas, a função `claim_daily_pack` e o bucket **privado** `cards` (veja [Proteção das artes](#proteção-das-artes)).
    - Já usava a versão antiga (com a tabela `cards` no banco)? Rode [`supabase/migrations/002_catalogo_em_arquivo.sql`](supabase/migrations/002_catalogo_em_arquivo.sql). O início do arquivo tem uma consulta que exporta suas cartas no formato do `cards.json`.
-   - Projeto já existente? Rode também, em ordem, `004_quantidade_e_nomes.sql` (quantidade em `card_count`, nomes e servidor; já inclui a `003`) e `005_tabela_users.sql` (troca `daily_pack_claims` pela tabela `users`) e `006_renomear_user_daily_pack.sql` (renomeia `users` para `user_daily_pack`) e `007_favoritos_e_albuns.sql` (favoritos e arrumação dos álbuns) e `008_perfil.sql` (perfil e fundo dos álbuns) e `009_bucket_privado.sql` (fecha o bucket de imagens; o `npm run catalog:upload` também faz isso sozinho) e `010_ids_das_cartas.sql` (troca a identificação de teste das cartas reais, `exemplo-*`, por `carta-00N`; rode com o bot parado) e `011_plataforma.sql` (perfil fechado, apagar dados, histórico, pontos, pacotes guardados, prêmios, peças do perfil, medidas e comandos do teste; não apaga cartas, e o bot funciona sem ela, só sem essas novidades).
+   - Projeto já existente? Rode também, em ordem, `004_quantidade_e_nomes.sql` (quantidade em `card_count`, nomes e servidor; já inclui a `003`) e `005_tabela_users.sql` (troca `daily_pack_claims` pela tabela `users`) e `006_renomear_user_daily_pack.sql` (renomeia `users` para `user_daily_pack`) e `007_favoritos_e_albuns.sql` (favoritos e arrumação dos álbuns) e `008_perfil.sql` (perfil e fundo dos álbuns) e `009_bucket_privado.sql` (fecha o bucket de imagens; o `npm run catalog:upload` também faz isso sozinho) e `010_ids_das_cartas.sql` (troca a identificação de teste das cartas reais, `exemplo-*`, por `carta-00N`; rode com o bot parado) e `011_plataforma.sql` (perfil fechado, apagar dados, histórico, pontos, pacotes guardados, prêmios, peças do perfil, trocas, medidas e comandos do teste; não apaga cartas, e o bot funciona sem ela, só sem essas novidades).
 3. Em **Project Settings → API**, copie a **Project URL** e a chave **service_role** para o `.env`.
 
 A chave `service_role` ignora as políticas RLS: deixe-a só no `.env` do servidor, nunca no navegador nem no repositório.
@@ -335,6 +337,7 @@ src/
     backgrounds.ts      ★ lista de fundos prontos
     pecas.ts            ★ peças do perfil: forma, cor, moldura, estampa e disposição
     itens.ts            itens de perfil para quem tem todas as cartas
+    trocas.ts           regras das trocas entre pessoas (desligadas no cards.json)
     vistos.ts           o que a pessoa já viu uma vez (convite, cena, dica)
     cartas-especiais.ts entregar e tirar carta especial, zerar e restaurar
     teste-fechado.ts    arquivos da pasta dados-do-teste (período, participantes, cópias)

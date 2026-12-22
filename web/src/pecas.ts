@@ -1,16 +1,43 @@
 import "./pecas.css";
 import { avatarElement } from "./avatar";
-import type { Look, Piece, PieceKind, PublicUser } from "./api";
+import type { Album, Card, Look, Piece, PieceKind, PublicUser, TitleReward } from "./api";
 import { el } from "./card";
+import { pick, t } from "./i18n";
 
 // Peças do perfil: forma da foto, cor de destaque, moldura, estampa e disposição do mostruário.
 // A lista vem do servidor (src/services/pecas.ts); aqui e em pecas.css fica só o visual.
 
 let list: Piece[] = [];
+let testReward: TitleReward | null = null;
 
-/** Lista de peças (vem do servidor, em /api/catalog). */
-export function setPieces(pieces: Piece[]) {
+/** Lista de peças e título do primeiro teste (vêm do servidor, em /api/catalog). */
+export function setPieces(pieces: Piece[], reward: TitleReward) {
   list = pieces;
+  testReward = reward;
+}
+
+/** Títulos que existem: um por coleção e o do primeiro teste. */
+export const titlesOf = (albums: Album[]): TitleReward[] => [...albums.map((album) => album.reward), ...(testReward ? [testReward] : [])];
+
+/** Peça de quem participou do teste: não dá para conseguir depois, então não aparece bloqueada. */
+export const isTestPiece = (piece: Piece) => Boolean(testReward && piece.reward === testReward.id);
+
+/** "Nova estampa: Lascas", para o resumo do pacote e os avisos. */
+export const pieceNews = (piece: Piece) => (piece.kind === "moldura" ? t().newFrame : t().newPattern)(pick(piece.name, piece.nameEn));
+
+/** Quantas raridades a pessoa já tem, das que têm carta. As especiais não contam. */
+export function rarityProgress(owned: Card[], all: Iterable<Card>) {
+  const count = (cards: Iterable<Card>) => new Set([...cards].filter((card) => !card.special).map((card) => card.rarity)).size;
+  return { have: count(owned), total: count(all) };
+}
+
+/** Peças liberadas pelas cartas que acabaram de chegar. */
+export function newPieces(before: Card[], now: Card[], all: Card[]) {
+  const can = (piece: Piece, cards: Card[]) => {
+    const { have, total } = rarityProgress(cards, all);
+    return (!piece.cards || cards.length >= piece.cards) && (!piece.everyRarity || have >= total);
+  };
+  return list.filter((piece) => (piece.cards || piece.everyRarity) && !can(piece, before) && can(piece, now));
 }
 
 export const piecesOf = (kind: PieceKind) => list.filter((piece) => piece.kind === kind);
@@ -39,6 +66,13 @@ const outlines: Record<string, string> = {
 
 const color = "var(--destaque, var(--accent))";
 let gradients = 0;
+let rarityColors: string[] = [];
+
+/** Cores das raridades que têm carta, para a moldura "Cinco Cores". */
+export function setRarityColors(colors: string[]) {
+  // Vão para dentro de um SVG em texto: só cor no formato #rrggbb passa.
+  rarityColors = colors.filter((tone) => /^#[0-9a-f]{3,8}$/i.test(tone));
+}
 
 // Texto fixo do código, nunca da pessoa: por isso pode ir em innerHTML.
 function frameMarkup(frame: string, outline: string) {
@@ -64,6 +98,19 @@ function frameMarkup(frame: string, outline: string) {
         `<path d="${outline}" fill="none" stroke="url(#${id})" stroke-width="10" stroke-linejoin="round"/>` +
         `<path d="${outline}" pathLength="120" fill="none" stroke="rgba(4,30,28,.6)" stroke-width="10" stroke-dasharray="1 3"/>` +
         `<path d="${outline}" pathLength="120" fill="none" stroke="rgba(4,30,28,.6)" stroke-width="2" stroke-dasharray="3 1" stroke-dashoffset="3"/>`
+      );
+    case "cinco-cores": {
+      // Uma faixa por raridade, nas cores do catálogo.
+      const size = 120 / Math.max(rarityColors.length, 1);
+      return rarityColors
+        .map((tone, index) => `<path d="${outline}" pathLength="120" fill="none" stroke="${tone}" stroke-width="8" stroke-dasharray="${size - 1} ${121 - size}" stroke-dashoffset="${-index * size}"/>`)
+        .join("");
+    }
+    case "primeiro-teste":
+      return (
+        `<path d="${outline}" fill="none" stroke="#101820" stroke-width="10" stroke-linejoin="round"/>` +
+        `<path d="${outline}" fill="none" stroke="#e7c66b" stroke-width="3" stroke-linejoin="round"/>` +
+        `<path d="${outline}" pathLength="120" fill="none" stroke="#e7c66b" stroke-width="10" stroke-dasharray="2 13" stroke-dashoffset="1"/>`
       );
     default:
       return line('stroke-width="5"');

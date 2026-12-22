@@ -23,7 +23,7 @@ import { packSummary } from "../services/resumo.js";
 import { getRewards, rewardOf, rewardTitle, syncRewards } from "../services/premios.js";
 import { getProgress, redeemTarget, setTarget, TargetError } from "../services/progresso.js";
 import { ItemError, profileItems, redeemItem } from "../services/itens.js";
-import { pieces } from "../services/pecas.js";
+import { pieces, testReward } from "../services/pecas.js";
 import {
   closeTrade, confirmTrade, findOffer, getTrades, tradeNotice, markTradesSeen, offerTrade, proposeTrade, setTradesOn, TradeError, tradesEnabled,
   type TradeErrorCode,
@@ -439,6 +439,8 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
         })),
         items: profileItems,
         pieces,
+        /** Título de quem participou do primeiro teste. */
+        testReward,
       });
     }
 

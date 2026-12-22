@@ -676,7 +676,9 @@ $$;
 -- Cartas especiais (entregues à mão) -------------------------------------------------
 
 -- Entrega 1 cópia, sem dar ponto. false = a pessoa já tinha. Recusa quem nunca abriu um pacote.
-create or replace function public.grant_card(p_user_id text, p_card_id text)
+-- p_reward: prêmio que vai junto (moldura e título do primeiro teste). Entregar de novo não duplica nada.
+drop function if exists public.grant_card(text, text);
+create or replace function public.grant_card(p_user_id text, p_card_id text, p_reward text default null)
 returns boolean
 language plpgsql
 security definer
@@ -684,6 +686,7 @@ set search_path = public
 as $$
 declare
   v_row public.user_daily_pack%rowtype;
+  v_new boolean;
 begin
   perform pg_advisory_xact_lock(0, hashtext(p_user_id));
   select * into v_row from public.user_daily_pack as u where u.user_id = p_user_id;
@@ -693,12 +696,18 @@ begin
   insert into public.user_cards (user_id, display_name, card_id, card_count, user_name)
   values (p_user_id, v_row.display_name, p_card_id, 1, v_row.user_name)
   on conflict (user_id, card_id) do nothing;
-  return found;
+  v_new := found;
+  if p_reward is not null then
+    insert into public.user_rewards (user_id, reward_id) values (p_user_id, p_reward) on conflict do nothing;
+  end if;
+  return v_new;
 end;
 $$;
 
 -- Desfaz uma entrega: tira a carta, o favorito e o lugar no mostruário. false = a pessoa não tinha.
-create or replace function public.revoke_card(p_user_id text, p_card_id text)
+-- p_reward e p_piece: tira também o prêmio, o título e a moldura que vieram junto.
+drop function if exists public.revoke_card(text, text);
+create or replace function public.revoke_card(p_user_id text, p_card_id text, p_reward text default null, p_piece text default null)
 returns boolean
 language plpgsql
 security definer
@@ -716,6 +725,13 @@ begin
          showcase_left_id = nullif(p.showcase_left_id, p_card_id),
          showcase_right_id = nullif(p.showcase_right_id, p_card_id)
    where p.user_id = p_user_id;
+  if p_reward is not null then
+    delete from public.user_rewards as r where r.user_id = p_user_id and r.reward_id = p_reward;
+    update public.user_profiles as p
+       set title_id = nullif(p.title_id, p_reward),
+           look = case when p.look ->> 'moldura' = p_piece then p.look - 'moldura' else p.look end
+     where p.user_id = p_user_id;
+  end if;
   return v_had;
 end;
 $$;
@@ -743,7 +759,8 @@ begin
     from public.user_cards as c where c.card_id <> all (v_keep);
   select coalesce(sum(g.points), 0)::integer into points from public.user_progress as g;
   select coalesce(sum(packs_ready(d.pack_stock, d.stock_day, d.last_pack_day, v_today)), 0)::integer into packs from public.user_daily_pack as d;
-  select count(*)::integer into rewards from public.user_rewards;
+  -- Prêmio de quem participou do teste ("teste:...") não vem de cartas: fica.
+  select count(*)::integer into rewards from public.user_rewards as r where r.reward_id not like 'teste:%';
 
   if p_apply then
     if p_expected_cards is distinct from cards then
@@ -753,7 +770,7 @@ begin
     delete from public.user_cards as c where c.card_id <> all (v_keep);
     delete from public.user_favorites as f where f.card_id <> all (v_keep);
     delete from public.user_progress as t where t.user_id is not null;
-    delete from public.user_rewards as t where t.user_id is not null;
+    delete from public.user_rewards as t where t.reward_id not like 'teste:%';
     delete from public.user_seen as t where t.user_id is not null;
     delete from public.pack_log as t where t.id is not null;
     delete from public.pack_log_totals as t where t.day is not null;
@@ -761,7 +778,7 @@ begin
     delete from public.trades as t where t.id is not null;
     -- Os fundos de prêmio começam com "premio-".
     update public.user_profiles as p
-       set title_id = null,
+       set title_id = case when p.title_id like 'teste:%' then p.title_id end,
            -- Só saem as peças ganhas com cartas; as livres ficam.
            look = (select coalesce(jsonb_object_agg(e.key, e.value), '{}') from jsonb_each_text(p.look) as e where e.value is not null and e.value <> all (coalesce(p_earned, '{}'))),
            showcase_card_id = case when p.showcase_card_id = any (v_keep) then p.showcase_card_id end,
@@ -1072,8 +1089,8 @@ revoke all on function
   public.trade_seen(text),
   public.delete_user_data(text),
   public.log_visit(text, text),
-  public.grant_card(text, text),
-  public.revoke_card(text, text),
+  public.grant_card(text, text, text),
+  public.revoke_card(text, text, text, text),
   public.reset_collections(text, text[], boolean, integer, text[]),
   public.restore_collections(jsonb, boolean),
   public.clean_pack_log(text),
@@ -1096,8 +1113,8 @@ grant execute on function
   public.trade_seen(text),
   public.delete_user_data(text),
   public.log_visit(text, text),
-  public.grant_card(text, text),
-  public.revoke_card(text, text),
+  public.grant_card(text, text, text),
+  public.revoke_card(text, text, text, text),
   public.reset_collections(text, text[], boolean, integer, text[]),
   public.restore_collections(jsonb, boolean),
   public.clean_pack_log(text),

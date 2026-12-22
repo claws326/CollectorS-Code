@@ -4,7 +4,7 @@ import { attachWeather, weatherLayer } from "./clima";
 import { openBackgroundPicker, paintBackground } from "./backgrounds";
 import { attachGyro, cardElement, el } from "./card";
 import { pick, t } from "./i18n";
-import { applyAccent, applyPattern, photoElement } from "./pecas";
+import { applyAccent, applyPattern, photoElement, titlesOf } from "./pecas";
 import { openCustomize, slotName, slotsOf, type ProfileUpdate, type Slot } from "./personalizar";
 
 // Página de perfil: banner (some de cima para baixo), foto, o Display (um
@@ -36,7 +36,8 @@ export function profilePage(options: ProfilePageOptions) {
   const counted = [...cardsById.values()].filter((card) => !card.special);
   const totalCards = counted.length;
   // Cartas tiradas do catálogo (active: false) não contam no progresso.
-  const ownedCards = counted.filter((card) => owned.has(card.id)).length;
+  const obtained = counted.filter((card) => owned.has(card.id));
+  const ownedCards = obtained.length;
 
   const saveProfile = async (update: ProfileUpdate) => {
     const result = await api<{ profile: ProfileSettings }>("/api/profile", { method: "PUT", body: JSON.stringify(update) });
@@ -49,7 +50,7 @@ export function profilePage(options: ProfilePageOptions) {
       albums,
       cardsById,
       raritiesById,
-      ownedCards,
+      obtained,
       slot,
       onSave: async (update) => {
         await saveProfile(update);
@@ -144,7 +145,7 @@ export function profilePage(options: ProfilePageOptions) {
 /** Banner, foto, nome e título. Usado no perfil e na prévia da tela "Personalizar". */
 export function profileHead(data: ProfileData, albums: Album[], extra: (HTMLElement | null)[] = []) {
   const { profile, user } = data;
-  const titleAlbum = albums.find((album) => album.reward.id === profile.title);
+  const title = titlesOf(albums).find((reward) => reward.id === profile.title);
   return {
     banner: applyPattern(paintBackground(el("div", { class: "profile__banner", ariaHidden: "true" }), profile.banner), profile.look),
     head: el(
@@ -155,7 +156,7 @@ export function profileHead(data: ProfileData, albums: Album[], extra: (HTMLElem
         "div",
         { class: "profile__who" },
         el("h1", {}, user.name),
-        titleAlbum ? el("span", { class: "profile__title" }, `🏅 ${pick(titleAlbum.reward.name, titleAlbum.reward.nameEn)}`) : null,
+        title ? el("span", { class: "profile__title" }, `🏅 ${pick(title.name, title.nameEn)}`) : null,
         user.username ? el("span", { class: "muted" }, `@${user.username}`) : null,
         ...extra,
       ),

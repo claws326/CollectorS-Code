@@ -1,6 +1,6 @@
 import { parseBackground } from "./backgrounds.js";
 import { isMissing, NotReadyError } from "./banco.js";
-import { getCard, isObtainable } from "./catalog.js";
+import { activeCards, getCard, isObtainable } from "./catalog.js";
 import { getCollection, ownsCard } from "./collection.js";
 import { canUseItem } from "./itens.js";
 import { canUsePiece, defaultLook, findPiece, pieceKinds, readLook, type Look } from "./pecas.js";
@@ -110,7 +110,9 @@ type ProfileUpdate = Partial<{
 async function checkLook(userId: string, raw: unknown): Promise<Look> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new ProfileError("INVALID_INPUT");
   const [{ look }, collection, rewards] = await Promise.all([getProfileSettings(userId), getCollection(userId), getRewards(userId)]);
-  const has = { cards: collection.filter((entry) => isObtainable(entry.card)).length, rewards };
+  const cards = collection.map((entry) => entry.card).filter(isObtainable);
+  const rarities = new Set(cards.map((card) => card.rarity));
+  const has = { cards: cards.length, everyRarity: activeCards().every((card) => rarities.has(card.rarity)), rewards };
   const next = { ...look };
   for (const kind of pieceKinds) {
     if (!(kind in raw)) continue;
