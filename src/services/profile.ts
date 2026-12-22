@@ -168,8 +168,9 @@ export async function updateProfile(userId: string, update: ProfileUpdate): Prom
     const chosen = Object.values(next).filter((id) => id !== null);
     if (new Set(chosen).size !== chosen.length) throw new ProfileError("INVALID_INPUT");
     for (const id of chosen) {
-      if (typeof id !== "string" || !getCard(id)) throw new ProfileError("INVALID_INPUT");
-      if (!(await ownsCard(userId, id))) throw new ProfileError("CARD_NOT_OWNED");
+      if (typeof id !== "string") throw new ProfileError("INVALID_INPUT");
+      // Carta que não existe e carta que a pessoa não tem dão a mesma resposta: assim ninguém descobre cartas escondidas.
+      if (!getCard(id) || !(await ownsCard(userId, id))) throw new ProfileError("CARD_NOT_OWNED");
     }
     for (const slot of slots) {
       row[showcaseSlots[slot]] = next[slot]!;

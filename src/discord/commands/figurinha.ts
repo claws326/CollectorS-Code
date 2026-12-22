@@ -3,7 +3,7 @@ import {
   ApplicationCommandType,
   MessageFlags,
 } from "discord.js";
-import { findCardByName } from "../../services/catalog.js";
+import { findCardByName, isObtainable } from "../../services/catalog.js";
 import { getCollection, ownsCard } from "../../services/collection.js";
 import { english, langOf, texts } from "../i18n.js";
 import { createCommand } from "../index.js";
@@ -45,13 +45,14 @@ createCommand({
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
       const card = findCardByName(interaction.options.getString("carta", true));
-      // Carta especial de quem não tem: a mesma resposta de carta que não existe.
-      if (!card || (card.special && !(await ownsCard(interaction.user.id, card.id)))) {
+      const owned = card ? await ownsCard(interaction.user.id, card.id) : false;
+      // Carta especial, desligada ou que ainda não estreou, de quem não tem: a mesma resposta de carta que não existe.
+      if (!card || (!owned && !isObtainable(card))) {
         await interaction.editReply(t.stickerNotFound);
         return;
       }
 
-      if (!(await ownsCard(interaction.user.id, card.id))) {
+      if (!owned) {
         await interaction.editReply(t.stickerLocked);
         return;
       }
