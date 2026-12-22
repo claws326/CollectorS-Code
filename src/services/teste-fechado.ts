@@ -134,6 +134,14 @@ export function forgetPerson(userId: string) {
         const kept = rows.filter((row) => row.user_id !== userId);
         found ||= kept.length !== rows.length;
         backup.tabelas[table] = kept;
+        // Nas trocas, sai só o ID dela: a outra pessoa continua no registro.
+        for (const row of kept) {
+          for (const column of ["from_id", "to_id"]) {
+            if (row[column] !== userId) continue;
+            row[column] = null;
+            found = true;
+          }
+        }
       }
       if (found) writeJson(name, backup);
       return found;

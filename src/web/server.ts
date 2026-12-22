@@ -24,6 +24,10 @@ import { getRewards, rewardOf, rewardTitle, syncRewards } from "../services/prem
 import { getProgress, redeemTarget, setTarget, TargetError } from "../services/progresso.js";
 import { ItemError, profileItems, redeemItem } from "../services/itens.js";
 import { pieces } from "../services/pecas.js";
+import {
+  closeTrade, confirmTrade, findOffer, getTrades, hasPendingTrade, markTradesSeen, offerTrade, proposeTrade, setTradesOn, TradeError, tradesEnabled,
+  type TradeErrorCode,
+} from "../services/trocas.js";
 import { deleteUserData } from "../services/dados.js";
 import { count, logVisit } from "../services/historico.js";
 import { getSeen, markSeen } from "../services/vistos.js";
@@ -279,6 +283,95 @@ function logAfterSave(error: unknown) {
   return null;
 }
 
+/** Nome e @ do Discord de quem está na troca, sem o ID. */
+async function personName(userId: string | null) {
+  if (!userId) return null;
+  const [current, stored] = await Promise.all([discordClient?.users.fetch(userId).catch(() => null), getStoredName(userId).catch(() => null)]);
+  const username = current?.username ?? stored?.user_name ?? null;
+  return { name: current?.displayName ?? stored?.display_name ?? username ?? "?", username };
+}
+
+/** A tela de trocas. A arte de carta que a pessoa não tem não vai, só o nome, a raridade e a coleção. */
+async function tradesView(userId: string) {
+  const { "per-day": perDay, "min-packs": minPacks, "min-days": minDays } = catalog.trades;
+  const base = { perDay, minPacks, minDays };
+  const trades = await getTrades(userId);
+  if (!trades.on) return { ...base, on: false };
+  const owned = new Set((await getCollection(userId)).map((entry) => entry.card.id));
+  const view = (id: string | null) => {
+    const card = id ? getCard(id) : undefined;
+    return card ? (owned.has(card.id) ? publicCard(card, userId) : lockedCard(card)) : null;
+  };
+  const { offer, proposal } = trades;
+  return {
+    ...base,
+    on: true,
+    barrier: trades.barrier,
+    offer: offer && {
+      id: offer.id,
+      code: offer.code,
+      status: offer.status,
+      expiresAt: offer.expires_at,
+      proposal: offer.proposal,
+      give: view(offer.from_card),
+      get: view(offer.to_card),
+      other: await personName(offer.to_id),
+    },
+    proposal: proposal && {
+      id: proposal.id,
+      code: proposal.code,
+      status: proposal.status,
+      expiresAt: proposal.expires_at,
+      give: view(proposal.to_card),
+      get: view(proposal.from_card),
+      other: await personName(proposal.from_id),
+    },
+    results: await Promise.all(
+      trades.results.map(async (row) => ({ done: row.status === "feita", get: view(row.from_card), other: await personName(row.from_id) })),
+    ),
+  };
+}
+
+function tradeErrorMessage(code: TradeErrorCode): Text {
+  switch (code) {
+    case "OFF":
+      return tx("Ligue as trocas para usar um código.", "Turn on trades to use a code.");
+    case "NEW_ACCOUNT":
+      return tx("As trocas ainda não abriram para a sua conta.", "Trades aren't unlocked for your account yet.");
+    case "LIMIT":
+      return catalog.trades["per-day"] === 1
+        ? tx("Você já fez a troca de hoje. Amanhã dá para fazer outra.", "You've made today's trade. You can make another tomorrow.")
+        : tx("Você já fez as trocas de hoje. Amanhã dá para fazer outras.", "You've made today's trades. You can make more tomorrow.");
+    case "ALREADY_OPEN":
+      return tx("Você já tem uma oferta aberta. Cancele antes de criar outra.", "You already have an open offer. Cancel it before making another.");
+    case "ALREADY_PROPOSED":
+      return tx("Você já tem uma proposta aberta. Desista dela antes de fazer outra.", "You already have an open proposal. Withdraw it before making another.");
+    case "BAD_CODE":
+      return tx("Este código não vale. Confira ou peça outro.", "This code isn't valid. Check it or ask for a new one.");
+    case "OWN_CODE":
+      return tx("Este código é seu. Passe para um amigo.", "This is your own code. Give it to a friend.");
+    case "ALREADY_OWNED":
+      return tx("Você já tem esta carta. Peça outra ao seu amigo.", "You already have this card. Ask your friend for another one.");
+    case "ONE_OWNS":
+      return tx("Um de vocês já tem uma dessas cartas. Nada mudou.", "One of you already has one of these cards. Nothing changed.");
+    case "OTHER_CANNOT":
+      return tx("A outra pessoa não pode trocar agora.", "The other person can't trade right now.");
+    case "OTHER_OWNS":
+    case "SAME_CARD":
+      return tx("Essa carta não serve para esta troca.", "That card doesn't work for this trade.");
+    case "RARITY":
+      return tx("Essas raridades não podem ser trocadas.", "These rarities can't be traded.");
+    case "CHANGED":
+      return tx("A proposta mudou. Veja a nova antes de confirmar.", "The proposal changed. Check the new one before confirming.");
+    case "CANCELLED":
+      return tx("Esta troca foi cancelada. Nada mudou.", "This trade was cancelled. Nothing changed.");
+    case "DISABLED":
+      return tx("As trocas estão desligadas.", "Trades are turned off.");
+    default:
+      return tx("Uma das cartas não está mais disponível. Nada mudou.", "One of the cards is no longer available. Nothing changed.");
+  }
+}
+
 function packErrorMessage(error: PackError): Text {
   switch (error.code) {
     case "PACK_ALREADY_OPENED":
@@ -391,6 +484,8 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
         /** O que a pessoa já viu uma vez (convite e cenas). */
         seen,
         testMode,
+        /** null = trocas desligadas: nada delas aparece na tela. pending: uma proposta espera resposta. */
+        trades: tradesEnabled() ? { pending: await hasPendingTrade(user.id).catch(() => false) } : null,
       });
     }
 
@@ -480,6 +575,81 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       await redeemItem(user.id, owned, itemId, points);
       const after = await Promise.all([getProgress(user.id, owned), getRewards(user.id)]).catch(logAfterSave);
       return sendJson(res, 200, { after: after && { progress: after[0], rewards: [...after[1]] } });
+    }
+
+    case "GET /api/trades": {
+      const user = await requireUser(req);
+      rateLimit(`trades:${user.id}`, 60);
+      if (!tradesEnabled()) throw new HttpError(404, tx("Rota não encontrada.", "Route not found."));
+      return sendJson(res, 200, await tradesView(user.id));
+    }
+
+    case "PUT /api/trades/setting": {
+      // Cada pessoa liga e desliga as trocas dela. Desligar cancela o que estiver aberto.
+      const user = await requireUser(req);
+      rateLimit(`trades:${user.id}`, 60);
+      await setTradesOn(user.id, (await readJson(req)).on);
+      return sendJson(res, 200, await tradesView(user.id));
+    }
+
+    case "POST /api/trades/offer": {
+      const user = await requireUser(req);
+      rateLimit(`trade-write:${user.id}`, 20);
+      await offerTrade(user.id, (await readJson(req)).cardId);
+      return sendJson(res, 200, await tradesView(user.id));
+    }
+
+    case "POST /api/trades/find": {
+      // Poucas tentativas por minuto e por hora: código errado não pode virar adivinhação.
+      const user = await requireUser(req);
+      rateLimit(`trade-code:${user.id}`, 10);
+      rateLimit(`trade-code-hour:${user.id}`, 60, 3_600_000);
+      const { fromId, offered, choices } = await findOffer(user.id, (await readJson(req)).code);
+      return sendJson(res, 200, {
+        from: await personName(fromId),
+        card: lockedCard(offered),
+        choices: choices.map((entry) => ({ id: entry.card.id, quantity: entry.quantity })),
+      });
+    }
+
+    case "POST /api/trades/propose": {
+      const user = await requireUser(req);
+      rateLimit(`trade-code:${user.id}`, 10);
+      rateLimit(`trade-code-hour:${user.id}`, 60, 3_600_000);
+      const { code, cardId } = await readJson(req);
+      await proposeTrade(user.id, code, cardId);
+      return sendJson(res, 200, await tradesView(user.id));
+    }
+
+    case "POST /api/trades/confirm": {
+      const user = await requireUser(req);
+      rateLimit(`trade-write:${user.id}`, 20);
+      const { id, proposal } = await readJson(req);
+      const card = await confirmTrade(user.id, id, proposal);
+      const after = await getCollection(user.id)
+        .then((entries) => new Set(entries.map((entry) => entry.card.id)))
+        .then((owned) => Promise.all([getProgress(user.id, owned), syncRewards(user.id, owned)]))
+        .catch(logAfterSave);
+      return sendJson(res, 200, {
+        card: publicCard(card, user.id),
+        after: after && { progress: after[0], rewards: [...after[1].earned] },
+      });
+    }
+
+    case "POST /api/trades/close": {
+      // "cancelar" e "recusar" são de quem ofereceu; "desistir", de quem propôs.
+      const user = await requireUser(req);
+      rateLimit(`trade-write:${user.id}`, 20);
+      const { id, action } = await readJson(req);
+      await closeTrade(user.id, id, action);
+      return sendJson(res, 200, await tradesView(user.id));
+    }
+
+    case "POST /api/trades/seen": {
+      const user = await requireUser(req);
+      rateLimit(`trades:${user.id}`, 60);
+      await markTradesSeen(user.id);
+      return sendJson(res, 200, { seen: true });
     }
 
     case "GET /api/players": {
@@ -748,7 +918,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, tx("Método não permitido.", "Method not allowed."));
     return await serveStatic(res, url);
   } catch (cause) {
-    const error = cause instanceof NotReadyError ? notReady(cause) : cause instanceof TargetError || cause instanceof ItemError ? targetError(cause) : cause;
+    const error = cause instanceof NotReadyError ? notReady(cause) : cause instanceof TargetError || cause instanceof ItemError ? targetError(cause) : cause instanceof TradeError ? new HttpError(cause.code === "DISABLED" ? 404 : 409, tradeErrorMessage(cause.code)) : cause;
     const status = error instanceof HttpError ? error.status : 500;
     if (status >= 500 && !(cause instanceof NotReadyError)) console.error(`Erro em ${req.method} ${url.pathname}:`, error);
     if (status === 500 && ["/api/catalog", "/api/me", "/api/token"].includes(url.pathname)) count({ app_erro: 1 });

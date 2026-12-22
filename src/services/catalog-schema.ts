@@ -137,6 +137,19 @@ const albumSchema = z.object({
   weather: z.enum(weathers).optional(),
 });
 
+/** Trocas entre pessoas. Sem este bloco no cards.json, elas ficam desligadas e não aparecem em lugar nenhum. */
+const tradesSchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    /** Distância máxima entre as raridades: 0 = só a mesma, 1 = vizinha. */
+    "max-rarity-distance": z.number().int().min(0).max(10).default(1),
+    "per-day": z.number().int().min(1).max(20).default(1),
+    /** Conta nova não troca: pacotes abertos e dias desde o primeiro. */
+    "min-packs": z.number().int().min(0).max(100).default(3),
+    "min-days": z.number().int().min(0).max(90).default(3),
+  })
+  .strict();
+
 const catalogSchema = z
   .object({
     rarities: z.array(raritySchema).min(1),
@@ -144,6 +157,7 @@ const catalogSchema = z
     albums: z.array(albumSchema).default([]),
     /** Pontos (cartas repetidas) para trocar por uma carta que falta. */
     pointsPerCard: z.number().int().min(1).max(1000).default(10),
+    trades: tradesSchema.default({}),
   })
   .superRefine((catalog, ctx) => {
     const albumIds = new Set<string>();
@@ -255,7 +269,7 @@ export function parseCatalog(raw: unknown, { includeTest }: { includeTest: boole
     cardIds: cards.filter((card) => card.active && !card.special && card.collection === album.collection).map((card) => card.id),
   }));
 
-  return { rarities, cards, albums, pointsPerCard: parsed.data.pointsPerCard };
+  return { rarities, cards, albums, pointsPerCard: parsed.data.pointsPerCard, trades: parsed.data.trades };
 }
 
 /** Arquivo gerado pelo upload: caminhos das cartas montadas (com moldura) no bucket. */

@@ -10,7 +10,8 @@
 -- • user_seen: o que a pessoa já viu uma vez (convite do primeiro pacote, cena de coleção completa).
 -- • pack_log: histórico só com ID, dia e ação; some sozinho depois de 90 dias (ficam só totais).
 -- • daily_counts: contadores por dia, sem ID.
--- • search_players, open_pack, redeem_target, set_target, redeem_item, delete_user_data, log_visit, grant_card, revoke_card, reset_collections, restore_collections, clean_pack_log, count_events, app_metrics: funções.
+-- • trades: trocas entre pessoas (entram desligadas).
+-- • search_players, open_pack, redeem_target, set_target, redeem_item, delete_user_data, log_visit, grant_card, revoke_card, reset_collections, restore_collections, clean_pack_log, offer_trade, find_trade, propose_trade, confirm_trade, close_trade, set_trades_on, count_events, app_metrics: funções.
 --
 -- A função antiga claim_daily_pack continua no banco, para a versão anterior do bot funcionar.
 
@@ -358,6 +359,289 @@ $$;
 
 -- Apagar os próprios dados ----------------------------------------------------------
 
+-- Trocas entre pessoas ------------------------------------------------------------------
+
+-- Entram desligadas: só funcionam com "trades": { "enabled": true } no cards.json e com a pessoa tendo ligado
+-- as trocas dela. Uma carta por uma carta, com código passado por fora do app.
+alter table public.user_profiles add column if not exists trades_on boolean not null default false;
+
+-- status: aberta (esperando alguém), proposta (esperando quem oferece), recusada (a mesma pessoa pode propor de novo),
+-- feita ou cancelada. Quem apaga os dados some daqui (o ID vira null), e tudo some depois de 90 dias.
+create table if not exists public.trades (
+  id integer generated always as identity primary key,
+  code text unique check (code ~ '^[A-Z2-9]{12}$'),
+  status text not null default 'aberta' check (status in ('aberta', 'proposta', 'recusada', 'feita', 'cancelada')),
+  from_id text check (from_id ~ '^[0-9]{1,20}$'),
+  from_card text not null check (from_card ~ '^[a-z0-9][a-z0-9_-]{0,63}$'),
+  to_id text check (to_id ~ '^[0-9]{1,20}$'),
+  to_card text check (to_card ~ '^[a-z0-9][a-z0-9_-]{0,63}$'),
+  -- Quantas propostas já houve. Vai junto na confirmação: se a proposta mudou, ela é recusada.
+  proposal integer not null default 0,
+  expires_at timestamptz,
+  -- Dia em que terminou (sem hora).
+  day date,
+  -- Quem recebeu a proposta de volta já viu o resultado.
+  to_seen boolean not null default false,
+  check (from_id <> to_id),
+  check (from_card <> to_card)
+);
+create unique index if not exists trades_one_offer_idx on public.trades (from_id) where status in ('aberta', 'proposta', 'recusada');
+create unique index if not exists trades_one_proposal_idx on public.trades (to_id) where status in ('proposta', 'recusada');
+create index if not exists trades_from_id_idx on public.trades (from_id);
+create index if not exists trades_to_id_idx on public.trades (to_id);
+
+-- Trava as duas pessoas, sempre na mesma ordem: duas trocas cruzadas não travam uma à outra.
+create or replace function public.lock_people(p_first text, p_second text)
+returns void
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_first integer := hashtext(p_first);
+  v_second integer := coalesce(hashtext(p_second), hashtext(p_first));
+begin
+  perform pg_advisory_xact_lock(0, least(v_first, v_second));
+  perform pg_advisory_xact_lock(0, greatest(v_first, v_second));
+end;
+$$;
+
+-- Por que a pessoa não pode trocar agora: OFF, NEW_ACCOUNT ou LIMIT. null = pode.
+create or replace function public.trade_barrier(p_user_id text, p_timezone text, p_rules jsonb)
+returns text
+language sql
+stable
+set search_path = public
+as $$
+  with today as (select (now() at time zone p_timezone)::date as day),
+  done as (select t.day from public.trades as t where t.status = 'feita' and p_user_id in (t.from_id, t.to_id))
+  select case
+    when not coalesce((select p.trades_on from public.user_profiles as p where p.user_id = p_user_id), false) then 'OFF'
+    -- Pacotes contados pelas cartas: o histórico some depois de 90 dias, e quem ficou parado não perde o direito.
+    when coalesce((select sum(c.card_count) from public.user_cards as c where c.user_id = p_user_id), 0) < (p_rules ->> 'minCards')::integer
+      or coalesce((select (d.created_at at time zone p_timezone)::date from public.user_daily_pack as d where d.user_id = p_user_id), today.day)
+         > today.day - (p_rules ->> 'minDays')::integer then 'NEW_ACCOUNT'
+    when (select count(*) from done where done.day = today.day) >= (p_rules ->> 'perDay')::integer then 'LIMIT'
+  end from today;
+$$;
+
+create or replace function public.has_spare(p_user_id text, p_card_id text)
+returns boolean
+language sql
+stable
+set search_path = public
+as $$
+  select exists (select 1 from public.user_cards as c where c.user_id = p_user_id and c.card_id = p_card_id and c.card_count >= 2);
+$$;
+
+create or replace function public.owns_card(p_user_id text, p_card_id text)
+returns boolean
+language sql
+stable
+set search_path = public
+as $$
+  select exists (select 1 from public.user_cards as c where c.user_id = p_user_id and c.card_id = p_card_id);
+$$;
+
+-- Cria a oferta. A carta continua com a dona até a confirmação.
+create or replace function public.offer_trade(p_user_id text, p_card_id text, p_code text, p_hours integer, p_timezone text, p_rules jsonb)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_barrier text;
+  v_id integer;
+begin
+  perform lock_people(p_user_id, null);
+  delete from public.trades as t where t.from_id = p_user_id and t.status <> 'feita' and t.expires_at <= now();
+  if exists (select 1 from public.trades as t where t.from_id = p_user_id and t.status in ('aberta', 'proposta', 'recusada')) then
+    raise exception using errcode = 'P0001', message = 'ALREADY_OPEN';
+  end if;
+  v_barrier := trade_barrier(p_user_id, p_timezone, p_rules);
+  if v_barrier is not null then raise exception using errcode = 'P0001', message = v_barrier; end if;
+  if not has_spare(p_user_id, p_card_id) then raise exception using errcode = 'P0001', message = 'NO_SPARE'; end if;
+  insert into public.trades (code, from_id, from_card, expires_at)
+  values (p_code, p_user_id, p_card_id, now() + make_interval(hours => p_hours))
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
+-- Acha a oferta de um código para esta pessoa. Código errado, vencido, usado ou preso a outra pessoa dá a mesma
+-- resposta: BAD_CODE.
+create or replace function public.find_trade(p_user_id text, p_code text)
+returns setof public.trades
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_trade public.trades%rowtype;
+begin
+  select * into v_trade from public.trades as t where t.code = p_code and t.expires_at > now();
+  if v_trade.from_id = p_user_id then raise exception using errcode = 'P0001', message = 'OWN_CODE'; end if;
+  if v_trade.id is null or v_trade.from_id is null
+     or not (v_trade.status = 'aberta' or (v_trade.status = 'recusada' and v_trade.to_id = p_user_id)) then
+    raise exception using errcode = 'P0001', message = 'BAD_CODE';
+  end if;
+  return next v_trade;
+end;
+$$;
+
+-- Propõe a carta. O código fica preso a esta pessoa até ela desistir.
+create or replace function public.propose_trade(p_user_id text, p_code text, p_card_id text, p_timezone text, p_rules jsonb)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_trade public.trades%rowtype;
+  v_barrier text;
+begin
+  select * into v_trade from find_trade(p_user_id, p_code);
+  perform lock_people(p_user_id, v_trade.from_id);
+  perform 1 from public.trades as t where t.id = v_trade.id for update;
+  -- De novo, agora com a trava: outra pessoa pode ter usado o código neste instante.
+  select * into v_trade from find_trade(p_user_id, p_code);
+
+  v_barrier := trade_barrier(p_user_id, p_timezone, p_rules);
+  if v_barrier is not null then raise exception using errcode = 'P0001', message = v_barrier; end if;
+  if trade_barrier(v_trade.from_id, p_timezone, p_rules) is not null then raise exception using errcode = 'P0001', message = 'OTHER_CANNOT'; end if;
+  if owns_card(p_user_id, v_trade.from_card) then raise exception using errcode = 'P0001', message = 'ALREADY_OWNED'; end if;
+  if owns_card(v_trade.from_id, p_card_id) then raise exception using errcode = 'P0001', message = 'OTHER_OWNS'; end if;
+  if p_card_id = v_trade.from_card then raise exception using errcode = 'P0001', message = 'SAME_CARD'; end if;
+  if not has_spare(p_user_id, p_card_id) or not has_spare(v_trade.from_id, v_trade.from_card) then
+    raise exception using errcode = 'P0001', message = 'NO_SPARE';
+  end if;
+  update public.trades as t set status = 'aberta', to_id = null
+   where t.to_id = p_user_id and t.id <> v_trade.id and t.status in ('proposta', 'recusada') and t.expires_at <= now();
+  if exists (select 1 from public.trades as t where t.to_id = p_user_id and t.id <> v_trade.id and t.status in ('proposta', 'recusada')) then
+    raise exception using errcode = 'P0001', message = 'ALREADY_PROPOSED';
+  end if;
+
+  update public.trades as t set status = 'proposta', to_id = p_user_id, to_card = p_card_id, proposal = t.proposal + 1 where t.id = v_trade.id;
+  return v_trade.id;
+end;
+$$;
+
+-- Quem ofereceu confirma. Tudo é conferido de novo e gravado junto: ou as duas cartas mudam de dono, ou nada muda.
+-- p_proposal: a proposta que estava na tela. Segundo clique: devolve false, sem trocar de novo.
+create or replace function public.confirm_trade(p_user_id text, p_trade_id integer, p_proposal integer, p_timezone text, p_rules jsonb)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_trade public.trades%rowtype;
+  v_barrier text;
+  v_moved integer;
+begin
+  select * into v_trade from public.trades as t where t.id = p_trade_id and t.from_id = p_user_id;
+  if v_trade.id is null then raise exception using errcode = 'P0001', message = 'CANCELLED'; end if;
+  perform lock_people(p_user_id, v_trade.to_id);
+  select * into v_trade from public.trades as t where t.id = p_trade_id and t.from_id = p_user_id for update;
+  if v_trade.id is null or v_trade.status = 'cancelada' then raise exception using errcode = 'P0001', message = 'CANCELLED'; end if;
+  if v_trade.proposal is distinct from p_proposal then raise exception using errcode = 'P0001', message = 'CHANGED'; end if;
+  if v_trade.status = 'feita' then return false; end if;
+  if v_trade.status <> 'proposta' or v_trade.expires_at <= now() then raise exception using errcode = 'P0001', message = 'CANCELLED'; end if;
+
+  v_barrier := trade_barrier(p_user_id, p_timezone, p_rules);
+  if v_barrier is not null then raise exception using errcode = 'P0001', message = v_barrier; end if;
+  if trade_barrier(v_trade.to_id, p_timezone, p_rules) is not null then raise exception using errcode = 'P0001', message = 'OTHER_CANNOT'; end if;
+  if owns_card(p_user_id, v_trade.to_card) or owns_card(v_trade.to_id, v_trade.from_card) then
+    raise exception using errcode = 'P0001', message = 'ONE_OWNS';
+  end if;
+  if not has_spare(p_user_id, v_trade.from_card) or not has_spare(v_trade.to_id, v_trade.to_card) then
+    raise exception using errcode = 'P0001', message = 'NO_SPARE';
+  end if;
+
+  update public.user_cards as c set card_count = c.card_count - 1
+   where (c.user_id, c.card_id) in ((p_user_id, v_trade.from_card), (v_trade.to_id, v_trade.to_card)) and c.card_count >= 2;
+  get diagnostics v_moved = row_count;
+  if v_moved <> 2 then raise exception using errcode = 'P0001', message = 'NO_SPARE'; end if;
+  -- Carta que chega por troca não dá ponto na barra.
+  insert into public.user_cards (user_id, card_id, card_count, user_name, display_name)
+  select d.user_id, case when d.user_id = p_user_id then v_trade.to_card else v_trade.from_card end, 1, d.user_name, d.display_name
+    from public.user_daily_pack as d where d.user_id in (p_user_id, v_trade.to_id);
+  get diagnostics v_moved = row_count;
+  if v_moved <> 2 then raise exception using errcode = 'P0001', message = 'NO_SPARE'; end if;
+  -- Se a carta que chegou era a escolhida na barra, a escolha é limpa.
+  update public.user_progress as g set target_card_id = null
+   where (g.user_id, g.target_card_id) in ((p_user_id, v_trade.to_card), (v_trade.to_id, v_trade.from_card));
+  update public.trades as t set status = 'feita', code = null, expires_at = null, day = (now() at time zone p_timezone)::date where t.id = v_trade.id;
+  return true;
+end;
+$$;
+
+-- Encerra ou devolve uma troca que ainda não foi feita. p_action:
+--   cancelar  quem ofereceu desiste      recusar   quem ofereceu não quis a carta (até 5 propostas por código)
+--   desistir  quem propôs desiste, e o código volta a valer para qualquer pessoa
+-- Devolve o ID da outra pessoa, ou null.
+create or replace function public.close_trade(p_user_id text, p_trade_id integer, p_action text, p_timezone text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_trade public.trades%rowtype;
+  v_owner boolean;
+begin
+  perform lock_people(p_user_id, null);
+  select * into v_trade from public.trades as t where t.id = p_trade_id and p_user_id in (t.from_id, t.to_id) for update;
+  v_owner := v_trade.from_id = p_user_id;
+  if v_trade.id is null or v_trade.status in ('feita', 'cancelada')
+     or v_owner is distinct from (p_action in ('cancelar', 'recusar'))
+     or (p_action = 'recusar' and v_trade.status <> 'proposta') then
+    raise exception using errcode = 'P0001', message = 'CANCELLED';
+  end if;
+  if p_action = 'desistir' then
+    update public.trades as t set status = 'aberta', to_id = null, to_card = null where t.id = v_trade.id;
+  elsif p_action = 'recusar' and v_trade.proposal < 5 then
+    update public.trades as t set status = 'recusada', to_card = null where t.id = v_trade.id;
+  else
+    update public.trades as t set status = 'cancelada', code = null, day = (now() at time zone p_timezone)::date where t.id = v_trade.id;
+  end if;
+  return case when v_owner then v_trade.to_id else v_trade.from_id end;
+end;
+$$;
+
+-- Liga ou desliga as trocas da própria pessoa. Desligar cancela a oferta e a proposta abertas.
+create or replace function public.set_trades_on(p_user_id text, p_on boolean, p_timezone text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_user_id is null or p_user_id !~ '^[0-9]{1,20}$' then
+    raise exception using errcode = '22023', message = 'INVALID_DISCORD_USER_ID';
+  end if;
+  perform lock_people(p_user_id, null);
+  insert into public.user_profiles (user_id, trades_on) values (p_user_id, p_on)
+  on conflict (user_id) do update set trades_on = excluded.trades_on;
+  if not p_on then
+    update public.trades as t set status = 'aberta', to_id = null, to_card = null where t.to_id = p_user_id and t.status in ('proposta', 'recusada');
+    update public.trades as t set status = 'cancelada', code = null, day = (now() at time zone p_timezone)::date
+     where t.from_id = p_user_id and t.status in ('aberta', 'proposta', 'recusada');
+  end if;
+end;
+$$;
+
+-- Quem recebeu um código já viu o resultado (feita ou cancelada).
+create or replace function public.trade_seen(p_user_id text)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update public.trades as t set to_seen = true where t.to_id = p_user_id and t.status in ('feita', 'cancelada') and not t.to_seen;
+$$;
+
 -- Apaga tudo de UMA pessoa, numa operação só. Não tem volta.
 create or replace function public.delete_user_data(p_user_id text)
 returns void
@@ -379,6 +663,11 @@ begin
   delete from public.user_rewards as t where t.user_id = p_user_id;
   delete from public.user_seen as t where t.user_id = p_user_id;
   delete from public.pack_log as t where t.user_id = p_user_id;
+  -- Trocas: a oferta dela é cancelada, a proposta dela solta o código, e o ID sai também das já feitas.
+  update public.trades as t set status = 'aberta', to_id = null, to_card = null where t.to_id = p_user_id and t.status in ('proposta', 'recusada');
+  update public.trades as t set status = 'cancelada', code = null, day = current_date where t.from_id = p_user_id and t.status in ('aberta', 'proposta', 'recusada');
+  update public.trades as t set from_id = nullif(t.from_id, p_user_id), to_id = nullif(t.to_id, p_user_id) where p_user_id in (t.from_id, t.to_id);
+  delete from public.trades as t where t.from_id is null and t.to_id is null;
 end;
 $$;
 
@@ -445,7 +734,7 @@ declare
   v_keep text[] := coalesce(p_keep, '{}');
 begin
   if p_apply then
-    lock table public.user_cards, public.user_daily_pack, public.user_progress in exclusive mode;
+    lock table public.user_cards, public.user_daily_pack, public.user_progress, public.trades in exclusive mode;
   end if;
 
   select count(distinct c.user_id)::integer, coalesce(sum(c.card_count), 0)::integer into people, cards
@@ -467,6 +756,7 @@ begin
     delete from public.pack_log as t where t.id is not null;
     delete from public.pack_log_totals as t where t.day is not null;
     delete from public.daily_counts as t where t.day is not null;
+    delete from public.trades as t where t.id is not null;
     -- Os fundos de prêmio começam com "premio-".
     update public.user_profiles as p
        set title_id = null,
@@ -501,7 +791,7 @@ declare
   v_people text[];
 begin
   if p_apply then
-    lock table public.user_cards, public.user_daily_pack, public.user_progress in exclusive mode;
+    lock table public.user_cards, public.user_daily_pack, public.user_progress, public.trades in exclusive mode;
   end if;
 
   -- Zerar mantém a linha de quem já jogou; "Apagar meus dados" remove. Sem a linha, ou com uma mais nova que
@@ -561,6 +851,12 @@ begin
     insert into public.pack_log overriding system value
       select b.* from jsonb_populate_recordset(null::public.pack_log, p_tables -> 'pack_log') as b where b.user_id = any (v_people)
       on conflict do nothing;
+    -- Só as trocas já feitas, sem o ID de quem apagou os dados.
+    insert into public.trades (id, status, from_id, from_card, to_id, to_card, proposal, day, to_seen) overriding system value
+      select b.id, b.status, case when b.from_id = any (v_people) then b.from_id end, b.from_card, case when b.to_id = any (v_people) then b.to_id end, b.to_card, b.proposal, b.day, true
+        from jsonb_populate_recordset(null::public.trades, p_tables -> 'trades') as b
+       where b.status = 'feita' and (b.from_id = any (v_people) or b.to_id = any (v_people))
+      on conflict do nothing;
     insert into public.pack_log_totals as t
       select b.* from jsonb_populate_recordset(null::public.pack_log_totals, p_tables -> 'pack_log_totals') as b
       on conflict (day, action) do update set total = greatest(t.total, excluded.total);
@@ -617,6 +913,7 @@ begin
     returning 1
   )
   select count(*)::integer into v_removed from removed;
+  delete from public.trades as t where t.day < (now() at time zone p_timezone)::date - 90 or (t.status <> 'feita' and t.expires_at < now() - interval '7 days');
   return v_removed;
 end;
 $$;
@@ -748,17 +1045,29 @@ alter table public.user_seen enable row level security;
 alter table public.pack_log enable row level security;
 alter table public.pack_log_totals enable row level security;
 alter table public.daily_counts enable row level security;
-revoke all on public.user_progress, public.user_rewards, public.user_seen, public.pack_log, public.pack_log_totals, public.daily_counts from anon, authenticated;
-grant select on public.user_progress, public.pack_log, public.pack_log_totals, public.daily_counts to service_role;
+alter table public.trades enable row level security;
+revoke all on public.user_progress, public.user_rewards, public.user_seen, public.pack_log, public.pack_log_totals, public.daily_counts, public.trades from anon, authenticated;
+grant select on public.user_progress, public.pack_log, public.pack_log_totals, public.daily_counts, public.trades to service_role;
 grant select, insert on public.user_rewards, public.user_seen to service_role;
 
 revoke all on function
+  public.lock_people(text, text),
+  public.has_spare(text, text),
+  public.owns_card(text, text),
   public.packs_ready(integer, date, date, date),
   public.search_players(text),
   public.open_pack(text, text, text[], text, text, text, integer, integer, boolean),
   public.set_target(text, text, text),
   public.redeem_target(text, text, integer, integer, text, text, text),
   public.redeem_item(text, text, integer, integer),
+  public.offer_trade(text, text, text, integer, text, jsonb),
+  public.find_trade(text, text),
+  public.propose_trade(text, text, text, text, jsonb),
+  public.confirm_trade(text, integer, integer, text, jsonb),
+  public.close_trade(text, integer, text, text),
+  public.set_trades_on(text, boolean, text),
+  public.trade_barrier(text, text, jsonb),
+  public.trade_seen(text),
   public.delete_user_data(text),
   public.log_visit(text, text),
   public.grant_card(text, text),
@@ -775,6 +1084,14 @@ grant execute on function
   public.set_target(text, text, text),
   public.redeem_target(text, text, integer, integer, text, text, text),
   public.redeem_item(text, text, integer, integer),
+  public.offer_trade(text, text, text, integer, text, jsonb),
+  public.find_trade(text, text),
+  public.propose_trade(text, text, text, text, jsonb),
+  public.confirm_trade(text, integer, integer, text, jsonb),
+  public.close_trade(text, integer, text, text),
+  public.set_trades_on(text, boolean, text),
+  public.trade_barrier(text, text, jsonb),
+  public.trade_seen(text),
   public.delete_user_data(text),
   public.log_visit(text, text),
   public.grant_card(text, text),

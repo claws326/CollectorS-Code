@@ -21,6 +21,7 @@ const tables: Record<string, string[]> = {
   pack_log: ["id"],
   pack_log_totals: ["day", "action"],
   daily_counts: ["day", "name"],
+  trades: ["id"],
 };
 
 async function readAll(table: string, keys: string[]) {
