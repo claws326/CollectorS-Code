@@ -42,9 +42,12 @@ Como escrever:
 
 Documentada no README ("Proteção das artes") e no PDF (seção 14). Não remova nem enfraqueça estas proteções:
 - **Bucket privado** no Supabase: `src/services/supabase.ts` baixa com a service_role; o site usa `/media`; o Discord recebe as imagens como anexo (`cardImageAttachment` em `src/discord/commands/helpers.ts`). Nunca volte a usar links públicos do Storage.
-- **Login e links temporários:** `/api/catalog` exige login e só envia nome e imagem das cartas que a pessoa tem (`lockedCard` em `src/web/server.ts`); `/media` só responde a links assinados e dentro da validade (`src/web/links.ts`). Nunca envie ao navegador dados ou imagem de carta bloqueada.
+- **Login e links temporários:** `/api/catalog` exige login e só envia nome e imagem das cartas que a pessoa tem (`lockedCard` em `src/web/server.ts`); `/media` exige login e um link assinado para aquela pessoa, dentro da validade (`src/web/links.ts`). Nunca envie ao navegador dados ou imagem de carta bloqueada.
+- **Só versões reduzidas:** o site recebe as cópias de `src/web/imagens.ts` (nunca a carta em tamanho cheio) e as desenha em `<canvas>` por `web/src/media.ts`. Não volte a usar `<img>` nem link direto para cartas.
+- **Marca-d'água no Discord:** toda carta enviada pelo bot passa por `src/services/marca.ts`. Nunca anexe a imagem do bucket sem passar por lá.
 - **Artes fora do Git:** `catalog/images/` fica no `.gitignore`. Não tire de lá nem force a inclusão.
-- **Crédito do artista:** o `catalog:upload` recusa cartas ativas sem `artist` (contrato, cláusula 4.1). Nunca invente um nome para passar.
+- **Crédito do artista:** o `catalog:upload` recusa cartas ativas sem `artist` (contrato, cláusula 4.1), menos as de teste. Nunca invente um nome para passar.
+- **Cartas de teste:** as com `"test": true` usam arte sem licença e só aparecem no modo de teste. Nunca tire o `test` sem o Pedro confirmar que a arte foi trocada por uma licenciada.
 - **Bloqueio de robôs de IA**, `/robots.txt`, cabeçalhos `X-Robots-Tag` (noai/noimageai) e `tdm-reservation`: `src/web/protecao.ts`, aplicados em `src/web/server.ts`. Meta tags em `web/index.html`.
 - O túnel rápido (trycloudflare) não tem painel; as proteções do painel do Cloudflare exigem domínio próprio e túnel nomeado.
 
@@ -63,7 +66,8 @@ Rodar no PowerShell, a partir de `C:\CollectorS\Plataform`.
 ### Produção local (porta 3000)
 ```powershell
 npm run build   # compila o bot (dist/) e a página (web/dist/)
-npm start       # bot + site em http://localhost:3000
+npm start       # bot + site em http://localhost:3000 (público: sem as cartas de teste)
+npm run start:teste   # igual, com as cartas de teste; só em servidor fechado
 ```
 
 ### Desenvolvimento

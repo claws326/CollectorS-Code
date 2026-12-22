@@ -5,6 +5,7 @@ import { setBackgroundPresets } from "./backgrounds";
 import { attachGyro, cardElement, el, logoSvg } from "./card";
 import { openPackOverlay } from "./pack";
 import { getLang, locale, pick, setLang, t, type Lang } from "./i18n";
+import { clearMedia, protectCards } from "./media";
 import { avatarElement, profilePage } from "./profile";
 import { signIn, signOut } from "./session";
 
@@ -173,6 +174,7 @@ const linksMaxAge = 5 * 60 * 60 * 1000;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden || !state.me || Date.now() - state.catalogAt < linksMaxAge) return;
   state.profiles.clear();
+  clearMedia();
   loadCatalog().then(render).catch(console.error);
 });
 
@@ -723,4 +725,5 @@ function showDetail(card: Card, number: number, reveal = false) {
   closeButton.focus();
 }
 
+protectCards();
 void boot();

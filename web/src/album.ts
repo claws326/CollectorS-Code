@@ -129,7 +129,7 @@ export function albumPage(options: AlbumPageOptions) {
 
     const content =
       card && rarity
-        ? cardElement(card, { rarity, owned: has, interactive: false })
+        ? cardElement(card, { rarity, owned: has, interactive: false, sharp: true })
         : el("div", { class: "album-slot__empty" }, el("span", {}, number), el("small", {}, t().comingSoon));
 
     const node = el(

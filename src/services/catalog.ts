@@ -10,6 +10,9 @@ const catalogPath = fileURLToPath(new URL("../../catalog/cards.json", import.met
 // Gerado pelo `npm run catalog:upload`: onde estão as cartas montadas (com moldura).
 const manifestPath = fileURLToPath(new URL("../../catalog/gerado.json", import.meta.url));
 
+/** Modo de teste: ligado só pelos comandos npm run start:teste e npm run dev. */
+export const testMode = process.argv.includes("--teste");
+
 export type CatalogCard = ParsedCard & {
   /** Arquivo usado no Discord, no álbum e no GIF (carta montada ou a própria imagem). */
   imagePath: string;
@@ -25,7 +28,7 @@ function readJson(path: string) {
 }
 
 function loadCatalog() {
-  const { rarities, cards: parsed, albums } = parseCatalog(readJson(catalogPath));
+  const { rarities, cards: parsed, albums } = parseCatalog(readJson(catalogPath), { includeTest: testMode });
   const manifest: RenderManifest = existsSync(manifestPath)
     ? (readJson(manifestPath) as RenderManifest)
     : { cards: {} };
@@ -59,7 +62,7 @@ function loadCatalog() {
     );
   }
 
-  const uncredited = cards.filter((card) => card.active && !card.artist).map((card) => card.name);
+  const uncredited = cards.filter((card) => card.active && !card.test && !card.artist).map((card) => card.name);
   if (uncredited.length) {
     console.warn(`⚠ Cartas sem o crédito do artista (${uncredited.join(", ")}). Preencha "artist" em catalog/cards.json.`);
   }

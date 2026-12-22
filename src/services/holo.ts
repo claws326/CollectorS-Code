@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { frameCount, holoHeight, holoWidth, renderHoloGif, renderVersion } from "../holo/render.js";
 import type { CatalogCard } from "./catalog.js";
+import { watermarkedCard, watermarkVersion } from "./marca.js";
 import { fetchStorageFile } from "./supabase.js";
 
 // Os efeitos ficam em src/holo/efeitos.ts. Aqui só buscamos as imagens e guardamos o GIF em cache.
@@ -17,6 +18,7 @@ function cacheKey(card: CatalogCard) {
     .update(
       [
         renderVersion,
+        `marca${watermarkVersion}`,
         card.imagePath,
         card.maskPath ?? "",
         card.holoType.join(","),
@@ -34,7 +36,7 @@ async function renderGif(card: CatalogCard) {
   const mask = card.maskPath ? await fetchStorageFile(card.maskPath) : null;
   return renderHoloGif({
     id: card.id,
-    art: art.body,
+    art: await watermarkedCard(art.body),
     mask: mask?.body ?? null,
     holoType: card.holoType,
     rarityColor: card.rarityInfo.color,

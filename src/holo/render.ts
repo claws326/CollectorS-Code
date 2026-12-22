@@ -8,10 +8,11 @@ import { layersOf, resolveHolo, type HoloKeyword } from "./efeitos.js";
 
 const { GIFEncoder, quantize, applyPalette } = gifenc;
 
+// Pequeno de propósito: no Discord qualquer pessoa pode salvar o GIF (veja src/services/marca.ts).
 // Aumentar quadros ou tamanho deixa o arquivo maior
 // (limite de upload do Discord: 10 MB por mensagem em servidores sem boost).
-export const holoWidth = 360;
-export const holoHeight = 504;
+export const holoWidth = 240;
+export const holoHeight = 336;
 export const frameCount = 16;
 const frameDelayMs = 80;
 /** Aumente ao mudar o motor, para descartar os GIFs antigos do cache. */

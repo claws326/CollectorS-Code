@@ -1,5 +1,6 @@
-import { resolveUrl, type Card, type Rarity } from "./api";
+import type { Card, Rarity } from "./api";
 import { t } from "./i18n";
+import { paintArt, paintMask } from "./media";
 
 type ElementProps<K extends keyof HTMLElementTagNameMap> = {
   [P in Exclude<keyof HTMLElementTagNameMap[K], "style">]?: HTMLElementTagNameMap[K][P];
@@ -28,11 +29,13 @@ type CardOptions = {
   /** Inclinação 3D e brilho seguindo o ponteiro. */
   interactive?: boolean;
   size?: "thumb" | "large";
+  /** Usa a imagem maior sem mudar o tamanho na tela (álbum, onde a carta pode ser ampliada). */
+  sharp?: boolean;
 };
 
 /** Monta a carta em camadas: arte, efeitos holo (com máscara), reflexo. */
 export function cardElement(card: Card, options: CardOptions) {
-  const { rarity, owned, interactive = false, size = "thumb" } = options;
+  const { rarity, owned, interactive = false, size = "thumb", sharp = false } = options;
   const holo = owned && card.holo;
 
   const root = el("div", {
@@ -47,7 +50,6 @@ export function cardElement(card: Card, options: CardOptions) {
     ].join(" "),
     style: [
       `--rarity:${rarity.color}`,
-      holo && card.mask ? `--mask:url("${resolveUrl(card.mask)}")` : "",
       holo ? `--holo-strength:${card.holoStrength}` : "",
     ]
       .filter(Boolean)
@@ -56,16 +58,10 @@ export function cardElement(card: Card, options: CardOptions) {
   root.dataset.rarity = rarity.id;
 
   // Carta não obtida: o servidor não manda a imagem, então aparece só o "?".
-  const image = card.image
-    ? el("img", {
-        class: "card__art",
-        src: resolveUrl(card.image),
-        alt: owned ? card.name : t().notObtained,
-        draggable: false,
-        loading: "lazy",
-        decoding: "async",
-      })
-    : null;
+  const source = size === "large" || sharp ? card.image : card.thumb;
+  const image = source ? el("canvas", { class: "card__art", role: "img", ariaLabel: owned ? card.name : t().notObtained }) : null;
+  if (image && source) paintArt(image, source);
+  if (holo && card.mask) paintMask(root, card.mask);
 
   const inner = el(
     "div",

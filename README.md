@@ -136,12 +136,13 @@ O upload monta cada carta (arte + moldura + textos) e a máscara final, envia ao
 | `description` | não | Texto da carta (até ~5 linhas). Sem descrição, a arte ocupa o espaço da caixa de texto. |
 | `description-en` | não | Texto da carta em inglês (mostrado para quem usa a plataforma em inglês). |
 | `collection` | não | Coleção da carta, mostrada embaixo do nome (no inventory e no Discord) e liga a carta a um álbum (veja abaixo). Vazio (`""`) = não mostra. |
-| `artist` | sim, nas cartas ativas | Quem desenhou a carta, mostrado embaixo da descrição. O contrato com os artistas exige o crédito: sem ele, o `npm run catalog:upload` não envia nada e o bot avisa ao iniciar. |
+| `artist` | sim, menos nas de teste | Quem desenhou a carta, mostrado embaixo da descrição. O contrato com os artistas exige o crédito: sem ele, o `npm run catalog:upload` não envia nada e o bot avisa ao iniciar. |
 | `frame` | não | `borda` (padrão: só a borda na cor da raridade e a arte preenchendo a carta, sem textos), `classica` (arte em janela + nome e caixa de texto), `arte-inteira` (a arte ocupa a carta e os textos ficam por cima) ou `nenhuma` (a imagem já é a carta pronta). Toda carta montada ganha uma faixa diagonal no canto superior esquerdo, na cor da borda e com sombra, com o `name` da carta escrito ao longo dela. |
 | `focus` | não | Que parte da arte manter quando ela precisa ser cortada para caber na carta: `centro` (padrão), `topo`, `base` ou `auto` (o programa escolhe). |
 | `holo` | não | Força ligar ou desligar o holo. Sem ele, vale o padrão da raridade. |
 | `holo-type` | não | Efeito(s) holográfico(s), como classes de CSS: `"ouro"`, `"galaxia purpurina"`, `"brasa intenso"`. Sem ele, vale o `holo-type` da raridade (ou `arco-iris`). **Ignorado se o holo estiver desligado.** Veja a lista abaixo. |
 | `sticker` | não | ID da figurinha do servidor, usado por `/figurinha`. |
+| `test` | não | `true` = carta só de teste (arte sem licença). Só existe no modo de teste (`npm run start:teste` ou `npm run dev`); com `npm start` ela some do bot e do site. Não precisa de `artist`. **Troque a arte por uma licenciada antes de tirar o `test`.** |
 | `active` | não | `false` tira a carta dos pacotes, do inventory e dos álbuns, sem apagar de quem já tem. |
 
 Para trocar ou renomear raridades, edite `rarities` em `cards.json`; a ordem da lista vai da mais comum para a mais rara.
@@ -214,7 +215,9 @@ Os efeitos são configurados em dois arquivos, com os mesmos nomes:
 
 Para ver os GIFs sem abrir o Discord: `npm run holo:preview` (todos) ou `npm run holo:preview -- ouro galaxia` (alguns). O resultado fica em `catalog/previews/holo/`. Depois de mudar os efeitos, reinicie o bot; se mudou o CSS, rode `npm run build:web`.
 
-As cartas `exemplo-*` são só de teste. A única que resta no catálogo (`exemplo-aurora`) está desativada com `"active": false`; as cartas de verdade usam `carta-00N`.
+As cartas `exemplo-*` são só de teste. A única que resta no catálogo (`exemplo-aurora`) está desativada com `"active": false`.
+
+**Cartas de teste:** as marcadas com `"test": true` (hoje, `carta-002` a `carta-005`) usam artes sem licença e não podem ir ao público. Para testar com elas, use `npm run start:teste` com `GUILD_ID` de um servidor fechado e sem divulgar o endereço do túnel. O `npm start` é o modo do lançamento: nele, o pacote só abre quando houver pelo menos 3 cartas licenciadas.
 
 ## Proteção das artes
 
@@ -223,12 +226,15 @@ As artes das cartas são protegidas por contrato com os artistas: **nenhuma inte
 | Proteção | O que faz, em palavras simples | Onde fica |
 | --- | --- | --- |
 | **Bucket privado** | As imagens no Supabase não têm mais link público. Só o bot, com a chave secreta, consegue baixá-las. O site recebe as imagens pelo próprio bot (`/media`) e o Discord recebe as imagens como **anexo** da mensagem. | `src/services/supabase.ts`, `scripts/enviar-imagens.ts`, `supabase/migrations/009_bucket_privado.sql` |
-| **Login e links temporários** | A lista de cartas e as imagens só abrem para quem entrou com o Discord. Cada pessoa recebe nome e imagem só das cartas que tem (e das que aparecem no perfil de quem ela visita). O link de cada imagem vence em 6 a 12 horas. | `src/web/links.ts`, `src/web/server.ts` |
+| **Login e links temporários** | A lista de cartas e as imagens só abrem para quem entrou com o Discord. Cada pessoa recebe nome e imagem só das cartas que tem (e das que aparecem no perfil de quem ela visita). O link de cada imagem só funciona para quem o recebeu, dentro da página, e vence em 6 a 12 horas. | `src/web/links.ts`, `src/web/server.ts` |
+| **Só versões reduzidas no site** | O navegador recebe cópias menores (320 e 480 pixels de largura), nunca a carta em tamanho cheio nem a arte original. Elas ficam só na memória da página, sem cópia no disco. | `src/web/imagens.ts` |
+| **Sem "salvar imagem"** | As cartas são desenhadas na página em vez de abertas por um link, e o botão direito, o toque longo e o arrastar ficam desligados em cima delas. | `web/src/media.ts` |
+| **Marca-d'água no Discord** | As mensagens do bot levam uma cópia pequena (240 pixels de largura) com o nome CollectorS por cima, inclusive nos GIFs. | `src/services/marca.ts` |
 | **Artes fora do Git** | As artes originais e as máscaras não entram no histórico do código. | `.gitignore` |
 | **Bloqueio de robôs de IA** | Robôs de IA conhecidos (do ChatGPT, Claude, Gemini, Meta, Perplexity, Common Crawl e outros) recebem **"acesso negado"** ao tentar abrir qualquer parte do site, inclusive as imagens. Funciona com qualquer túnel, até o `trycloudflare`. | `src/web/protecao.ts` (lista `aiBots`) |
 | **robots.txt** | O endereço `/robots.txt` avisa a todos os robôs (de IA e de busca) que eles não podem ler o site. | `src/web/protecao.ts` |
 | **Marcações "noai"** | Todas as páginas e imagens levam os avisos `noai`, `noimageai` e `noindex` (não usar para IA, não mostrar em buscadores) e a **reserva de mineração de dados** (`tdm-reservation`, padrão europeu, também em `/.well-known/tdmrep.json`). | `src/web/protecao.ts`, `web/index.html` |
-| **Sem cópia em intermediários** | As imagens são enviadas com `Cache-Control: private`: o Cloudflare e outros intermediários não guardam cópia delas. | `src/web/server.ts` |
+| **Sem cópia em intermediários** | As imagens são enviadas com `Cache-Control: private, no-store`: nem o navegador, nem o Cloudflare e outros intermediários guardam cópia delas. | `src/web/server.ts` |
 | **Regras para o Claude** | O assistente de código (Claude Code) é proibido de abrir ou analisar as imagens do projeto, por instrução e por bloqueio técnico. | `CLAUDE.md`, `.claude/settings.json` |
 
 **Como ativar:** depois de atualizar o código, rode `npm run build`, depois `npm run catalog:upload` (ele troca o bucket para privado), e reinicie o bot com `npm start`. Se preferir trocar o bucket à mão, rode `supabase/migrations/009_bucket_privado.sql` no SQL Editor.
@@ -236,10 +242,12 @@ As artes das cartas são protegidas por contrato com os artistas: **nenhuma inte
 **Bloquear um robô novo:** adicione o nome dele na lista `aiBots` em `src/web/protecao.ts` e reinicie o bot.
 
 **Limites (o que essas proteções não impedem):**
-- Quem **tem** a carta recebe a imagem e pode salvá-la ou repassar o link até ele vencer.
+- **Print e cópia técnica:** quem vê uma carta pode tirar um print, e alguém com conhecimento técnico consegue extrair a versão reduzida da página. Nenhum site consegue impedir isso.
+- No chat do Discord, qualquer pessoa pode salvar a cópia pequena com a marca-d'água.
+- As figurinhas do servidor (`/figurinha`) são imagens enviadas ao Discord e ficam fora destas proteções.
 - As artes originais (`catalog/images/`) não vão para o Git: guarde uma cópia de segurança delas em outro lugar.
 - Um robô que **finge ser um navegador comum** não é reconhecido pelo nome. Para pegar esses, use as proteções do Cloudflare abaixo.
-- Qualquer pessoa que vê uma carta na tela pode tirar um print dela. Isso não tem como ser bloqueado tecnicamente; é coberto pelos termos e pelo contrato.
+- Prints e cópias são cobertos pelos termos e pelo contrato.
 - Mensagens do Discord enviadas **antes** do bucket ficar privado usavam o link antigo e podem ficar sem imagem.
 
 ### Proteções do Cloudflare (precisam de um domínio próprio)
@@ -293,18 +301,21 @@ src/
     albums.ts           arrumação e fundo dos álbuns de cada pessoa
     profile.ts          perfil (banner, foto, mostruário) e busca de pessoas
     backgrounds.ts      ★ lista de fundos prontos
+    marca.ts            cópia pequena com marca-d'água para o Discord
     holo.ts             busca as imagens e guarda o GIF holográfico em cache
     entry-point.ts      mantém o comando de entrada da Activity
   web/
     server.ts           API, proxy de imagens/avatares e arquivos da página
     protecao.ts         ★ proteção das artes: bloqueio de robôs de IA, robots.txt, noai
     links.ts            links temporários das imagens das cartas
+    imagens.ts          versões reduzidas das cartas para o site
     auth.ts             OAuth2 do Discord (Activity e login web)
 supabase/
   schema.sql            tabelas, função e bucket (privado)
   migrations/           mudanças para projetos que já existem (rodar em ordem)
 web/                    página do inventory / Activity (Vite + TypeScript)
   src/profile.ts        perfil: banner, foto e Display (Cards e Álbuns)
+  src/media.ts          carrega e desenha as cartas, sem link para salvar
   src/album.ts          página do álbum e arrumação (arrastar/tamanho)
   src/backgrounds.css   ★ visual dos fundos prontos (.bg--<id>)
   src/holo.css          ★ efeitos holográficos (.holo--<nome>)

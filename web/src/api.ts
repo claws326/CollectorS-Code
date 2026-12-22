@@ -29,8 +29,10 @@ export type Card = {
   holoStrength: number;
   /** Modificador "pulso". */
   holoPulse: boolean;
-  /** Link temporário da imagem; null se a pessoa não pode ver a carta. */
+  /** Link temporário da imagem (use loadMedia, de media.ts); null se a pessoa não pode ver a carta. */
   image: string | null;
+  /** Versão menor, para grades e listas. */
+  thumb: string | null;
   mask: string | null;
 };
 
@@ -123,6 +125,13 @@ export function setToken(value: string | null, persist = false) {
 
 export function storedToken() {
   return sessionStorage.getItem(tokenKey);
+}
+
+/** Baixa uma imagem de carta: o servidor só entrega com o login no cabeçalho. */
+export async function fetchMedia(path: string) {
+  const response = await fetch(resolveUrl(path), { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!response.ok) throw new ApiError(response.status, `HTTP_${response.status}`, "Image unavailable.");
+  return response.blob();
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {

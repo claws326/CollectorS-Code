@@ -563,6 +563,7 @@ button.brand {
   perspective: 900px;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .card--large {
   width: min(80vw, 46dvh, 360px);

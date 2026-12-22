@@ -89,6 +89,8 @@ const cardSchema = z.object({
   artist: optionalText(60),
   sticker: z.string().regex(/^\d{1,20}$/).optional(),
   active: z.boolean().default(true),
+  /** Carta só de teste (arte sem licença): existe apenas no modo de teste (npm run start:teste). */
+  test: z.boolean().default(false),
   /**
    * borda (padrão: só a borda + a arte preenchendo a carta, sem textos), classica (com nome e
    * descrição), arte-inteira (textos sobre a arte) ou nenhuma (a imagem já é a carta pronta).
@@ -181,8 +183,11 @@ export type ParsedCard = Omit<RawCard, "holo" | "holo-type"> & {
   number: number;
 };
 
-/** Valida o JSON do catálogo e completa cada carta com a raridade e o número. */
-export function parseCatalog(raw: unknown) {
+/**
+ * Valida o JSON do catálogo e completa cada carta com a raridade e o número.
+ * includeTest: false = as cartas de teste somem por completo (como se não estivessem no arquivo).
+ */
+export function parseCatalog(raw: unknown, { includeTest }: { includeTest: boolean }) {
   const parsed = catalogSchema.safeParse(raw);
   if (!parsed.success) {
     const issues = parsed.error.issues
@@ -194,7 +199,7 @@ export function parseCatalog(raw: unknown) {
   const rarities = parsed.data.rarities;
   const rarityById = new Map(rarities.map((rarity, rank) => [rarity.id, { rarity, rank }]));
 
-  const cards: ParsedCard[] = parsed.data.cards.map(({ "holo-type": cardHoloType, ...card }, index) => {
+  const allCards: ParsedCard[] = parsed.data.cards.map(({ "holo-type": cardHoloType, ...card }, index) => {
     const { rarity, rank } = rarityById.get(card.rarity)!;
     // "holo": false (na carta, ou na raridade sem a carta dizer o contrário) desliga
     // o holo inteiro: qualquer "holo-type" é ignorado.
@@ -215,6 +220,8 @@ export function parseCatalog(raw: unknown) {
       number: index + 1,
     };
   });
+
+  const cards = allCards.filter((card) => includeTest || !card.test);
 
   const albums: Album[] = parsed.data.albums.map((album) => ({
     ...album,

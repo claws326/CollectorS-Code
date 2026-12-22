@@ -32,6 +32,7 @@
     },
     {
       "id": "carta-002",
+      "test": true,
       "name": "Laharpes",
       "rarity": "epica",
       "image": "LaharpesCard.png",
@@ -44,6 +45,7 @@
     },
     {
       "id": "carta-003",
+      "test": true,
       "name": "Starknol",
       "rarity": "lendaria",
       "image": "StarknolCard.png",
@@ -56,6 +58,7 @@
     },
     {
       "id": "carta-004",
+      "test": true,
       "name": "Ouratum",
       "rarity": "epica",
       "image": "OuratumCard.png",
@@ -68,6 +71,7 @@
     },
     {
       "id": "carta-005",
+      "test": true,
       "name": "Zieti",
       "rarity": "rara",
       "image": "ZietiCard.png",
@@ -79,6 +83,7 @@
     },
     {
       "id": "exemplo-aurora",
+      "test": true,
       "active": false,
       "name": "Aurora (exemplo)",
       "rarity": "lendaria",

@@ -131,12 +131,13 @@ async function processFramedCard(card: ParsedCard, renderedFiles: Set<string>, m
   }
 }
 
-const { cards } = parseCatalog(JSON.parse(await readFile(catalogFile, "utf-8")));
+const { cards } = parseCatalog(JSON.parse(await readFile(catalogFile, "utf-8")), { includeTest: true });
 await mkdir(previewsDir, { recursive: true });
 await ensureBucket();
 
 // O contrato com os artistas (cláusula 4.1) exige o crédito em cada post com a arte.
-const uncredited = cards.filter((card) => card.active && !card.artist);
+// Cartas de teste ("test": true) passam: elas não aparecem fora do modo de teste.
+const uncredited = cards.filter((card) => card.active && !card.test && !card.artist);
 if (uncredited.length) {
   console.error('✖ Nada foi enviado. Preencha "artist" (quem desenhou) em catalog/cards.json nestas cartas:');
   for (const card of uncredited) console.error(`  • ${card.name} (${card.id})`);

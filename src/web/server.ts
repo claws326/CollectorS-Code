@@ -19,8 +19,8 @@ import {
 } from "../services/collection.js";
 import { FavoriteError, getFavoriteCounts, getUserFavorites, toggleFavorite } from "../services/favorites.js";
 import { getProfileSettings, getStoredName, ProfileError, searchPlayers, updateProfile } from "../services/profile.js";
-import { fetchStorageFile } from "../services/supabase.js";
 import { avatarUrl, discordAvatarSource, exchangeCode, userFromToken, type DiscordUser } from "./auth.js";
+import { isMediaSize, reducedImage } from "./imagens.js";
 import { isValidMediaLink, signedMediaUrl } from "./links.js";
 import { isAiBot, protectionHeaders, robotsTxt, tdmRep } from "./protecao.js";
 
@@ -144,7 +144,7 @@ function holoFields(card: (typeof catalog.cards)[number]) {
 }
 
 /** Carta completa, com links temporários das imagens. Só para quem pode ver a carta. */
-function publicCard(card: (typeof catalog.cards)[number]) {
+function publicCard(card: (typeof catalog.cards)[number], viewerId: string) {
   return {
     id: card.id,
     name: card.name,
@@ -157,8 +157,9 @@ function publicCard(card: (typeof catalog.cards)[number]) {
     album: albumOfCard(card.id)?.id ?? null,
     holo: card.holo,
     ...holoFields(card),
-    image: signedMediaUrl(card.imagePath),
-    mask: card.maskPath ? signedMediaUrl(card.maskPath) : null,
+    image: signedMediaUrl(card.imagePath, "carta", viewerId),
+    thumb: signedMediaUrl(card.imagePath, "grade", viewerId),
+    mask: card.maskPath ? signedMediaUrl(card.maskPath, "grade", viewerId) : null,
   };
 }
 
@@ -178,6 +179,7 @@ function lockedCard(card: (typeof catalog.cards)[number]) {
     holoStrength: 1,
     holoPulse: false,
     image: null,
+    thumb: null,
     mask: null,
   };
 }
@@ -239,7 +241,7 @@ async function publicProfile(userId: string, viewer: DiscordUser) {
     profile,
     collection: collection.map((entry) => ({ id: entry.card.id, quantity: entry.quantity })),
     // As cartas dessa pessoa, para o mostruário e os álbuns dela aparecerem para quem visita.
-    cards: collection.filter((entry) => entry.card.active).map((entry) => publicCard(entry.card)),
+    cards: collection.filter((entry) => entry.card.active).map((entry) => publicCard(entry.card, viewer.id)),
     albums,
   };
 }
@@ -280,7 +282,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       return sendJson(res, 200, {
         cardsPerPack,
         rarities: catalog.rarities.map(({ id, name, "name-en": nameEn, symbol, color, holo }) => ({ id, name, nameEn: nameEn ?? null, symbol, color, holo })),
-        cards: catalog.cards.filter((card) => card.active).map((card) => (owned.has(card.id) ? publicCard(card) : lockedCard(card))),
+        cards: catalog.cards.filter((card) => card.active).map((card) => (owned.has(card.id) ? publicCard(card, user.id) : lockedCard(card))),
         albums: catalog.albums.map(({ id, title, description, size, cardIds, ...album }) => ({
           id,
           title,
@@ -388,7 +390,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
         const opened = await openDailyPack(await packOwnerFrom(user, guildId));
         const pack = await getPackStatus(user.id);
         return sendJson(res, 200, {
-          cards: opened.map((entry) => ({ id: entry.card.id, quantity: entry.quantity, card: publicCard(entry.card) })),
+          cards: opened.map((entry) => ({ id: entry.card.id, quantity: entry.quantity, card: publicCard(entry.card, user.id) })),
           pack,
         });
       } catch (error) {
@@ -433,22 +435,26 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
   throw new HttpError(404, tx("Rota não encontrada.", "Route not found."));
 }
 
-async function handleMedia(res: ServerResponse, url: URL) {
+async function handleMedia(req: IncomingMessage, res: ServerResponse, url: URL) {
+  // O login vai no cabeçalho da requisição: um link copiado e colado no navegador não abre.
+  const user = await requireUser(req);
+  rateLimit(`media:${user.id}`, 600);
   const path = decodeURIComponent(url.pathname.slice("/media/".length));
+  const size = url.searchParams.get("size");
   // Sem um link temporário válido, a resposta é a mesma para qualquer caminho.
-  if (!isValidMediaLink(path, url.searchParams)) {
+  if (!isMediaSize(size) || !isValidMediaLink(path, url.searchParams, user.id)) {
     throw new HttpError(403, tx("Link da imagem inválido ou vencido.", "Invalid or expired image link."));
   }
   if (!allowedMedia.has(path)) throw new HttpError(404, tx("Imagem não encontrada.", "Image not found."));
 
-  const file = await fetchStorageFile(path);
+  const body = await reducedImage(path, size);
   res.writeHead(200, {
-    "Content-Type": file.contentType,
-    // "private": só o navegador de quem está vendo guarda a imagem; o Cloudflare e outros
-    // intermediários não guardam cópia das artes.
-    "Cache-Control": "private, max-age=3600",
+    "Content-Type": "image/webp",
+    // Nem o navegador nem intermediários (Cloudflare etc.) guardam cópia em disco: a página
+    // mantém as imagens só na memória enquanto está aberta (web/src/media.ts).
+    "Cache-Control": "private, no-store",
   });
-  res.end(file.body);
+  res.end(body);
 }
 
 async function handleAvatar(res: ServerResponse, url: URL) {
@@ -574,7 +580,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 
   try {
     if (url.pathname.startsWith("/api/")) return await handleApi(req, res, url);
-    if (url.pathname.startsWith("/media/")) return await handleMedia(res, url);
+    if (url.pathname.startsWith("/media/")) return await handleMedia(req, res, url);
     if (url.pathname.startsWith("/avatar/")) return await handleAvatar(res, url);
     if (url.pathname.startsWith("/auth/")) return await handleAuth(req, res, url);
     if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, tx("Método não permitido.", "Method not allowed."));

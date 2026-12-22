@@ -5,11 +5,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx --env-file=.env ./src/index.ts",
+    "dev": "tsx --env-file=.env ./src/index.ts --teste",
     "dev:web": "vite --config web/vite.config.ts",
     "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc && vite build --config web/vite.config.ts",
     "build:web": "vite build --config web/vite.config.ts",
     "start": "node --env-file=.env ./dist/index.js",
+    "start:teste": "node --env-file=.env ./dist/index.js --teste",
     "check": "tsc --noEmit && tsc --noEmit -p web",
     "catalog:examples": "tsx ./scripts/gerar-exemplos.ts",
     "catalog:upload": "tsx --env-file=.env ./scripts/enviar-imagens.ts",

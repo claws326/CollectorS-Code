@@ -37,6 +37,8 @@ export async function exchangeCode(code: string, redirectUri?: string) {
 type CachedUser = { user: DiscordUser; expiresAt: number };
 const userCache = new Map<string, CachedUser>();
 const userCacheTtl = 5 * 60 * 1000;
+/** Consultas em andamento: várias imagens pedidas juntas geram uma só chamada ao Discord. */
+const pendingUsers = new Map<string, Promise<DiscordUser | null>>();
 
 function tokenKey(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -50,6 +52,14 @@ export async function userFromToken(token: string): Promise<DiscordUser | null> 
   const cached = userCache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.user;
 
+  const pending = pendingUsers.get(key);
+  if (pending) return pending;
+  const task = fetchUser(token, key).finally(() => pendingUsers.delete(key));
+  pendingUsers.set(key, task);
+  return task;
+}
+
+async function fetchUser(token: string, key: string): Promise<DiscordUser | null> {
   const response = await fetch(`${discordApi}/users/@me`, {
     headers: { Authorization: `Bearer ${token}` },
   });

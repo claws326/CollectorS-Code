@@ -17,7 +17,7 @@ import { parseCatalog } from "../src/services/catalog-schema.js";
 const root = process.cwd();
 const outDir = join(root, "catalog", "previews", "holo");
 
-const { cards } = parseCatalog(JSON.parse(await readFile(join(root, "catalog", "cards.json"), "utf-8")));
+const { cards } = parseCatalog(JSON.parse(await readFile(join(root, "catalog", "cards.json"), "utf-8")), { includeTest: true });
 const args = process.argv.slice(2).map(normalizeHoloWord);
 
 const requested = args.filter(isHoloKeyword);

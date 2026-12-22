@@ -2,10 +2,14 @@ import "./services/entry-point.js";
 import { bootstrap } from "@constatic/base";
 import { GatewayIntentBits } from "discord.js";
 import { env } from "./env.js";
-import { catalog } from "./services/catalog.js";
+import { catalog, testMode } from "./services/catalog.js";
 import { startWebServer } from "./web/server.js";
 
 console.log(`🃏 Catálogo carregado: ${catalog.cards.length} cartas, ${catalog.rarities.length} raridades.`);
+if (testMode) {
+  console.warn("🧪 MODO DE TESTE: as cartas de teste estão ligadas. Use só em servidor fechado; para o público, npm start.");
+  if (!env.GUILD_ID) console.warn("⚠ GUILD_ID está vazio: os comandos ficam em TODOS os servidores do bot, com as cartas de teste.");
+}
 
 const { client } = await bootstrap({
   meta: import.meta,

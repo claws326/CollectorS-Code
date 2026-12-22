@@ -1,4 +1,3 @@
-import { extname } from "node:path";
 import {
   ActionRowBuilder,
   AttachmentBuilder,
@@ -17,6 +16,7 @@ import {
 import { env } from "../../env.js";
 import { albumOfCard, getCard, type Album, type CatalogCard } from "../../services/catalog.js";
 import { cardsPerPack, PackError, type PackOwner } from "../../services/collection.js";
+import { watermarkedCard } from "../../services/marca.js";
 import { fetchStorageFile } from "../../services/supabase.js";
 import { nextMidnight } from "../../services/time.js";
 import { langOf, pick, texts, type Lang } from "../i18n.js";
@@ -86,12 +86,12 @@ export function cardEmbed(lang: Lang, card: CatalogCard, options: CardEmbedOptio
 
 /**
  * Imagem da carta como anexo da mensagem. O bucket é privado (proteção das artes), então o
- * Discord não recebe um link do Supabase: o bot baixa a imagem e envia o arquivo junto.
+ * Discord não recebe um link do Supabase: o bot baixa a imagem e envia uma cópia pequena,
+ * com marca-d'água (no chat, qualquer pessoa pode salvar).
  */
 export async function cardImageAttachment(card: CatalogCard) {
   const file = await fetchStorageFile(card.imagePath);
-  const name = `${card.id}${extname(card.imagePath).toLowerCase() || ".png"}`;
-  return new AttachmentBuilder(file.body, { name });
+  return new AttachmentBuilder(await watermarkedCard(file.body), { name: `${card.id}.png` });
 }
 
 /** Dados de quem está usando o comando, para o pacote (nomes e servidor ficam no banco). */

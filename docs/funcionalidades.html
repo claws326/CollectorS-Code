@@ -317,12 +317,13 @@
     <tr><td><code>description</code></td><td>não</td><td>Texto da carta (até 300 caracteres).</td></tr>
     <tr><td><code>description-en</code></td><td>não</td><td>Texto da carta em inglês.</td></tr>
     <tr><td><code>collection</code></td><td>não</td><td>Coleção: aparece embaixo do nome e liga a carta a um álbum. <code>""</code> = vazio.</td></tr>
-    <tr><td><code>artist</code></td><td>sim, nas ativas</td><td>Quem desenhou: aparece embaixo da descrição. O contrato exige o crédito, então o envio das cartas é recusado se faltar.</td></tr>
+    <tr><td><code>artist</code></td><td>sim, menos nas de teste</td><td>Quem desenhou: aparece embaixo da descrição. O contrato exige o crédito, então o envio das cartas é recusado se faltar.</td></tr>
     <tr><td><code>holo</code></td><td>não</td><td>Liga/desliga o holo (senão vale o da raridade).</td></tr>
     <tr><td><code>holo-type</code></td><td>não</td><td>Efeito(s) holográfico(s). Ignorado com holo desligado.</td></tr>
     <tr><td><code>frame</code></td><td>não</td><td><code>borda</code> (padrão), <code>classica</code>, <code>arte-inteira</code> ou <code>nenhuma</code>. Toda carta montada (menos <code>nenhuma</code>) ganha uma faixa diagonal no canto superior esquerdo, na mesma cor da borda e com sombra (parece estar por cima da carta), com o <code>name</code> da carta escrito ao longo dela e centralizado. A faixa brilha como a borda; o texto não.</td></tr>
     <tr><td><code>focus</code></td><td>não</td><td>Parte da arte mantida ao recortar: <code>centro</code> (padrão), <code>topo</code>, <code>base</code> ou <code>auto</code>.</td></tr>
     <tr><td><code>sticker</code></td><td>não</td><td>ID da figurinha do servidor (para <code>/figurinha</code>).</td></tr>
+    <tr><td><code>test</code></td><td>não</td><td><code>true</code> = carta só de teste, com arte sem licença. Só aparece com <code>npm run start:teste</code> (ou <code>npm run dev</code>). Não precisa de artista.</td></tr>
     <tr><td><code>active</code></td><td>não</td><td><code>false</code> tira dos pacotes, do inventory e dos álbuns, sem apagar de quem já tem.</td></tr>
   </table>
   <h3>Álbuns (<code>albums</code>)</h3>
@@ -420,11 +421,12 @@
   <table>
     <tr><th>Comando</th><th>O que faz</th></tr>
     <tr><td><code>npm run build</code></td><td>Limpa <code>dist/</code>, compila o bot e a página.</td></tr>
-    <tr><td><code>npm start</code></td><td>Inicia o bot e a página (depois do build).</td></tr>
-    <tr><td><code>npm run dev</code></td><td>Inicia em modo desenvolvimento.</td></tr>
+    <tr><td><code>npm start</code></td><td>Inicia o bot e a página (depois do build), <b>sem as cartas de teste</b>. É o modo do lançamento; o pacote só abre com pelo menos 3 cartas licenciadas.</td></tr>
+    <tr><td><code>npm run start:teste</code></td><td>Igual, <b>com as cartas de teste</b>. Use só num servidor fechado, com <code>GUILD_ID</code> preenchido e sem divulgar o endereço.</td></tr>
+    <tr><td><code>npm run dev</code></td><td>Inicia em modo desenvolvimento (com as cartas de teste).</td></tr>
     <tr><td><code>npm run build:web</code></td><td>Reconstrói só a página/Activity.</td></tr>
     <tr><td><code>npm run check</code></td><td>Confere os tipos do bot e da página.</td></tr>
-    <tr><td><code>npm run catalog:upload</code></td><td>Monta as cartas (moldura + máscara), envia ao Supabase, deixa o bucket privado e grava <code>catalog/gerado.json</code>. Não envia nada se faltar o artista de alguma carta ativa.</td></tr>
+    <tr><td><code>npm run catalog:upload</code></td><td>Monta as cartas (moldura + máscara), envia ao Supabase, deixa o bucket privado e grava <code>catalog/gerado.json</code>. Não envia nada se faltar o artista de alguma carta ativa que não seja de teste.</td></tr>
     <tr><td><code>npm run catalog:examples</code></td><td>Cria cartas de exemplo.</td></tr>
     <tr><td><code>npm run holo:preview</code></td><td>Gera prévias dos GIFs holográficos.</td></tr>
     <tr><td><code>npm run docs:pdf</code></td><td>Gera de novo este PDF.</td></tr>
@@ -469,7 +471,9 @@
   <h3>As proteções, uma por uma</h3>
   <div class="grid2">
     <div class="card"><h4>🔒 Imagens guardadas a chave</h4><p>As imagens ficam num "cofre" no Supabase (bucket privado). Não existe link público para elas: só o próprio bot, com uma senha secreta, consegue abrir o cofre. O site mostra as imagens através do bot, e no Discord elas vão como anexo da mensagem.</p></div>
-    <div class="card"><h4>🎟️ Só com login, e por tempo limitado</h4><p>As cartas só aparecem para quem entrou com o Discord, e cada pessoa recebe a arte só das cartas que tem ou que aparecem no perfil que ela visita. O link de cada imagem funciona como um ingresso com validade: depois de 6 a 12 horas, não abre mais.</p></div>
+    <div class="card"><h4>🎟️ Só com login, e por tempo limitado</h4><p>As cartas só aparecem para quem entrou com o Discord, e cada pessoa recebe a arte só das cartas que tem ou que aparecem no perfil que ela visita. O link de cada imagem funciona como um ingresso com nome e validade: só serve para quem recebeu e vence em 6 a 12 horas.</p></div>
+    <div class="card"><h4>🖼️ Só versões reduzidas no site</h4><p>O site mostra cópias menores das cartas. A carta em tamanho cheio e a arte original nunca saem do servidor. Botão direito, toque longo e arrastar ficam desligados em cima das cartas.</p></div>
+    <div class="card"><h4>💧 Marca-d'água no Discord</h4><p>No chat qualquer pessoa pode salvar imagens. Por isso o bot envia uma cópia pequena com o nome CollectorS por cima, inclusive nos GIFs. A arte original não é alterada.</p></div>
     <div class="card"><h4>📁 Artes fora do histórico do código</h4><p>O Git guarda o histórico do código. As artes originais ficam de fora, para nunca irem parar num site de código. Por isso, guarde uma cópia de segurança delas em outro lugar.</p></div>
     <div class="card"><h4>🚫 Robôs de IA barrados</h4><p>Quando um robô de IA conhecido (do ChatGPT, Claude, Gemini, Meta, Perplexity e outros) tenta entrar no site, recebe "acesso negado" e não vê nada: nem a página, nem as imagens.</p></div>
     <div class="card"><h4>📜 Placa de "proibido" (robots.txt)</h4><p>Todo site pode ter uma "placa" no endereço <code>/robots.txt</code> dizendo o que os robôs podem fazer. A nossa diz: nenhum robô pode ler o site, e o uso para IA é proibido.</p></div>
@@ -489,7 +493,9 @@
   <h3>O que essas proteções não conseguem impedir</h3>
   <ul>
     <li><b>Robôs disfarçados:</b> um robô que finge ser um navegador comum não é reconhecido pelo nome. As proteções do Cloudflare (abaixo) ajudam a pegar esses.</li>
-    <li><b>Print ou cópia:</b> quem vê uma carta pode tirar um print, salvar a imagem ou repassar o link até ele vencer. Isso não tem bloqueio técnico; é coberto pelos termos e pelo contrato.</li>
+    <li><b>Print ou cópia:</b> quem vê uma carta pode tirar um print, e alguém com conhecimento técnico consegue extrair a versão reduzida da página. Nenhum site consegue impedir isso; é coberto pelos termos e pelo contrato.</li>
+    <li><b>Chat do Discord:</b> qualquer pessoa pode salvar a cópia pequena com a marca-d'água.</li>
+    <li><b>Figurinhas:</b> as figurinhas do servidor são imagens enviadas ao Discord e ficam fora destas proteções.</li>
     <li><b>Mensagens antigas:</b> mensagens do Discord enviadas antes do cofre ficar privado podem ficar sem imagem.</li>
   </ul>
 
@@ -507,6 +513,9 @@
     <tr><th>Arquivo</th><th>O que tem</th></tr>
     <tr><td><code>src/web/protecao.ts</code></td><td>Lista de robôs bloqueados (<code>aiBots</code>), o texto do robots.txt e as etiquetas "noai". Para bloquear um robô novo, adicione o nome na lista e reinicie o bot.</td></tr>
     <tr><td><code>src/web/links.ts</code></td><td>Links temporários das imagens (validade e assinatura).</td></tr>
+    <tr><td><code>src/web/imagens.ts</code></td><td>Tamanho das cópias reduzidas que o site recebe.</td></tr>
+    <tr><td><code>web/src/media.ts</code></td><td>Desenha as cartas na página e desliga botão direito e arrastar.</td></tr>
+    <tr><td><code>src/services/marca.ts</code></td><td>Tamanho e desenho da marca-d'água das imagens do Discord.</td></tr>
     <tr><td><code>.gitignore</code></td><td>Mantém as artes originais fora do Git.</td></tr>
     <tr><td><code>src/services/supabase.ts</code></td><td>Leitura das imagens do cofre privado, com a chave secreta.</td></tr>
     <tr><td><code>scripts/enviar-imagens.ts</code></td><td>Cria o cofre como privado ou fecha um cofre público.</td></tr>
