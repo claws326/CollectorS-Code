@@ -8,7 +8,7 @@ import { env } from "../env.js";
 import { resolveHolo } from "../holo/efeitos.js";
 import { AlbumError, getSavedAlbums, saveAlbum } from "../services/albums.js";
 import { backgroundPresets } from "../services/backgrounds.js";
-import { albumOfCard, catalog } from "../services/catalog.js";
+import { albumOfCard, catalog, testMode } from "../services/catalog.js";
 import {
   cardsPerPack,
   getCollection,
@@ -384,7 +384,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
 
     case "POST /api/pack": {
       const user = await requireUser(req);
-      rateLimit(`pack:${user.id}`, 6);
+      rateLimit(`pack:${user.id}`, testMode ? 60 : 6);
       const { guildId } = await readJson(req);
       try {
         const opened = await openDailyPack(await packOwnerFrom(user, guildId));

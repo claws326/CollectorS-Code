@@ -1,5 +1,5 @@
 import { env } from "../env.js";
-import { activeCards, compareCards, getCard, type CatalogCard } from "./catalog.js";
+import { activeCards, compareCards, getCard, testMode, type CatalogCard } from "./catalog.js";
 import { supabase } from "./supabase.js";
 import { localDate, nextMidnight } from "./time.js";
 
@@ -93,7 +93,8 @@ export async function getPackStatus(userId: string): Promise<PackStatus> {
   // Datas no formato AAAA-MM-DD: dá para comparar como texto.
   const lastPackDay: string | null = data?.last_pack_day ?? null;
   return {
-    available: !lastPackDay || lastPackDay < claimDay,
+    // No modo de teste (npm run start:teste), dá para abrir pacotes sem esperar.
+    available: testMode || !lastPackDay || lastPackDay < claimDay,
     claimDay,
     nextResetAt: nextMidnight(env.PACK_TIME_ZONE).toISOString(),
     timeZone: env.PACK_TIME_ZONE,
@@ -158,6 +159,16 @@ export async function openDailyPack(owner: PackOwner): Promise<PackCard[]> {
     cardsPerPack - fresh.length,
   );
   const picked = [...fresh, ...repeated];
+
+  // A regra de 1 pacote por dia fica no banco. No modo de teste, a marca do dia é apagada antes
+  // de cada abertura; no modo normal, nada muda.
+  if (testMode) {
+    const { error: resetError } = await supabase
+      .from("user_daily_pack")
+      .update({ last_pack_day: null })
+      .eq("user_id", owner.id);
+    if (resetError) throw resetError;
+  }
 
   const { error } = await supabase.rpc("claim_daily_pack", {
     p_user_id: owner.id,

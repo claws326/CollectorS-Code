@@ -133,7 +133,7 @@
 <section id="pacote" class="keep">
   <h2>3. Pacote diário</h2>
   <ul>
-    <li><b>1 pacote por dia, 3 cartas.</b> O dia vira à meia-noite no fuso <code>PACK_TIME_ZONE</code> (padrão <code>America/Sao_Paulo</code>).</li>
+    <li><b>1 pacote por dia, 3 cartas.</b> O dia vira à meia-noite no fuso <code>PACK_TIME_ZONE</code> (padrão <code>America/Sao_Paulo</code>). No modo de teste (<code>npm run start:teste</code>) não há espera: dá para abrir quantos quiser.</li>
     <li><b>Prioriza cartas novas:</b> sorteia entre as que a pessoa ainda não tem. Se sobrarem menos de 3 novas, completa com cartas que ela já tem (repetidas).</li>
     <li><b>Repetidas</b> somam +1 na quantidade (<code>card_count</code>); a data da primeira cópia é mantida.</li>
     <li><b>Revelação:</b> da mais comum para a mais rara. Cartas holográficas chegam como GIF animado.</li>
@@ -422,7 +422,7 @@
     <tr><th>Comando</th><th>O que faz</th></tr>
     <tr><td><code>npm run build</code></td><td>Limpa <code>dist/</code>, compila o bot e a página.</td></tr>
     <tr><td><code>npm start</code></td><td>Inicia o bot e a página (depois do build), <b>sem as cartas de teste</b>. É o modo do lançamento; o pacote só abre com pelo menos 3 cartas licenciadas.</td></tr>
-    <tr><td><code>npm run start:teste</code></td><td>Igual, <b>com as cartas de teste</b>. Use só num servidor fechado, com <code>GUILD_ID</code> preenchido e sem divulgar o endereço.</td></tr>
+    <tr><td><code>npm run start:teste</code></td><td>Igual, <b>com as cartas de teste e pacotes sem espera</b>. Use só num servidor fechado, com <code>GUILD_ID</code> preenchido e sem divulgar o endereço.</td></tr>
     <tr><td><code>npm run dev</code></td><td>Inicia em modo desenvolvimento (com as cartas de teste).</td></tr>
     <tr><td><code>npm run build:web</code></td><td>Reconstrói só a página/Activity.</td></tr>
     <tr><td><code>npm run check</code></td><td>Confere os tipos do bot e da página.</td></tr>

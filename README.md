@@ -217,7 +217,7 @@ Para ver os GIFs sem abrir o Discord: `npm run holo:preview` (todos) ou `npm run
 
 As cartas `exemplo-*` são só de teste. A única que resta no catálogo (`exemplo-aurora`) está desativada com `"active": false`.
 
-**Cartas de teste:** as marcadas com `"test": true` (hoje, `carta-002` a `carta-005`) usam artes sem licença e não podem ir ao público. Para testar com elas, use `npm run start:teste` com `GUILD_ID` de um servidor fechado e sem divulgar o endereço do túnel. O `npm start` é o modo do lançamento: nele, o pacote só abre quando houver pelo menos 3 cartas licenciadas.
+**Cartas de teste:** as marcadas com `"test": true` (hoje, todas: `carta-001` a `carta-005`) usam artes sem licença e não podem ir ao público. Para testar com elas, use `npm run start:teste` com `GUILD_ID` de um servidor fechado e sem divulgar o endereço do túnel. No modo de teste também dá para abrir pacotes sem esperar o dia virar. O `npm start` é o modo do lançamento, com 1 pacote por dia: nele, o pacote só abre quando houver pelo menos 3 cartas licenciadas.
 
 ## Proteção das artes
 
