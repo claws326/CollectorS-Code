@@ -31,9 +31,21 @@ const observer = new IntersectionObserver(
 );
 const pending = new WeakMap<Element, () => void>();
 
+/** Faz algo uma vez, quando o elemento estiver perto de aparecer na tela. */
+function whenNear(node: Element, action: () => void) {
+  pending.set(node, action);
+  observer.observe(node);
+}
+
+// Os efeitos holo só se mexem nas cartas que estão na tela.
+const visible = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) target.classList.toggle("is-on-screen", isIntersecting);
+});
+export const animateWhenVisible = (root: HTMLElement) => visible.observe(root);
+
 /** Desenha a imagem no canvas quando ele estiver perto de aparecer na tela. */
 export function paintArt(canvas: HTMLCanvasElement, path: string) {
-  pending.set(canvas, () => {
+  whenNear(canvas, () => {
     remember(bitmaps, path, async () => createImageBitmap(await fetchMedia(path)))
       .then((bitmap) => {
         canvas.width = bitmap.width;
@@ -42,15 +54,16 @@ export function paintArt(canvas: HTMLCanvasElement, path: string) {
       })
       .catch((error) => console.error("Imagem da carta não carregou:", error));
   });
-  observer.observe(canvas);
 }
 
-/** Máscara do holo. Enquanto não chega, o holo fica apagado (em vez de cobrir a carta toda). */
+/** Máscara do holo, também só quando a carta estiver perto de aparecer. Enquanto não chega, o holo fica apagado (em vez de cobrir a carta toda). */
 export function paintMask(root: HTMLElement, path: string) {
   root.style.setProperty("--mask", "linear-gradient(#000, #000)");
-  remember(masks, path, async () => URL.createObjectURL(await fetchMedia(path)))
-    .then((url) => root.style.setProperty("--mask", `url("${url}")`))
-    .catch((error) => console.error("Máscara da carta não carregou:", error));
+  whenNear(root, () => {
+    remember(masks, path, async () => URL.createObjectURL(await fetchMedia(path)))
+      .then((url) => root.style.setProperty("--mask", `url("${url}")`))
+      .catch((error) => console.error("Máscara da carta não carregou:", error));
+  });
 }
 
 /** Esquece as imagens guardadas (os links novos têm outro endereço). */

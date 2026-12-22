@@ -34,6 +34,7 @@ import { getSeen, markSeen } from "../services/vistos.js";
 import { NotReadyError } from "../services/banco.js";
 import { getProfileSettings, getStoredName, ProfileError, searchPlayers, updateProfile } from "../services/profile.js";
 import { avatarUrl, discordAvatarSource, exchangeCode, userFromToken, type DiscordUser } from "./auth.js";
+import { compact, compactFile, encodingFor } from "./compactar.js";
 import { isMediaSize, reducedImage } from "./imagens.js";
 import { isValidMediaLink, signedMediaUrl } from "./links.js";
 import { isAiBot, protectionHeaders, robotsTxt, tdmRep } from "./protecao.js";
@@ -89,6 +90,20 @@ function sendJson(res: ServerResponse, status: number, body: unknown) {
     "Cache-Control": "no-store",
   });
   res.end(JSON.stringify(body));
+}
+
+/** Resposta grande, compactada. Não use em respostas com o token de login. */
+async function sendLargeJson(req: IncomingMessage, res: ServerResponse, body: unknown) {
+  const encoding = encodingFor(req.headers["accept-encoding"]);
+  if (!encoding) return sendJson(res, 200, body);
+  const packed = await compact(JSON.stringify(body), encoding, 5);
+  res.writeHead(200, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Content-Encoding": encoding,
+    Vary: "Accept-Encoding",
+  });
+  res.end(packed);
 }
 
 async function readJson(req: IncomingMessage, limit = 8 * 1024): Promise<Record<string, unknown>> {
@@ -406,7 +421,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       const user = await requireUser(req);
       const owned = new Set((await getCollection(user.id)).map((entry) => entry.card.id));
       const chances = rarityChances(catalog.rarities, activeCards());
-      return sendJson(res, 200, {
+      return sendLargeJson(req, res, {
         cardsPerPack,
         rarities: catalog.rarities.map(({ id, name, "name-en": nameEn, symbol, color, holo }) => ({
           id,
@@ -842,7 +857,7 @@ async function handleAuth(req: IncomingMessage, res: ServerResponse, url: URL) {
   throw new HttpError(404, tx("Rota não encontrada.", "Route not found."));
 }
 
-async function serveStatic(res: ServerResponse, url: URL) {
+async function serveStatic(req: IncomingMessage, res: ServerResponse, url: URL) {
   const relative = normalize(decodeURIComponent(url.pathname)).replace(/^[/\\]+/, "");
   let file = join(webDist, relative);
   if (!file.startsWith(webDist.endsWith(sep) ? webDist : webDist + sep) && file !== webDist) {
@@ -861,11 +876,16 @@ async function serveStatic(res: ServerResponse, url: URL) {
   }
 
   const isAsset = relative.startsWith("assets" + sep) || relative.startsWith("assets/");
+  const isText = /\.(html|js|css|svg|json|txt)$/i.test(file);
+  const encoding = isText ? encodingFor(req.headers["accept-encoding"]) : null;
+  const body = encoding ? await compactFile(file, info.mtimeMs, encoding, () => readFile(file)) : await readFile(file);
   res.writeHead(200, {
     "Content-Type": mimeTypes[extname(file).toLowerCase()] ?? "application/octet-stream",
     "Cache-Control": isAsset ? "public, max-age=31536000, immutable" : "no-cache",
+    ...(encoding && { "Content-Encoding": encoding }),
+    ...(isText && { Vary: "Accept-Encoding" }),
   });
-  res.end(await readFile(file));
+  res.end(body);
 }
 
 /** Falta a migração do banco: avisa o dono no terminal e a pessoa com uma mensagem simples. */
@@ -920,7 +940,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (url.pathname.startsWith("/avatar/")) return await handleAvatar(res, url);
     if (url.pathname.startsWith("/auth/")) return await handleAuth(req, res, url);
     if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, tx("Método não permitido.", "Method not allowed."));
-    return await serveStatic(res, url);
+    return await serveStatic(req, res, url);
   } catch (cause) {
     const error = cause instanceof NotReadyError ? notReady(cause) : cause instanceof TargetError || cause instanceof ItemError ? targetError(cause) : cause instanceof TradeError ? new HttpError(cause.code === "DISABLED" ? 404 : 409, tradeErrorMessage(cause.code)) : cause;
     const status = error instanceof HttpError ? error.status : 500;

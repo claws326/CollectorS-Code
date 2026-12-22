@@ -388,6 +388,7 @@ src/
     server.ts           API, proxy de imagens/avatares e arquivos da página
     protecao.ts         ★ proteção das artes: bloqueio de robôs de IA, robots.txt, noai
     links.ts            links temporários das imagens das cartas
+    compactar.ts        página e catálogo compactados, para carregar mais rápido
     imagens.ts          versões reduzidas das cartas para o site
     auth.ts             OAuth2 do Discord (Activity e login web)
 supabase/
@@ -397,6 +398,7 @@ web/                    página do inventory / Activity (Vite + TypeScript)
   src/profile.ts        perfil: banner, foto, mostruário e álbuns
   src/personalizar.ts   tela "Personalizar", com a prévia
   src/pecas.ts, .css    ★ visual das peças do perfil
+  src/foco.ts           teclado e leitor de tela com uma janela aberta
   src/cena.ts, .css     cena de coleção completa
   src/media.ts          carrega e desenha as cartas, sem link para salvar
   src/album.ts          página do álbum e arrumação (arrastar/tamanho)

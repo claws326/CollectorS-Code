@@ -156,7 +156,17 @@ h2 {
   color: #fff;
   box-shadow: 0 8px 24px -10px rgba(139, 123, 255, 0.8);
 }
-.button--glow:not(:disabled) {
+/* O brilho é uma camada que só muda de opacidade: não obriga o celular a redesenhar o botão. */
+.button--glow {
+  position: relative;
+}
+.button--glow:not(:disabled)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 8px 34px -6px rgba(139, 123, 255, 1);
+  pointer-events: none;
   animation: glow 2.4s ease-in-out infinite;
 }
 
@@ -189,6 +199,15 @@ h2 {
 :focus-visible {
   outline: 2px solid var(--accent-2);
   outline-offset: 3px;
+}
+/* Só para o leitor de tela. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* ---------- Tela inicial / mensagens ---------- */
@@ -230,6 +249,11 @@ h2 {
   padding-bottom: 84px;
   display: grid;
   gap: 18px;
+}
+
+/* Só marca o conteúdo principal para o leitor de tela: as partes continuam na grade de fora. */
+.shell__main {
+  display: contents;
 }
 
 .topbar {
@@ -781,8 +805,11 @@ button.brand {
 
 .pack {
   position: relative;
-  width: min(56vw, 240px);
+  /* Com o celular deitado, a altura da tela manda: título, pacote e aviso cabem juntos. */
+  width: clamp(84px, (100dvh - 190px) * 0.625, min(56vw, 240px));
   aspect-ratio: 5 / 8;
+  /* O logo acompanha o tamanho do pacote. */
+  container-type: inline-size;
   padding: 0;
   border: 0;
   border-radius: 14px;
@@ -833,11 +860,11 @@ button.brand {
   place-content: center;
   justify-items: center;
   gap: 4px;
-  font-size: 64px;
+  font-size: min(64px, 27cqw);
   color: #fff;
 }
 .pack__brand strong {
-  font-size: 26px;
+  font-size: min(26px, 11cqw);
   letter-spacing: 0.06em;
 }
 .pack__brand small {
@@ -860,7 +887,7 @@ button.brand {
   animation: shake 0.42s ease-in-out infinite;
 }
 .pack.is-torn {
-  animation: burst 0.65s var(--ease-out) forwards;
+  animation: burst 0.5s var(--ease-out) forwards;
 }
 .pack.is-torn .pack__tear {
   animation: tear-off 0.5s var(--ease-out) forwards;
@@ -888,8 +915,7 @@ button.brand {
   aspect-ratio: 5 / 7;
   transform-style: preserve-3d;
   transition:
-    transform 0.75s cubic-bezier(0.3, 1.3, 0.5, 1),
-    filter 0.6s;
+    transform 0.6s cubic-bezier(0.3, 1.2, 0.5, 1);
 }
 .flip:not(.is-flipped):hover .flip__body {
   transform: translateY(-6px) rotateZ(-1deg);
@@ -897,8 +923,19 @@ button.brand {
 .flip.is-flipped .flip__body {
   transform: rotateY(180deg);
 }
-.flip.is-special.is-flipped .flip__body {
-  filter: drop-shadow(0 0 22px color-mix(in srgb, var(--rarity) 70%, transparent));
+/* Brilho da raridade: acende uma vez, devagar, e fica fraco. Nunca pisca. */
+.flip__body::before {
+  content: "";
+  position: absolute;
+  inset: -22%;
+  border-radius: 24%;
+  background: radial-gradient(closest-side, var(--rarity) 45%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.flip.is-flipped .flip__body::before {
+  opacity: calc(var(--power) * 0.45);
+  animation: rarity-glow 1.3s ease-out 0.25s backwards;
 }
 .flip__front,
 .flip__back {
@@ -954,13 +991,22 @@ button.brand {
     transform: translateY(-8px);
   }
 }
+@keyframes rarity-glow {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  40% {
+    opacity: calc(var(--power) * 0.9);
+  }
+}
 @keyframes glow {
   0%,
   100% {
-    box-shadow: 0 8px 24px -10px rgba(139, 123, 255, 0.8);
+    opacity: 0;
   }
   50% {
-    box-shadow: 0 8px 34px -6px rgba(139, 123, 255, 1);
+    opacity: 1;
   }
 }
 @keyframes wiggle {

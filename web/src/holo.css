@@ -464,6 +464,38 @@
   animation: holo-pulse 2.6s ease-in-out infinite alternate;
 }
 
+/* ---------------------------------------------------------------- economia de bateria */
+
+/* Fora da tela, nada se mexe. */
+.card.is-holo:not(.is-on-screen),
+.card.is-holo:not(.is-on-screen) .holo,
+.card.is-holo:not(.is-on-screen) .holo::before,
+.card.is-holo:not(.is-on-screen) .holo::after {
+  animation-play-state: paused !important;
+}
+/* No celular, as cartas pequenas (grade, álbum, listas) mostram o holo parado, cada uma com o brilho em um lugar.
+   A carta aberta, a do pacote e a do meio do mostruário se mexem. */
+@media (hover: none) {
+  .card--thumb.is-holo:not(.is-active),
+  .card--thumb.is-holo:not(.is-active) .holo,
+  .card--thumb.is-holo:not(.is-active) .holo::before,
+  .card--thumb.is-holo:not(.is-active) .holo::after {
+    animation: none !important;
+  }
+  .card--thumb.is-holo:not(.is-active) .holo {
+    --px: 30%;
+    --py: 30%;
+  }
+  .tile:nth-child(3n + 2) .card--thumb.is-holo:not(.is-active) .holo {
+    --px: 55%;
+    --py: 60%;
+  }
+  .tile:nth-child(3n) .card--thumb.is-holo:not(.is-active) .holo {
+    --px: 78%;
+    --py: 40%;
+  }
+}
+
 /* ---------------------------------------------------------------- animações */
 
 @keyframes holo-drift {

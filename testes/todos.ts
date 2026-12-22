@@ -6,3 +6,4 @@ import "./pecas.test.js";
 import "./passos.test.js";
 import "./estreia.test.js";
 import "./copia.test.js";
+import "./compactar.test.js";

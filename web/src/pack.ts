@@ -11,7 +11,6 @@ type OpenPackOptions = {
   /** Quantos pacotes a tela mostra (o servidor recusa o segundo de dois cliques juntos). */
   count: number;
   onOpened: (result: PackResult) => void;
-  /** Cartas diferentes da pessoa agora, sem as especiais. */
   /** Peças de perfil liberadas pelo pacote que acabou de abrir. */
   unlocked: () => Piece[];
   /** Primeiro pacote da pessoa: ocupa a tela toda, com título. */
@@ -24,11 +23,12 @@ type OpenPackOptions = {
   onClosed?: (opened: boolean) => void;
 };
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** "Reduzir movimento" ligado no aparelho: nada treme nem espera. */
+const isCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Tela de abertura: pacote treme → rasga → cartas viradas → toque para revelar. */
+/** Tela de abertura: pacote treme → rasga → cartas viradas → toque para revelar. "Pular" vai direto às cartas abertas. */
 export function openPackOverlay({ raritiesById, albumsById, count, onOpened, unlocked, onStale, wasSaved, first = false, onClosed }: OpenPackOptions) {
-  const status = el("p", { class: "pack-stage__hint" }, t().tapToOpen);
+  const status = el("p", { class: "pack-stage__hint", role: "status" }, t().tapToOpen);
   const pack = el(
     "button",
     { class: "pack", type: "button", ariaLabel: t().openPack },
@@ -38,16 +38,38 @@ export function openPackOverlay({ raritiesById, albumsById, count, onOpened, unl
   );
   const stage = el("div", { class: "pack-stage" }, first ? el("h1", { class: "pack-stage__title" }, t().firstPack) : null, pack, status);
   const closeButton = el("button", { class: "icon-button overlay__close", type: "button", ariaLabel: t().close }, "✕");
-  const overlay = el("div", { class: `overlay overlay--pack ${first ? "overlay--first" : ""}`, role: "dialog", ariaModal: "true" }, closeButton, stage);
+  const overlay = el("div", { class: `overlay overlay--pack ${first ? "overlay--first" : ""}`, role: "dialog", ariaModal: "true", ariaLabel: first ? t().firstPack : t().openPack }, closeButton, stage);
 
   let busy = false;
   let opened = false;
+  // "Pular" encerra as esperas da animação. O pacote já foi pedido ao servidor: pular não muda o que sai.
+  let skipped = false;
+  let endWait = () => {};
+  const wait = (ms: number) =>
+    skipped || isCalm()
+      ? Promise.resolve()
+      : new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, ms);
+          endWait = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+  const skipButton = el("button", { class: "text-button", type: "button" }, t().skip);
+  skipButton.addEventListener("click", () => {
+    skipped = true;
+    skipButton.remove();
+    endWait();
+  });
   const close = () => {
     if (busy) return;
+    document.removeEventListener("keydown", onKey);
     onClosed?.(opened);
     overlay.classList.add("is-leaving");
     setTimeout(() => overlay.remove(), 220);
   };
+  const onKey = (event: KeyboardEvent) => event.key === "Escape" && close();
+  document.addEventListener("keydown", onKey);
   closeButton.addEventListener("click", close);
 
   pack.addEventListener("click", async () => {
@@ -55,6 +77,7 @@ export function openPackOverlay({ raritiesById, albumsById, count, onOpened, unl
     busy = true;
     pack.classList.add("is-shaking");
     status.textContent = t().opening;
+    if (!isCalm()) stage.append(skipButton);
 
     let result: PackResult;
     try {
@@ -63,12 +86,13 @@ export function openPackOverlay({ raritiesById, albumsById, count, onOpened, unl
           method: "POST",
           body: JSON.stringify({ guildId: activityGuildId(), expected: count }),
         }),
-        wait(900),
+        wait(700),
       ]);
       opened = true;
       onOpened(result);
     } catch (error) {
       pack.classList.remove("is-shaking");
+      skipButton.remove();
       status.classList.add("is-error");
       if (isUncertain(error)) {
         status.textContent = t().checking;
@@ -83,10 +107,10 @@ export function openPackOverlay({ raritiesById, albumsById, count, onOpened, unl
 
     pack.classList.remove("is-shaking");
     pack.classList.add("is-torn");
-    await wait(650);
+    await wait(500);
 
-    revealCards(result.cards, result);
     busy = false;
+    revealCards(result.cards, result);
   });
 
   /** Só diz que o pacote abriu ou não depois de o servidor responder. */
@@ -129,11 +153,14 @@ export function openPackOverlay({ raritiesById, albumsById, count, onOpened, unl
 
   function revealCards(opened: OpenedCard[], result: PackResult) {
     const summary = summaryView(result);
-    const hint = el("p", { class: "pack-stage__hint" }, t().tapEach);
+    const hint = el("p", { class: "pack-stage__hint", role: "status" }, t().tapEach);
     const row = el("div", { class: "reveal-row" });
     const done = el("button", { class: "button button--primary", type: "button", hidden: true }, t().seeInInventory);
     done.addEventListener("click", close);
 
+    // Quanto mais rara, mais forte o brilho em volta quando a carta vira. Antes de virar, todas são iguais.
+    const order = [...raritiesById.keys()];
+    const flips: HTMLButtonElement[] = [];
     let flipped = 0;
     opened.forEach(({ quantity, card }, index) => {
       const rarity = raritiesById.get(card.rarity);
@@ -146,7 +173,7 @@ export function openPackOverlay({ raritiesById, albumsById, count, onOpened, unl
 
       const flip = el(
         "button",
-        { class: "flip", type: "button", ariaLabel: t().reveal(index + 1), style: `--delay:${index * 120}ms;--rarity:${rarity.color}` },
+        { class: "flip", type: "button", ariaLabel: t().reveal(index + 1), style: `--delay:${index * 90}ms;--rarity:${rarity.color};--power:${(order.indexOf(rarity.id) / Math.max(1, order.length - 1)).toFixed(2)}` },
         el("div", { class: "flip__body" }, back, front),
         el(
           "div",
@@ -156,27 +183,46 @@ export function openPackOverlay({ raritiesById, albumsById, count, onOpened, unl
           el("span", { class: quantity === 1 ? "flip__tag flip__tag--new" : "flip__tag" }, quantity === 1 ? t().newCard : t().repeated(quantity)),
         ),
       );
-      flip.dataset.rarity = rarity.id;
+      const description = t().flippedCard(card.name, pick(rarity.name, rarity.nameEn), quantity === 1 ? t().newCard : t().repeated(quantity));
 
       flip.addEventListener("click", () => {
         if (flip.classList.contains("is-flipped")) return;
         flip.classList.add("is-flipped");
-        if (rarity.holo) flip.classList.add("is-special");
+        flip.setAttribute("aria-label", description);
         flipped++;
-        if (flipped === opened.length) {
-          hint.textContent = t().addedToInventory;
-          summary.hidden = false;
-          done.hidden = false;
-        }
+        // O leitor de tela diz qual carta saiu.
+        spoken.append(el("p", {}, description));
+        if (flipped < opened.length) return;
+        hint.textContent = t().addedToInventory;
+        summary.hidden = false;
+        done.hidden = false;
+        const hadFocus = document.activeElement === flipAll;
+        flipAll.remove();
+        if (hadFocus) done.focus({ preventScroll: true });
       });
+      flips.push(flip);
       row.append(flip);
     });
 
-    stage.replaceChildren(row, hint, summary, done);
+    const spoken = el("div", { class: "sr-only", ariaLive: "polite" });
+    const flipAll = el("button", { class: "button", type: "button" }, t().flipAll);
+    let flippingAll = false;
+    flipAll.addEventListener("click", () => {
+      if (flippingAll) return;
+      flippingAll = true;
+      const closed = flips.filter((flip) => !flip.classList.contains("is-flipped"));
+      closed.forEach((flip, index) => setTimeout(() => flip.click(), isCalm() || skipped ? 0 : index * 220));
+    });
+
+    stage.replaceChildren(row, hint, flipAll, summary, done, spoken);
     stage.classList.add("is-revealing");
+    if (skipped) {
+      flipAll.click();
+      done.focus({ preventScroll: true });
+    } else flips[0]?.focus({ preventScroll: true });
   }
 
   document.body.append(overlay);
   requestAnimationFrame(() => overlay.classList.add("is-open"));
-  pack.focus();
+  pack.focus({ preventScroll: true });
 }

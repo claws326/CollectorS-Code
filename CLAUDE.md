@@ -111,6 +111,8 @@ npm run docs:pdf   # gera de novo o PDF a partir de docs/funcionalidades.html (u
 - Tabela nova com dado de pessoa precisa entrar na função `delete_user_data` e nas listas de `scripts/zerar-teste.ts`, `reset_collections` e `restore_collections`.
 - Cópia de segurança: `npm run copia <pasta>` (`scripts/copia.ts`). Ela tem dados de pessoas e as artes: não abra uma cópia nem o que sai dela, e nunca inclua o `.env`. Tabela nova no `schema.sql` entra também em `scripts/copia-regras.ts` (o `npm test` confere).
 - A pasta `dados-do-teste/` tem IDs de pessoas: não abra, não copie e não tire do `.gitignore`.
+- Janela nova na página: use a classe `overlay` direto no `body`, com `role: "dialog"` e `ariaLabel`. O `web/src/foco.ts` cuida do Tab e de devolver o foco. Ela precisa fechar com Esc.
+- Animação que repete sem parar só pode mudar `transform` ou `opacity`: as outras gastam a bateria do celular. Holo novo não precisa de nada: `web/src/media.ts` para os que estão fora da tela.
 - Com o perfil fechado, `/perfil`, `/colecao` e `/pacote` respondem só para a própria pessoa (`src/discord/telas.ts`). Carta especial nunca vai para o canal por esses comandos.
 - `start:colaboradores` só liga com imagem neutra nas cartas de teste: não tire essa trava (`src/services/catalog.ts`).
 - Se uma ação que gasta algo ficar sem resposta, a tela pergunta ao servidor antes de dizer que não deu certo (`isUncertain` em `web/src/api.ts`). Mantenha isso em toda ação nova desse tipo.

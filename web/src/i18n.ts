@@ -67,6 +67,7 @@ const pt = {
 
   // menu
   menuInventory: "🎒 Inventory",
+  inventoryTitle: "Inventory",
   menuProfile: "👤 Perfil",
   menuAlbums: "📒 Álbuns",
   menuSearch: "🔎 Procurar pessoas",
@@ -109,6 +110,8 @@ const pt = {
   signInExpired: "Sua entrada venceu",
   signInAgain: "Entre de novo para continuar.",
   tapEach: "Toque em cada carta para virar",
+  flipAll: "Virar todas",
+  flippedCard: (name: string, rarity: string, tag: string) => `${name}, ${rarity}. ${tag}`,
   seeInInventory: "Ver no inventory",
   reveal: (n: number) => `Revelar carta ${n}`,
   newCard: "Nova!",
@@ -393,6 +396,7 @@ const en: Messages = {
   retry: "Try again",
 
   menuInventory: "🎒 Inventory",
+  inventoryTitle: "Inventory",
   menuProfile: "👤 Profile",
   menuAlbums: "📒 Albums",
   menuSearch: "🔎 Find people",
@@ -432,6 +436,8 @@ const en: Messages = {
   signInExpired: "Your sign-in expired",
   signInAgain: "Sign in again to continue.",
   tapEach: "Tap each card to flip it",
+  flipAll: "Flip all",
+  flippedCard: (name, rarity, tag) => `${name}, ${rarity}. ${tag}`,
   seeInInventory: "See in inventory",
   reveal: (n) => `Reveal card ${n}`,
   newCard: "New!",

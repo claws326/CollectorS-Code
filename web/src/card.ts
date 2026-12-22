@@ -1,6 +1,6 @@
 import type { Card, Rarity } from "./api";
 import { t } from "./i18n";
-import { paintArt, paintMask } from "./media";
+import { animateWhenVisible, paintArt, paintMask } from "./media";
 
 type ElementProps<K extends keyof HTMLElementTagNameMap> = {
   [P in Exclude<keyof HTMLElementTagNameMap[K], "style">]?: HTMLElementTagNameMap[K][P];
@@ -65,6 +65,7 @@ export function cardElement(card: Card, options: CardOptions) {
   const image = source ? el("canvas", { class: "card__art", role: "img", ariaLabel: owned ? card.name : t().notObtained }) : null;
   if (image && source) paintArt(image, source);
   if (holo && card.mask) paintMask(root, card.mask);
+  if (holo) animateWhenVisible(root);
 
   const inner = el(
     "div",

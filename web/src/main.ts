@@ -3,6 +3,7 @@ import "./holo.css";
 import { api, ApiError, inDiscord, resolveUrl, whenSignInExpires, type Album, type Card, type Catalog, type Config, type Me, type ProfileData, type PublicUser, type Rarity } from "./api";
 import { setBackgroundPresets, setEarnedItems } from "./backgrounds";
 import { attachGyro, cardElement, el, logoSvg, rarityText } from "./card";
+import { watchDialogs } from "./foco";
 import { openPackOverlay } from "./pack";
 import { getLang, locale, pick, setLang, t, type Lang } from "./i18n";
 import { clearMedia, protectCards } from "./media";
@@ -64,6 +65,7 @@ themeButton.addEventListener("click", () => {
 });
 applyTheme(storedTheme());
 document.body.append(el("div", { class: "corner-tools" }, themeButton));
+watchDialogs();
 
 type Filter = { rarity: string; onlyOwned: boolean; onlyMissing: boolean; onlyFavorites: boolean };
 /** Tela atual: o inventory, um perfil (o seu = "me") ou as configurações. */
@@ -250,7 +252,7 @@ function render() {
           ? [(state.tradesPage ??= newTradesPage())]
           : [tradeLine(), packPanel(), barPanel(), filters(catalog), grid(catalog)].filter((node) => node !== null);
   // No perfil, o banner começa no topo da interface e o menu flutua sobre ele.
-  app.replaceChildren(el("div", { class: `shell ${onProfile ? "shell--profile" : ""}` }, header(me), ...content, fanNotice()));
+  app.replaceChildren(el("div", { class: `shell ${onProfile ? "shell--profile" : ""}` }, header(me), el("main", { class: "shell__main" }, view.name === "inventory" ? el("h1", { class: "sr-only" }, t().inventoryTitle) : null, ...content), fanNotice()));
 }
 
 /** Abre a tela de trocas; cardId = já oferecendo esta carta. */
@@ -1031,7 +1033,7 @@ function grid(catalog: Catalog) {
       const fresh = owned && isNew(card.id);
       const tile = el(
         "button",
-        { class: `tile ${owned ? "" : "tile--missing"}`, type: "button", ariaLabel: fresh ? t().newCardLabel(card.name) : owned ? card.name : t().missingCard(number) },
+        { class: `tile ${owned ? "" : "tile--missing"}`, type: "button", ariaLabel: owned ? [fresh ? t().newCardLabel(card.name) : card.name, pick(rarity.name, rarity.nameEn), quantity > 1 ? `×${quantity}` : ""].filter(Boolean).join(", ") : t().missingCard(number) },
         cardElement(card, { rarity, owned, interactive: owned }),
         quantity > 1 ? el("span", { class: "tile__count", title: t().youHave(quantity) }, `×${quantity}`) : null,
         state.favorites.has(card.id) ? el("span", { class: "tile__fav", title: t().favorite }, "★") : null,
@@ -1179,7 +1181,7 @@ function showDetail(card: Card, number: number, options: DetailOptions = {}) {
 
   const overlay = el(
     "div",
-    { class: `overlay ${options.arrived ? "is-open" : ""}`, role: "dialog", ariaModal: "true" },
+    { class: `overlay ${options.arrived ? "is-open" : ""}`, role: "dialog", ariaModal: "true", ariaLabel: visible ? card.name : t().missingCard(number) },
     closeButton,
     previousButton,
     nextButton,
