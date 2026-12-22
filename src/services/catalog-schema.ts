@@ -49,6 +49,9 @@ const holoTypeSchema = z
     return [...new Set(words)] as HoloKeyword[];
   });
 
+/** Climas prontos para o mostruário. */
+export const weathers = ["doces"] as const;
+
 /** Texto opcional: "" conta como não preenchido. */
 const optionalText = (max: number) =>
   z
@@ -122,6 +125,11 @@ const albumSchema = z.object({
   description: optionalText(200),
   /** Descrição em inglês (opcional; sem ela, usa "description"). */
   "description-en": optionalText(200),
+  /** Título de perfil de quem completa o álbum (sem ele, "Coleção <nome>"). Evite palavras com gênero. */
+  "reward-title": optionalText(40),
+  "reward-title-en": optionalText(40),
+  /** Clima do mostruário, também prêmio do álbum (visual em web/src/clima.css). */
+  weather: z.enum(weathers).optional(),
 });
 
 const catalogSchema = z
@@ -129,6 +137,8 @@ const catalogSchema = z
     rarities: z.array(raritySchema).min(1),
     cards: z.array(cardSchema),
     albums: z.array(albumSchema).default([]),
+    /** Pontos (cartas repetidas) para trocar por uma carta que falta. */
+    pointsPerCard: z.number().int().min(1).max(1000).default(10),
   })
   .superRefine((catalog, ctx) => {
     const albumIds = new Set<string>();
@@ -233,7 +243,7 @@ export function parseCatalog(raw: unknown, { includeTest }: { includeTest: boole
     cardIds: cards.filter((card) => card.active && card.collection === album.collection).map((card) => card.id),
   }));
 
-  return { rarities, cards, albums };
+  return { rarities, cards, albums, pointsPerCard: parsed.data.pointsPerCard };
 }
 
 /** Arquivo gerado pelo upload: caminhos das cartas montadas (com moldura) no bucket. */

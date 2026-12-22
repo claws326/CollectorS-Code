@@ -59,12 +59,18 @@ const pt = {
   launchError:
     "Não consegui abrir o inventory. Confira se as Activities estão ativadas no Developer Portal (Activities → Settings) e se o URL Mapping aponta para o servidor do bot.",
   genericError: "Tive um problema ao acessar a coleção. Tente de novo em instantes.",
-  packAlreadyOpened: (when: string) => `Você já abriu seu pacote de hoje. O próximo fica disponível ${when}.`,
+  packAlreadyOpened: (when: string) => `Você não tem pacotes agora. O próximo chega ${when}.`,
   notEnoughCards: (count: number) => `O catálogo ainda não tem ${count} cartas ativas. O pacote não foi consumido.`,
 
   // /pacote
-  packOpening: (user: string) => `${user} está abrindo o pacote do dia…`,
+  packOpening: (user: string) => `${user} está abrindo um pacote…`,
   packShakes: "O pacote treme… e se abre!",
+  packOpenedMore: (user: string, count: number) =>
+    `${user}, seu pacote foi aberto! Você ainda tem ${count} pacote${count === 1 ? "" : "s"}.`,
+  summaryNew: (count: number) => `🆕 ${count} carta${count === 1 ? " nova" : "s novas"}`,
+  summaryBar: (points: number, goal: number, full: boolean) =>
+    full ? `🔁 Barra cheia (${points} de ${goal}): escolha sua carta no inventory` : `🔁 Repetidas: ${points} de ${goal}`,
+  summaryAlbum: (name: string, have: number, total: number) => `📒 ${name}: ${have} de ${total}`,
   packOpened: (user: string, when: string) => `${user}, seu pacote foi aberto! Próximo pacote ${when}.`,
 
   // /colecao
@@ -79,6 +85,7 @@ const pt = {
 
   // /perfil
   profileOf: (name: string) => `Perfil de ${name}`,
+  title: (name: string) => `🏅 ${name}`,
   inCollection: (have: number, total: number) => `📖 **${have}/${total}** cartas na coleção`,
   featured: (card: string) => `🖼️ Em destaque: **${card}**`,
   profileFooter: "Veja o perfil completo, com o mostruário e os álbuns, no inventory.",
@@ -138,11 +145,16 @@ const en: Messages = {
   launchError:
     "Couldn't open the inventory. Check that Activities are enabled in the Developer Portal (Activities → Settings) and that the URL Mapping points to the bot's server.",
   genericError: "I had a problem accessing the collection. Please try again shortly.",
-  packAlreadyOpened: (when) => `You've already opened today's pack. The next one is available ${when}.`,
+  packAlreadyOpened: (when) => `You don't have any packs right now. The next one arrives ${when}.`,
   notEnoughCards: (count) => `The catalog doesn't have ${count} active cards yet. The pack was not used.`,
 
-  packOpening: (user) => `${user} is opening today's pack…`,
+  packOpening: (user) => `${user} is opening a pack…`,
   packShakes: "The pack shakes… and opens!",
+  packOpenedMore: (user, count) => `${user}, your pack is open! You still have ${count} pack${count === 1 ? "" : "s"}.`,
+  summaryNew: (count) => `🆕 ${count} new card${count === 1 ? "" : "s"}`,
+  summaryBar: (points, goal, full) =>
+    full ? `🔁 Bar full (${points} of ${goal}): choose your card in the inventory` : `🔁 Duplicates: ${points} of ${goal}`,
+  summaryAlbum: (name, have, total) => `📒 ${name}: ${have} of ${total}`,
   packOpened: (user, when) => `${user}, your pack is open! Next pack ${when}.`,
 
   noCards: (user) => `${user} doesn't have any cards yet. Use /pack to open the first one!`,
@@ -153,6 +165,7 @@ const en: Messages = {
   seeFullInventory: "See the full inventory, with missing cards, albums and the holographic effect, using the button below.",
 
   profileOf: (name) => `${name}'s profile`,
+  title: (name) => `🏅 ${name}`,
   inCollection: (have, total) => `📖 **${have}/${total}** cards in the collection`,
   featured: (card) => `🖼️ Featured: **${card}**`,
   profileFooter: "See the full profile, with the showcase and albums, in the inventory.",

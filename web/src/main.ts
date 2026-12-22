@@ -6,6 +6,7 @@ import { attachGyro, cardElement, el, logoSvg } from "./card";
 import { openPackOverlay } from "./pack";
 import { getLang, locale, pick, setLang, t, type Lang } from "./i18n";
 import { clearMedia, protectCards } from "./media";
+import { progressPanel, saveTarget } from "./progress";
 import { avatarElement, profilePage } from "./profile";
 import { signIn, signOut } from "./session";
 
@@ -201,7 +202,7 @@ function render() {
       ? [profileView(view)]
       : view.name === "settings"
         ? [settingsView()]
-        : [packPanel(), filters(catalog), grid(catalog)];
+        : [packPanel(), barPanel(), filters(catalog), grid(catalog)].filter((node) => node !== null);
   // No perfil, o banner começa no topo da interface e o menu flutua sobre ele.
   app.replaceChildren(el("div", { class: `shell ${onProfile ? "shell--profile" : ""}` }, header(me), ...content));
 }
@@ -594,7 +595,11 @@ function packPanel() {
   button.addEventListener("click", () =>
     openPackOverlay({
       raritiesById: state.raritiesById,
-      onOpened: (opened, status) => {
+      albumsById: state.albumsById,
+      count: pack.count,
+      onOpened: ({ cards: opened, pack: status, progress, rewards }) => {
+        state.me!.progress = progress;
+        state.me!.rewards = rewards;
         unlockCards(opened.map((entry) => entry.card));
         const now = new Date().toISOString();
         opened.forEach(({ id, quantity }) =>
@@ -610,7 +615,15 @@ function packPanel() {
 
   let text: HTMLElement;
   if (pack.available) {
-    text = el("p", {}, t().cardsWaiting(state.catalog!.cardsPerPack));
+    text = el(
+      "p",
+      {},
+      state.me!.testMode
+        ? t().packTest
+        : pack.max > 1
+          ? t().packsStored(pack.count, pack.max)
+          : t().cardsWaiting(state.catalog!.cardsPerPack),
+    );
   } else {
     text = el("p", {}, t().nextPackIn, timer);
     const tick = () => {
@@ -633,6 +646,30 @@ function packPanel() {
     button,
     chancesDetails(),
   );
+}
+
+/** Barra das repetidas. null enquanto o banco não tem os pontos (falta a migração 011). */
+function barPanel() {
+  const progress = state.me!.progress;
+  if (!progress) return null;
+  return progressPanel({
+    progress,
+    missing: state.catalog!.cards.map((card, index) => ({ card, number: index + 1 })).filter(({ card }) => !state.owned.has(card.id)),
+    raritiesById: state.raritiesById,
+    onChange: (next) => {
+      state.me!.progress = next;
+      render();
+    },
+    onRedeemed: ({ card, progress: next, rewards }) => {
+      unlockCards([card]);
+      state.owned.set(card.id, { quantity: 1, obtainedAt: new Date().toISOString() });
+      state.me!.progress = next;
+      state.me!.rewards = rewards;
+      state.profiles.delete(state.me!.user.id);
+      render();
+      showDetail(card, state.catalog!.cards.findIndex((entry) => entry.id === card.id) + 1);
+    },
+  });
 }
 
 /** Chances de cada raridade, abertas para todo mundo ver. */
@@ -816,6 +853,25 @@ function showDetail(card: Card, number: number, reveal = false) {
       )
     : null;
 
+  // 🎯 Escolher esta carta para os pontos das repetidas (só se faltar).
+  const progress = state.me!.progress;
+  const chosen = progress?.target === card.id;
+  const wantButton =
+    progress && !owned && state.cardsById.has(card.id)
+      ? el("button", { class: "button", type: "button", disabled: chosen }, chosen ? t().wantedCard : t().wantCard)
+      : null;
+  wantButton?.addEventListener("click", async () => {
+    wantButton.disabled = true;
+    try {
+      state.me!.progress = await saveTarget(card.id);
+      wantButton.textContent = t().wantedCard;
+      render();
+    } catch (error) {
+      wantButton.disabled = false;
+      favStatus.textContent = error instanceof ApiError ? error.message : t().saveError;
+    }
+  });
+
   const closeButton = el("button", { class: "icon-button overlay__close", type: "button", ariaLabel: t().close }, "✕");
   const overlay = el(
     "div",
@@ -843,7 +899,7 @@ function showDetail(card: Card, number: number, reveal = false) {
               : t().obtained(dateFormat.format(new Date(entry!.obtainedAt)))
             : t().notOwned,
         ),
-        el("div", { class: "detail__actions" }, favButton, albumButton, favStatus),
+        el("div", { class: "detail__actions" }, favButton, albumButton, wantButton, favStatus),
         visible && card.holo ? el("p", { class: "muted hint" }, t().holoHint) : null,
       ),
     ),

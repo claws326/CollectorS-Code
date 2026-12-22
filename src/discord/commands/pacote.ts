@@ -1,10 +1,13 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { ApplicationCommandType, AttachmentBuilder, EmbedBuilder } from "discord.js";
 import type { CatalogCard } from "../../services/catalog.js";
-import { openDailyPack } from "../../services/collection.js";
+import { getPackStatus, openPack } from "../../services/collection.js";
+import { syncRewards } from "../../services/premios.js";
+import { getProgress } from "../../services/progresso.js";
+import { packSummary } from "../../services/resumo.js";
 import { getFavoriteCounts } from "../../services/favorites.js";
 import { getHoloGif } from "../../services/holo.js";
-import { english, langOf, texts } from "../i18n.js";
+import { english, langOf, pick, texts } from "../i18n.js";
 import { createCommand } from "../index.js";
 import {
   brandColor,
@@ -34,8 +37,8 @@ async function renderHolo(card: CatalogCard) {
 createCommand({
   name: "pacote",
   nameLocalizations: english("pack"),
-  description: "Abra seu pacote diário e receba três cartas.",
-  descriptionLocalizations: english("Open your daily pack and get three cards."),
+  description: "Abra um pacote e receba três cartas.",
+  descriptionLocalizations: english("Open a pack and get three cards."),
   type: ApplicationCommandType.ChatInput,
   async run(interaction) {
     const lang = langOf(interaction);
@@ -43,7 +46,8 @@ createCommand({
     try {
       await interaction.deferReply();
 
-      const opened = await openDailyPack(packOwnerFrom(interaction));
+      const pack = await openPack(packOwnerFrom(interaction));
+      const opened = pack.cards;
       const cards = opened.map((entry) => entry.card);
       // Os GIFs são gerados enquanto a revelação acontece.
       const holoRenders = Promise.all(cards.map(renderHolo));
@@ -74,6 +78,23 @@ createCommand({
       }
 
       const gifs = await holoRenders;
+      // O pacote já está gravado: se o resumo falhar, as cartas aparecem do mesmo jeito.
+      const [status, progress] = await Promise.all([
+        getPackStatus(interaction.user.id),
+        getProgress(interaction.user.id, pack.owned),
+        syncRewards(interaction.user.id, pack.owned),
+      ]).catch((error) => {
+        console.error("Não consegui montar o resumo do pacote:", error);
+        return [null, null] as const;
+      });
+      const summary = packSummary(pack);
+      const summaryLines = [
+        summary.newCards ? t.summaryNew(summary.newCards) : null,
+        progress ? t.summaryBar(Math.min(progress.points, progress.goal), progress.goal, progress.points >= progress.goal) : null,
+        summary.album
+          ? t.summaryAlbum(pick(lang, summary.album.album.title, summary.album.album["title-en"]), summary.album.have, summary.album.total)
+          : null,
+      ].filter(Boolean);
       const counts = await getFavoriteCounts(cards.map((card) => card.id)).catch(() => new Map<string, number>());
       // Sem GIF holo, anexa a imagem da carta (o bucket é privado: não há link público).
       const files = await Promise.all(
@@ -88,7 +109,12 @@ createCommand({
       );
 
       await interaction.editReply({
-        content: t.packOpened(`${interaction.user}`, nextPackTimestamp()),
+        content: [
+          status && status.count > 0
+            ? t.packOpenedMore(`${interaction.user}`, status.count)
+            : t.packOpened(`${interaction.user}`, nextPackTimestamp()),
+          ...summaryLines,
+        ].join("\n"),
         embeds,
         files: files.filter((file): file is AttachmentBuilder => file !== null),
         components: [...cardActionRows(lang, cards, counts), inventoryRow(lang)],

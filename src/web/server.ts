@@ -13,12 +13,15 @@ import {
   cardsPerPack,
   getCollection,
   getPackStatus,
-  openDailyPack,
+  openPack,
   PackError,
   type PackOwner,
 } from "../services/collection.js";
 import { rarityChances } from "../services/sorteio.js";
 import { FavoriteError, getFavoriteCounts, getUserFavorites, toggleFavorite } from "../services/favorites.js";
+import { packSummary } from "../services/resumo.js";
+import { getRewards, rewardOf, rewardTitle, syncRewards } from "../services/premios.js";
+import { getProgress, redeemTarget, setTarget, TargetError } from "../services/progresso.js";
 import { deleteUserData } from "../services/dados.js";
 import { NotReadyError } from "../services/banco.js";
 import { getProfileSettings, getStoredName, ProfileError, searchPlayers, updateProfile } from "../services/profile.js";
@@ -226,11 +229,12 @@ async function publicProfile(userId: string, viewer: DiscordUser) {
   if (!isMe && !(await getProfileSettings(userId)).isPublic) {
     throw new HttpError(404, tx("Esse perfil está fechado ou não existe.", "This profile is private or doesn't exist."));
   }
-  const [stored, collection, profile, albums] = await Promise.all([
+  const [stored, collection, profile, albums, rewards] = await Promise.all([
     isMe ? null : getStoredName(userId),
     getCollection(userId),
     getProfileSettings(userId),
     getSavedAlbums(userId),
+    getRewards(userId),
   ]);
 
   return {
@@ -248,13 +252,17 @@ async function publicProfile(userId: string, viewer: DiscordUser) {
     // As cartas dessa pessoa, para o mostruário e os álbuns dela aparecerem para quem visita.
     cards: collection.filter((entry) => entry.card.active).map((entry) => publicCard(entry.card, viewer.id)),
     albums,
+    /** Prêmios ganhos por completar coleções ("album:<id>"). */
+    rewards: [...rewards],
   };
 }
 
 function packErrorMessage(error: PackError): Text {
   switch (error.code) {
     case "PACK_ALREADY_OPENED":
-      return tx("Você já abriu o pacote de hoje.", "You've already opened today's pack.");
+      return tx("Você não tem pacotes agora.", "You don't have any packs right now.");
+    case "PACK_CHANGED":
+      return tx("Esse pacote já foi aberto. Atualize a página.", "This pack was already opened. Refresh the page.");
     case "NOT_ENOUGH_NEW_CARDS":
       return tx(
         `O catálogo ainda não tem ${cardsPerPack} cartas ativas. O pacote não foi consumido.`,
@@ -298,14 +306,15 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
           chance: chances.get(id) ?? 0,
         })),
         cards: catalog.cards.filter((card) => card.active).map((card) => (owned.has(card.id) ? publicCard(card, user.id) : lockedCard(card))),
-        albums: catalog.albums.map(({ id, title, description, size, cardIds, ...album }) => ({
-          id,
-          title,
+        albums: catalog.albums.map((album) => ({
+          id: album.id,
+          title: album.title,
           titleEn: album["title-en"] ?? null,
-          description: description ?? null,
+          description: album.description ?? null,
           descriptionEn: album["description-en"] ?? null,
-          size,
-          cards: cardIds,
+          size: album.size,
+          cards: album.cardIds,
+          reward: { id: rewardOf(album), ...rewardTitle(album), weather: album.weather ?? null },
         })),
         backgrounds: backgroundPresets.map(({ id, name, nameEn }) => ({ id, name, nameEn })),
       });
@@ -331,6 +340,8 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
         getFavoriteCounts(),
         getProfileSettings(user.id),
       ]);
+      const owned = new Set(collection.map((entry) => entry.card.id));
+      const [progress, { earned }] = await Promise.all([getProgress(user.id, owned), syncRewards(user.id, owned)]);
       return sendJson(res, 200, {
         user: {
           id: user.id,
@@ -343,6 +354,9 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
         favorites,
         favoriteCounts: Object.fromEntries(favoriteCounts),
         profile,
+        progress,
+        rewards: [...earned],
+        testMode,
       });
     }
 
@@ -358,7 +372,9 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
           const message = (
             error.code === "CARD_NOT_OWNED"
               ? tx("Você só pode mostrar cartas que tem.", "You can only show cards you own.")
-              : tx("Escolha inválida.", "Invalid choice.")
+              : error.code === "REWARD_NOT_EARNED"
+                ? tx("Complete a coleção para usar este título.", "Complete the collection to use this title.")
+                : tx("Escolha inválida.", "Invalid choice.")
           )[lang];
           return sendJson(res, 400, { error: error.code, message });
         }
@@ -374,6 +390,36 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       if (confirm !== true) throw new HttpError(400, tx("Confirme antes de apagar.", "Please confirm before deleting."));
       await deleteUserData(user.id);
       return sendJson(res, 200, { deleted: true });
+    }
+
+    case "PUT /api/target": {
+      // Escolhe a carta que os pontos das repetidas vão buscar.
+      const user = await requireUser(req);
+      rateLimit(`target:${user.id}`, 30);
+      const { cardId } = await readJson(req);
+      await setTarget(user.id, cardId);
+      const owned = new Set((await getCollection(user.id)).map((entry) => entry.card.id));
+      return sendJson(res, 200, { progress: await getProgress(user.id, owned) });
+    }
+
+    case "POST /api/target/redeem": {
+      // Troca a barra cheia pela carta escolhida.
+      const user = await requireUser(req);
+      rateLimit(`redeem:${user.id}`, 20);
+      const { cardId, points } = await readJson(req);
+      const card = await redeemTarget(
+        { id: user.id, userName: user.username, displayName: user.global_name ?? user.username },
+        cardId,
+        points,
+      );
+      const owned = new Set((await getCollection(user.id)).map((entry) => entry.card.id));
+      const [progress, rewards] = await Promise.all([getProgress(user.id, owned), syncRewards(user.id, owned)]);
+      return sendJson(res, 200, {
+        card: publicCard(card, user.id),
+        progress,
+        rewards: [...rewards.earned],
+        completed: rewards.fresh.map((entry) => entry.id),
+      });
     }
 
     case "GET /api/players": {
@@ -410,13 +456,26 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
     case "POST /api/pack": {
       const user = await requireUser(req);
       rateLimit(`pack:${user.id}`, testMode ? 60 : 6);
-      const { guildId } = await readJson(req);
+      const { guildId, expected } = await readJson(req);
       try {
-        const opened = await openDailyPack(await packOwnerFrom(user, guildId));
-        const pack = await getPackStatus(user.id);
+        const opened = await openPack(await packOwnerFrom(user, guildId), Number.isInteger(expected) ? (expected as number) : null);
+        const [pack, progress, rewards] = await Promise.all([
+          getPackStatus(user.id),
+          getProgress(user.id, opened.owned),
+          syncRewards(user.id, opened.owned),
+        ]);
+        const { newCards, repeated, album } = packSummary(opened);
         return sendJson(res, 200, {
-          cards: opened.map((entry) => ({ id: entry.card.id, quantity: entry.quantity, card: publicCard(entry.card, user.id) })),
+          cards: opened.cards.map((entry) => ({ id: entry.card.id, quantity: entry.quantity, card: publicCard(entry.card, user.id) })),
           pack,
+          progress,
+          rewards: [...rewards.earned],
+          summary: {
+            newCards,
+            repeated,
+            album: album && { id: album.album.id, have: album.have, total: album.total },
+            completed: rewards.fresh.map((entry) => entry.id),
+          },
         });
       } catch (error) {
         if (error instanceof PackError) {
@@ -580,6 +639,16 @@ function notReady(error: NotReadyError) {
   return new HttpError(503, tx("Essa função ainda não está disponível.", "This feature isn't available yet."));
 }
 
+function targetError(error: TargetError) {
+  const text = {
+    INVALID_CARD: tx("Carta inválida.", "Invalid card."),
+    CARD_OWNED: tx("Você já tem essa carta. Escolha outra.", "You already have this card. Choose another one."),
+    NOT_ENOUGH_POINTS: tx("A barra ainda não está cheia.", "The bar isn't full yet."),
+    CHANGED: tx("Sua barra mudou. Atualize a página.", "Your bar has changed. Refresh the page."),
+  }[error.code];
+  return new HttpError(409, text);
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", "http://localhost");
 
@@ -617,7 +686,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, tx("Método não permitido.", "Method not allowed."));
     return await serveStatic(res, url);
   } catch (cause) {
-    const error = cause instanceof NotReadyError ? notReady(cause) : cause;
+    const error = cause instanceof NotReadyError ? notReady(cause) : cause instanceof TargetError ? targetError(cause) : cause;
     const status = error instanceof HttpError ? error.status : 500;
     if (status >= 500 && !(cause instanceof NotReadyError)) console.error(`Erro em ${req.method} ${url.pathname}:`, error);
     if (res.headersSent) return res.end();

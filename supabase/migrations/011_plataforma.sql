@@ -2,7 +2,7 @@
 -- Rode DEPOIS da 010, no SQL Editor do Supabase, de uma vez (tudo numa transação).
 -- Não apaga nenhuma carta. Pode ser rodada mais de uma vez sem problema.
 --
--- • user_profiles: perfil aberto ou fechado (começa fechado para todo mundo), título e clima.
+-- • user_profiles: perfil aberto ou fechado (começa fechado para todo mundo) e título.
 -- • user_daily_pack: pacotes guardados (até 7).
 -- • user_progress: pontos das repetidas e a carta que a pessoa quer buscar.
 -- • user_rewards: prêmios ganhos por completar coleções (não se perdem).
@@ -17,8 +17,7 @@ begin;
 
 alter table public.user_profiles
   add column if not exists is_public boolean not null default false,
-  add column if not exists title_id text check (title_id ~ '^[a-z0-9][a-z0-9_:-]{0,79}$'),
-  add column if not exists weather boolean not null default true;
+  add column if not exists title_id text check (title_id ~ '^[a-z0-9][a-z0-9_:-]{0,79}$');
 
 -- Busca de pessoas: só quem abriu o perfil aparece.
 create or replace function public.search_players(p_term text)

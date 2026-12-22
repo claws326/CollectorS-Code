@@ -49,7 +49,30 @@ export type Album = {
   size: number;
   /** Cartas do álbum, na ordem das vagas. Vagas além delas ficam "Em breve". */
   cards: string[];
+  /** Prêmio de quem completa: um título e, em alguns álbuns, um clima para o mostruário. */
+  reward: { id: string; name: string; nameEn: string; weather: Weather | null };
 };
+
+/** Climas do mostruário (visual em clima.css). */
+export type Weather = "doces";
+
+/** Pontos das repetidas e a carta escolhida (null = falta escolher). */
+export type Progress = { points: number; goal: number; target: string | null };
+
+/** Resposta da troca de pontos por uma carta. */
+export type Redeemed = { card: Card; progress: Progress; rewards: string[]; completed: string[] };
+
+export type PackSummary = {
+  newCards: number;
+  repeated: number;
+  /** Coleção mais perto de completar, só com as cartas que já existem. */
+  album: { id: string; have: number; total: number } | null;
+  /** Álbuns completados agora. */
+  completed: string[];
+};
+
+/** Resposta da abertura de um pacote. */
+export type PackResult = { cards: OpenedCard[]; pack: PackStatus; progress: Progress | null; rewards: string[]; summary: PackSummary };
 
 /** Posição e tamanho de uma carta no álbum, em % da largura da página (página 4:5, y até 125). */
 export type SlotLayout = { x: number; y: number; w: number; z: number };
@@ -73,6 +96,8 @@ export type ProfileSettings = {
   showcase: { cardId: string | null; background: string | null };
   /** Outras pessoas podem ver o perfil e achá-lo na busca. Começa fechado. */
   isPublic: boolean;
+  /** Título escolhido ("album:<id>"), ou null. */
+  title: string | null;
 };
 
 export type PublicUser = { id: string; name: string; username: string | null; avatar: string };
@@ -87,9 +112,11 @@ export type ProfileData = {
   cards: Card[];
   /** Arrumação e fundo salvos, por álbum. */
   albums: Record<string, { layout: AlbumLayout; background: string | null }>;
+  /** Prêmios ganhos ("album:<id>"). */
+  rewards: string[];
 };
 
-export type PackStatus = { available: boolean; claimDay: string; nextResetAt: string; timeZone: string };
+export type PackStatus = { available: boolean; /** Pacotes guardados agora, e o máximo. */ count: number; max: number; claimDay: string; nextResetAt: string; timeZone: string };
 
 export type Me = {
   user: { id: string; name: string; username: string; avatar: string };
@@ -101,6 +128,11 @@ export type Me = {
   favoriteCounts: Record<string, number>;
   /** Banner, foto e mostruário. */
   profile: ProfileSettings;
+  /** null = o banco ainda não tem os pontos (a tela esconde a barra). */
+  progress: Progress | null;
+  rewards: string[];
+  /** Bot ligado no modo de teste: pacotes sem espera. */
+  testMode: boolean;
 };
 
 export type Config = { name: string; clientId: string; webLogin: boolean };

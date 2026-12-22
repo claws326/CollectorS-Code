@@ -2,6 +2,7 @@ import { parseBackground } from "./backgrounds.js";
 import { isMissing, NotReadyError } from "./banco.js";
 import { getCard } from "./catalog.js";
 import { ownsCard } from "./collection.js";
+import { getRewards } from "./premios.js";
 import { supabase } from "./supabase.js";
 
 const discordIdPattern = /^\d{1,20}$/;
@@ -15,10 +16,12 @@ export type ProfileSettings = {
   showcase: { cardId: string | null; background: string | null };
   /** Perfil aberto: outras pessoas podem ver e achar na busca. Começa fechado. */
   isPublic: boolean;
+  /** Título escolhido entre os prêmios ganhos ("album:<id>"), ou null. */
+  title: string | null;
 };
 
 export class ProfileError extends Error {
-  constructor(readonly code: "INVALID_INPUT" | "CARD_NOT_OWNED" | "NOT_FOUND") {
+  constructor(readonly code: "INVALID_INPUT" | "CARD_NOT_OWNED" | "REWARD_NOT_EARNED" | "NOT_FOUND") {
     super(code);
     this.name = "ProfileError";
   }
@@ -34,9 +37,10 @@ type ProfileRow = {
   showcase_card_id: string | null;
   showcase_background: string | null;
   is_public?: boolean;
+  title_id?: string | null;
 };
 
-const empty: ProfileSettings = { banner: null, avatar: null, showcase: { cardId: null, background: null }, isPublic: false };
+const empty: ProfileSettings = { banner: null, avatar: null, showcase: { cardId: null, background: null }, isPublic: false, title: null };
 
 export async function getProfileSettings(userId: string): Promise<ProfileSettings> {
   assertUserId(userId);
@@ -47,7 +51,7 @@ export async function getProfileSettings(userId: string): Promise<ProfileSetting
   };
   const basic = "banner, avatar, showcase_card_id, showcase_background";
   // Sem a migração 011, todo perfil conta como fechado.
-  const data = await read(`${basic}, is_public`).catch((error) => {
+  const data = await read(`${basic}, is_public, title_id`).catch((error) => {
     if (isMissing(error)) return read(basic);
     throw error;
   });
@@ -60,6 +64,7 @@ export async function getProfileSettings(userId: string): Promise<ProfileSetting
     avatar: data.avatar,
     showcase: { cardId, background: data.showcase_background },
     isPublic: data.is_public ?? false,
+    title: data.title_id ?? null,
   };
 }
 
@@ -80,6 +85,7 @@ type ProfileUpdate = Partial<{
   avatar: unknown;
   showcase: Partial<{ cardId: unknown; background: unknown }>;
   isPublic: unknown;
+  title: unknown;
 }>;
 
 /** Atualiza só os campos enviados. Valida fundos e se a carta do mostruário é da pessoa. */
@@ -100,6 +106,13 @@ export async function updateProfile(userId: string, update: ProfileUpdate): Prom
   if ("isPublic" in update) {
     if (typeof update.isPublic !== "boolean") throw new ProfileError("INVALID_INPUT");
     row.is_public = update.isPublic;
+  }
+
+  if ("title" in update) {
+    if (update.title === null) row.title_id = null;
+    else if (typeof update.title !== "string") throw new ProfileError("INVALID_INPUT");
+    else if (!(await getRewards(userId)).has(update.title)) throw new ProfileError("REWARD_NOT_EARNED");
+    else row.title_id = update.title;
   }
 
   if (update.showcase && "cardId" in update.showcase) {

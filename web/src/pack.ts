@@ -1,17 +1,21 @@
-import { api, ApiError, type OpenedCard, type PackStatus, type Rarity } from "./api";
+import { api, ApiError, type Album, type OpenedCard, type PackResult, type Rarity } from "./api";
 import { cardBackElement, cardElement, el, logoSvg } from "./card";
 import { pick, t } from "./i18n";
+import { progressBar } from "./progress";
 import { activityGuildId } from "./session";
 
 type OpenPackOptions = {
   raritiesById: Map<string, Rarity>;
-  onOpened: (cards: OpenedCard[], pack: PackStatus) => void;
+  albumsById: Map<string, Album>;
+  /** Quantos pacotes a tela mostra (o servidor recusa o segundo de dois cliques juntos). */
+  count: number;
+  onOpened: (result: PackResult) => void;
 };
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Tela de abertura: pacote treme → rasga → cartas viradas → toque para revelar. */
-export function openPackOverlay({ raritiesById, onOpened }: OpenPackOptions) {
+export function openPackOverlay({ raritiesById, albumsById, count, onOpened }: OpenPackOptions) {
   const status = el("p", { class: "pack-stage__hint" }, t().tapToOpen);
   const pack = el(
     "button",
@@ -38,17 +42,16 @@ export function openPackOverlay({ raritiesById, onOpened }: OpenPackOptions) {
     pack.classList.add("is-shaking");
     status.textContent = t().opening;
 
-    let opened: OpenedCard[];
+    let result: PackResult;
     try {
-      const [result] = await Promise.all([
-        api<{ cards: OpenedCard[]; pack: PackStatus }>("/api/pack", {
+      [result] = await Promise.all([
+        api<PackResult>("/api/pack", {
           method: "POST",
-          body: JSON.stringify({ guildId: activityGuildId() }),
+          body: JSON.stringify({ guildId: activityGuildId(), expected: count }),
         }),
         wait(900),
       ]);
-      opened = result.cards;
-      onOpened(opened, result.pack);
+      onOpened(result);
     } catch (error) {
       busy = false;
       pack.classList.remove("is-shaking");
@@ -61,11 +64,31 @@ export function openPackOverlay({ raritiesById, onOpened }: OpenPackOptions) {
     pack.classList.add("is-torn");
     await wait(650);
 
-    revealCards(opened);
+    revealCards(result.cards, result);
     busy = false;
   });
 
-  function revealCards(opened: OpenedCard[]) {
+  /** Até 3 linhas: cartas novas, barra das repetidas e a coleção mais perto (ou completa). */
+  function summaryView({ summary, progress }: PackResult) {
+    const albumName = (id: string) => {
+      const album = albumsById.get(id);
+      return album ? pick(album.title, album.titleEn) : "";
+    };
+    return el(
+      "ul",
+      { class: "pack-summary", hidden: true },
+      summary.newCards ? el("li", {}, t().summaryNew(summary.newCards)) : null,
+      progress ? el("li", {}, t().summaryBar(Math.min(progress.points, progress.goal), progress.goal), progressBar(progress)) : null,
+      summary.completed.length
+        ? el("li", { class: "is-gold" }, t().summaryDone(albumName(summary.completed[0]!)))
+        : summary.album
+          ? el("li", {}, t().summaryAlbum(albumName(summary.album.id), summary.album.have, summary.album.total))
+          : null,
+    );
+  }
+
+  function revealCards(opened: OpenedCard[], result: PackResult) {
+    const summary = summaryView(result);
     const hint = el("p", { class: "pack-stage__hint" }, t().tapEach);
     const row = el("div", { class: "reveal-row" });
     const done = el("button", { class: "button button--primary", type: "button", hidden: true }, t().seeInInventory);
@@ -102,13 +125,14 @@ export function openPackOverlay({ raritiesById, onOpened }: OpenPackOptions) {
         flipped++;
         if (flipped === opened.length) {
           hint.textContent = t().addedToInventory;
+          summary.hidden = false;
           done.hidden = false;
         }
       });
       row.append(flip);
     });
 
-    stage.replaceChildren(row, hint, done);
+    stage.replaceChildren(row, hint, summary, done);
     stage.classList.add("is-revealing");
   }
 

@@ -2,6 +2,7 @@ import { ApplicationCommandOptionType, ApplicationCommandType, EmbedBuilder } fr
 import { backgroundColor } from "../../services/backgrounds.js";
 import { activeCards, catalog, getCard } from "../../services/catalog.js";
 import { getCollection } from "../../services/collection.js";
+import { rewardOf, rewardTitle } from "../../services/premios.js";
 import { canSeeProfile, getProfileSettings } from "../../services/profile.js";
 import { english, langOf, pick, texts } from "../i18n.js";
 import { createCommand } from "../index.js";
@@ -41,6 +42,9 @@ createCommand({
       const total = activeCards().length;
       const showcase = profile.showcase.cardId ? getCard(profile.showcase.cardId) : undefined;
 
+      const titleAlbum = catalog.albums.find((album) => rewardOf(album) === profile.title);
+      const title = titleAlbum ? rewardTitle(titleAlbum) : null;
+
       const albumLines = catalog.albums.slice(0, 8).map((album) => {
         const have = album.cardIds.filter((id) => owned.has(id)).length;
         return `📒 ${pick(lang, album.title, album["title-en"])} · **${have}/${album.size}**${have === album.size ? " ✅" : ""}`;
@@ -52,6 +56,7 @@ createCommand({
         .setThumbnail(target.displayAvatarURL({ size: 256 }))
         .setDescription(
           [
+            title ? t.title(pick(lang, title.name, title.nameEn)) : null,
             t.inCollection(entries.filter((entry) => entry.card.active).length, total),
             showcase ? t.featured(`${showcase.rarityInfo.symbol} ${showcase.name}`) : null,
             albumLines.length ? `\n${albumLines.join("\n")}` : null,

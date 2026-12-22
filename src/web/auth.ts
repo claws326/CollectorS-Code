@@ -60,7 +60,9 @@ export async function userFromToken(token: string): Promise<DiscordUser | null> 
 }
 
 async function fetchUser(token: string, key: string): Promise<DiscordUser | null> {
-  const response = await fetch(`${discordApi}/users/@me`, {
+  // /oauth2/@me também diz para qual aplicativo a chave foi feita. Sem essa conferência, o dono
+  // de outro app em que a pessoa entrou poderia usar a chave de lá para agir como ela aqui.
+  const response = await fetch(`${discordApi}/oauth2/@me`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) {
@@ -68,7 +70,8 @@ async function fetchUser(token: string, key: string): Promise<DiscordUser | null
     return null;
   }
 
-  const user = (await response.json()) as DiscordUser;
+  const { application, user } = (await response.json()) as { application?: { id: string }; user?: DiscordUser };
+  if (!user || application?.id !== env.DISCORD_CLIENT_ID) return null;
   if (userCache.size > 2000) userCache.clear();
   userCache.set(key, { user, expiresAt: Date.now() + userCacheTtl });
   return user;

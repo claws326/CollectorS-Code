@@ -28,7 +28,7 @@ function readJson(path: string) {
 }
 
 function loadCatalog() {
-  const { rarities, cards: parsed, albums } = parseCatalog(readJson(catalogPath), { includeTest: testMode });
+  const { rarities, cards: parsed, albums, pointsPerCard } = parseCatalog(readJson(catalogPath), { includeTest: testMode });
   const manifest: RenderManifest = existsSync(manifestPath)
     ? (readJson(manifestPath) as RenderManifest)
     : { cards: {} };
@@ -77,6 +77,7 @@ function loadCatalog() {
     rarities,
     cards,
     albums,
+    pointsPerCard,
     byId: new Map(cards.map((card) => [card.id, card])),
     albumById: new Map(albums.map((album) => [album.id, album])),
     albumByCard,

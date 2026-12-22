@@ -1,5 +1,8 @@
 import { env } from "../env.js";
 import { activeCards, catalog, compareCards, getCard, testMode, type CatalogCard } from "./catalog.js";
+import { isMissing } from "./banco.js";
+import { maxStoredPacks, packsReady } from "./pacotes.js";
+import { pointsCap } from "./progresso.js";
 import { drawPack } from "./sorteio.js";
 import { supabase } from "./supabase.js";
 import { localDate, nextMidnight } from "./time.js";
@@ -8,6 +11,7 @@ export const cardsPerPack = 3;
 
 export type PackErrorCode =
   | "PACK_ALREADY_OPENED"
+  | "PACK_CHANGED"
   | "NOT_ENOUGH_NEW_CARDS"
   | "INVALID_DISCORD_USER_ID";
 
@@ -74,6 +78,9 @@ export async function ownsCard(userId: string, cardId: string) {
 
 export type PackStatus = {
   available: boolean;
+  /** Pacotes que a pessoa pode abrir agora (juntam até maxStoredPacks). */
+  count: number;
+  max: number;
   claimDay: string;
   nextResetAt: string;
   timeZone: string;
@@ -83,19 +90,25 @@ export async function getPackStatus(userId: string): Promise<PackStatus> {
   assertUserId(userId);
   const claimDay = localDate(env.PACK_TIME_ZONE);
 
-  const { data, error } = await supabase
-    .from("user_daily_pack")
-    .select("last_pack_day")
-    .eq("user_id", userId)
-    .maybeSingle();
+  const read = async (columns: string) => {
+    const { data, error } = await supabase.from("user_daily_pack").select(columns).eq("user_id", userId).maybeSingle();
+    if (error) throw error;
+    return data as unknown as { last_pack_day: string | null; pack_stock?: number; stock_day?: string | null } | null;
+  };
+  let max = maxStoredPacks;
+  const row = await read("last_pack_day, pack_stock, stock_day").catch((error) => {
+    // Sem a migração 011 os pacotes não acumulam: vale 1 por dia, como antes.
+    if (!isMissing(error)) throw error;
+    max = 1;
+    return read("last_pack_day");
+  });
 
-  if (error) throw error;
-
-  // Datas no formato AAAA-MM-DD: dá para comparar como texto.
-  const lastPackDay: string | null = data?.last_pack_day ?? null;
+  const count = Math.min(max, packsReady(row, claimDay));
   return {
     // No modo de teste (npm run start:teste), dá para abrir pacotes sem esperar.
-    available: testMode || !lastPackDay || lastPackDay < claimDay,
+    available: testMode || count > 0,
+    count,
+    max,
     claimDay,
     nextResetAt: nextMidnight(env.PACK_TIME_ZONE).toISOString(),
     timeZone: env.PACK_TIME_ZONE,
@@ -105,6 +118,7 @@ export async function getPackStatus(userId: string): Promise<PackStatus> {
 function packErrorFrom(error: { message?: string } | null): PackError | null {
   const message = error?.message ?? "";
   if (message.includes("PACK_ALREADY_OPENED")) return new PackError("PACK_ALREADY_OPENED");
+  if (message.includes("PACK_CHANGED")) return new PackError("PACK_CHANGED");
   if (message.includes("NOT_ENOUGH_NEW_CARDS")) return new PackError("NOT_ENOUGH_NEW_CARDS");
   return null;
 }
@@ -125,12 +139,21 @@ export type PackCard = {
   quantity: number;
 };
 
+export type OpenedPack = {
+  cards: PackCard[];
+  /** Pontos ganhos com as repetidas deste pacote. */
+  repeated: number;
+  /** Todas as cartas da pessoa depois do pacote. */
+  owned: Map<string, number>;
+};
+
 /**
- * Abre o pacote diário: sorteia 3 cartas diferentes pela chance de cada raridade (sorteio.ts).
- * Carta que a pessoa já tem soma +1 na quantidade.
- * Tudo é registrado numa única transação no banco (função claim_daily_pack).
+ * Abre UM pacote: sorteia 3 cartas diferentes pela chance de cada raridade (sorteio.ts).
+ * Carta que a pessoa já tem soma +1 na quantidade e +1 ponto na barra.
+ * Tudo é registrado numa única transação no banco (função open_pack).
+ * expected: quantos pacotes a tela mostrava; num clique duplo, o segundo pedido é recusado.
  */
-export async function openDailyPack(owner: PackOwner): Promise<PackCard[]> {
+export async function openPack(owner: PackOwner, expected: number | null = null): Promise<OpenedPack> {
   assertUserId(owner.id);
 
   const status = await getPackStatus(owner.id);
@@ -142,17 +165,39 @@ export async function openDailyPack(owner: PackOwner): Promise<PackCard[]> {
 
   const owned = new Map((await getCollection(owner.id)).map((entry) => [entry.card.id, entry.quantity]));
   const picked = drawPack({ cards, rarities: catalog.rarities, owned, count: cardsPerPack });
+  const repeated = picked.filter((card) => owned.has(card.id)).length;
+  for (const card of picked) owned.set(card.id, (owned.get(card.id) ?? 0) + 1);
 
-  // A regra de 1 pacote por dia fica no banco. No modo de teste, a marca do dia é apagada antes
-  // de cada abertura; no modo normal, nada muda.
+  const { data, error } = await supabase.rpc("open_pack", {
+    p_user_id: owner.id,
+    p_timezone: env.PACK_TIME_ZONE,
+    p_card_ids: picked.map((card) => card.id),
+    p_user_name: owner.userName,
+    p_display_name: owner.displayName,
+    p_guild_id: owner.guildId,
+    p_expected: testMode ? null : expected,
+    p_points_cap: pointsCap(owned),
+    p_free: testMode,
+  });
+  if (error && isMissing(error)) await openPackBeforeMigration(owner, picked);
+  else if (error) throw packErrorFrom(error) ?? error;
+
+  // Quem conta as repetidas (e soma os pontos) é o banco, dentro da trava.
+  const counted = (data as { repeated: number }[] | null)?.[0]?.repeated;
+  return {
+    cards: picked.sort(compareCards).map((card) => ({ card, quantity: owned.get(card.id)! })),
+    repeated: counted ?? repeated,
+    owned,
+  };
+}
+
+/** Sem a migração 011: usa a função antiga (1 pacote por dia, sem pontos). */
+async function openPackBeforeMigration(owner: PackOwner, picked: CatalogCard[]) {
+  // A regra de 1 pacote por dia fica no banco. No modo de teste, a marca do dia é apagada antes.
   if (testMode) {
-    const { error: resetError } = await supabase
-      .from("user_daily_pack")
-      .update({ last_pack_day: null })
-      .eq("user_id", owner.id);
-    if (resetError) throw resetError;
+    const { error } = await supabase.from("user_daily_pack").update({ last_pack_day: null }).eq("user_id", owner.id);
+    if (error) throw error;
   }
-
   const { error } = await supabase.rpc("claim_daily_pack", {
     p_user_id: owner.id,
     p_timezone: env.PACK_TIME_ZONE,
@@ -163,9 +208,5 @@ export async function openDailyPack(owner: PackOwner): Promise<PackCard[]> {
     // O nome do servidor não é mais guardado.
     p_guild_name: null,
   });
-
   if (error) throw packErrorFrom(error) ?? error;
-  return picked
-    .sort(compareCards)
-    .map((card) => ({ card, quantity: (owned.get(card.id) ?? 0) + 1 }));
 }

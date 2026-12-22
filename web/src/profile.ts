@@ -1,5 +1,6 @@
 import { albumList, albumPage } from "./album";
 import { api, resolveUrl, type Album, type AlbumLayout, type Card, type ProfileData, type ProfileSettings, type Rarity } from "./api";
+import { attachWeather, weatherLayer } from "./clima";
 import { openBackgroundPicker, paintBackground } from "./backgrounds";
 import { attachGyro, cardElement, el } from "./card";
 import { pick, t } from "./i18n";
@@ -88,6 +89,7 @@ export function profilePage(options: ProfilePageOptions) {
       )
     : null;
 
+  const titleAlbum = albums.find((album) => album.reward.id === data.profile.title);
   const head = el(
     "header",
     { class: "profile__head" },
@@ -96,6 +98,7 @@ export function profilePage(options: ProfilePageOptions) {
       "div",
       { class: "profile__who" },
       el("h1", {}, data.user.name),
+      titleAlbum ? el("span", { class: "profile__title" }, `🏅 ${pick(titleAlbum.reward.name, titleAlbum.reward.nameEn)}`) : null,
       data.user.username ? el("span", { class: "muted" }, `@${data.user.username}`) : null,
       data.isMe
         ? el("span", { class: "muted profile__privacy" }, data.profile.isPublic ? t().profileOpenBadge : t().profileClosedBadge)
@@ -127,6 +130,7 @@ export function profilePage(options: ProfilePageOptions) {
       background: saved?.background ?? null,
       editable: data.isMe,
       highlight: options.highlight,
+      reward: rewardView(album, data, saveProfile),
       onBack: () => options.onOpenAlbum(undefined),
       onOpenCard: options.onOpenCard,
       onSave: (layout) => saveAlbum({ layout }),
@@ -164,6 +168,33 @@ export function profilePage(options: ProfilePageOptions) {
       el("div", { class: "display__head" }, el("h2", {}, t().albumsSection)),
       albumsContent,
     ),
+  );
+}
+
+/** Prêmio do álbum: aparece desde o começo, com o que falta para ganhar. */
+function rewardView(album: Album, data: ProfileData, saveProfile: (update: { title: string | null }) => Promise<void>) {
+  const { reward } = album;
+  const earned = data.rewards.includes(reward.id);
+  const using = data.profile.title === reward.id;
+  const status = el("p", { class: "muted", role: "status" }, earned ? (data.isMe ? t().rewardEarned : "") : t().rewardSoon);
+  const button = el("button", { class: "button", type: "button" }, using ? t().removeTitle : t().useTitle);
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      await saveProfile({ title: using ? null : reward.id });
+    } catch (error) {
+      button.disabled = false;
+      status.textContent = error instanceof Error ? error.message : t().saveError;
+    }
+  });
+  return el(
+    "div",
+    { class: `reward ${earned ? "is-earned" : ""}` },
+    reward.weather
+      ? el("div", { class: "reward__preview", ariaHidden: "true" }, weatherLayer(reward.weather, 6))
+      : el("span", { ariaHidden: "true" }, "🏅"),
+    el("div", {}, el("strong", {}, t().rewardTitle), el("p", {}, t().rewardText(pick(reward.name, reward.nameEn), Boolean(reward.weather))), status),
+    earned && data.isMe ? button : null,
   );
 }
 
@@ -205,6 +236,10 @@ function showcaseView(
       ),
     );
   }
+
+  // Clima: só com a carta de uma coleção que a pessoa completou.
+  const album = card ? options.albums.find((entry) => entry.cards.includes(card.id)) : undefined;
+  if (album?.reward.weather && data.rewards.includes(album.reward.id)) attachWeather(stage, album.reward.weather);
 
   const tools = data.isMe
     ? el(

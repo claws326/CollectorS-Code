@@ -83,6 +83,8 @@ type AlbumPageOptions = {
   onSave: (layout: AlbumLayout | null) => Promise<void>;
   /** Abre a escolha de fundo. */
   onEditBackground: () => void;
+  /** Quadro do prêmio por completar o álbum. */
+  reward: HTMLElement;
 };
 
 export function albumPage(options: AlbumPageOptions) {
@@ -93,7 +95,10 @@ export function albumPage(options: AlbumPageOptions) {
   let backup: AlbumLayout = layout;
 
   const have = album.cards.filter((id) => owned.has(id)).length;
-  const percent = Math.round((have / album.size) * 100);
+  // Vaga "Em breve" não conta como falta.
+  const total = album.cards.length;
+  const soon = album.size - total;
+  const percent = total ? Math.round((have / total) * 100) : 0;
 
   const page = paintBackground(el("div", { class: "album-page", role: "list", ariaLabel: t().albumSlots(pick(album.title, album.titleEn)) }), options.background);
   const slots = new Map<string, HTMLElement>();
@@ -287,13 +292,14 @@ export function albumPage(options: AlbumPageOptions) {
       album.description ? el("p", { class: "muted" }, pick(album.description, album.descriptionEn)) : null,
       el(
         "div",
-        { class: "progress album-head__progress", title: t().albumProgress(have, album.size) },
-        el("div", { class: "progress__label" }, el("span", {}, t().albumLabel), el("strong", {}, `${have}/${album.size}`), el("span", { class: "muted" }, `${percent}%`)),
+        { class: "progress album-head__progress", title: t().albumProgress(have, total) },
+        el("div", { class: "progress__label" }, el("span", {}, t().albumLabel), el("strong", {}, `${have}/${total}`), el("span", { class: "muted" }, soon ? t().soonCount(soon) : `${percent}%`)),
         el("div", { class: "progress__bar" }, el("span", { style: `width:${percent}%` })),
       ),
       el("div", { class: "album-toolbar" }, editButton, backgroundButton, editTools, status),
       hint,
     ),
+    options.reward,
     el("div", { class: "album-page-wrap" }, page),
   );
 
@@ -318,10 +324,12 @@ export function albumList(
     { class: "album-list" },
     ...albums.map((album) => {
       const have = album.cards.filter((id) => owned.has(id)).length;
-      const percent = Math.round((have / album.size) * 100);
+      const total = album.cards.length;
+      const soon = album.size - total;
+      const percent = total ? Math.round((have / total) * 100) : 0;
       return el(
         "button",
-        { class: `album-tile ${have === album.size ? "is-complete" : ""}`, type: "button", onclick: () => onOpen(album) },
+        { class: `album-tile ${!soon && have === total ? "is-complete" : ""}`, type: "button", onclick: () => onOpen(album) },
         paintBackground(el("span", { class: "album-tile__cover", ariaHidden: "true" }, "📒"), backgroundOf(album)),
         el("strong", {}, pick(album.title, album.titleEn)),
         album.description ? el("span", { class: "muted album-tile__desc" }, pick(album.description, album.descriptionEn)) : null,
@@ -329,7 +337,7 @@ export function albumList(
           "span",
           { class: "album-tile__progress" },
           el("span", { class: "progress__bar" }, el("span", { style: `width:${percent}%` })),
-          el("span", {}, `${have}/${album.size}`),
+          el("span", {}, `${have}/${total}${soon ? ` ${t().soonCount(soon)}` : ""}`),
         ),
       );
     }),
