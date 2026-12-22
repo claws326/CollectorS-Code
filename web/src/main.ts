@@ -214,7 +214,7 @@ function goTo(view: View) {
   else window.scrollTo({ top: 0 });
 }
 
-/** Configurações: idioma da interface. */
+/** Configurações: idioma, quem vê o perfil e apagar os dados. */
 function settingsView() {
   const option = (lang: Lang, label: string) => {
     const input = el("input", { type: "radio", name: "lang", value: lang, checked: getLang() === lang });
@@ -232,7 +232,121 @@ function settingsView() {
       el("p", { class: "muted" }, t().languageHint),
       el("div", { class: "setting-options" }, option("pt", t().langPt), option("en", t().langEn)),
     ),
+    privacySetting(),
+    el(
+      "section",
+      { class: "setting" },
+      el("h2", {}, t().myData),
+      el("p", { class: "muted" }, t().myDataHint),
+      el("button", { class: "button button--danger", type: "button", onclick: openDeleteDialog }, t().deleteData),
+    ),
   );
+}
+
+/** Perfil aberto ou fechado. A escolha fica na conta, não no aparelho. */
+function privacySetting() {
+  const status = el("p", { class: "muted", role: "status" });
+  const option = (isPublic: boolean, label: string, hint: string) => {
+    const active = state.me!.profile.isPublic === isPublic;
+    const input = el("input", { type: "radio", name: "privacy", checked: active });
+    input.addEventListener("change", async () => {
+      status.textContent = t().saving;
+      try {
+        const { profile } = await api<{ profile: Me["profile"] }>("/api/profile", { method: "PUT", body: JSON.stringify({ isPublic }) });
+        state.me!.profile = profile;
+        state.profiles.delete(state.me!.user.id);
+        render();
+      } catch (error) {
+        render();
+        document.querySelector("#privacy-status")!.textContent = error instanceof ApiError ? error.message : t().saveError;
+      }
+    });
+    return el(
+      "label",
+      { class: `setting-option setting-option--tall ${active ? "is-active" : ""}` },
+      input,
+      el("span", {}, el("strong", {}, label), el("small", { class: "muted" }, hint)),
+    );
+  };
+  status.id = "privacy-status";
+  return el(
+    "fieldset",
+    { class: "setting" },
+    el("legend", {}, t().privacy),
+    el("p", { class: "muted" }, t().privacyHint),
+    el(
+      "div",
+      { class: "setting-options" },
+      option(false, t().privacyClosed, t().privacyClosedHint),
+      option(true, t().privacyOpen, t().privacyOpenHint),
+    ),
+    status,
+  );
+}
+
+/** Confirmação para apagar os dados: a pessoa precisa escrever a palavra. */
+function openDeleteDialog() {
+  const word = t().deleteWord;
+  const input = el("input", { type: "text", class: "picker__search", autocomplete: "off", ariaLabel: t().deleteType(word) });
+  const status = el("p", { class: "muted", role: "status" });
+  const cancel = el("button", { class: "button", type: "button" }, t().cancel);
+  const confirm = el("button", { class: "button button--danger", type: "button", disabled: true }, t().deleteNow);
+  input.addEventListener("input", () => {
+    confirm.disabled = input.value.trim().toUpperCase() !== word;
+  });
+  const overlay = el(
+    "div",
+    { class: "overlay", role: "dialog", ariaModal: "true", ariaLabel: t().deleteTitle },
+    el(
+      "div",
+      { class: "picker" },
+      el("h2", {}, t().deleteTitle),
+      el("p", {}, t().myDataHint),
+      el("p", {}, t().deleteType(word)),
+      input,
+      status,
+      el("div", { class: "dialog__actions" }, cancel, confirm),
+    ),
+  );
+  let busy = false;
+  const close = () => {
+    if (busy) return;
+    document.removeEventListener("keydown", onKey);
+    overlay.classList.add("is-leaving");
+    setTimeout(() => overlay.remove(), 220);
+  };
+  const onKey = (event: KeyboardEvent) => event.key === "Escape" && close();
+  cancel.addEventListener("click", close);
+  overlay.addEventListener("click", (event) => event.target === overlay && close());
+  confirm.addEventListener("click", async () => {
+    if (busy) return;
+    busy = true;
+    confirm.disabled = true;
+    status.textContent = t().deleting;
+    try {
+      await api("/api/me/delete", { method: "POST", body: JSON.stringify({ confirm: true }) });
+    } catch (error) {
+      busy = false;
+      confirm.disabled = false;
+      status.textContent = error instanceof ApiError ? error.message : t().deleteError;
+      return;
+    }
+    busy = false;
+    close();
+    state.profiles.clear();
+    clearMedia();
+    redraw = () =>
+      screenMessage(
+        t().deleteDone,
+        t().deleteDoneText,
+        el("button", { class: "button button--primary", type: "button", onclick: () => ((state.view = { name: "inventory" }), void boot()) }, t().startOver),
+      );
+    redraw();
+  });
+  document.addEventListener("keydown", onKey);
+  document.body.append(overlay);
+  requestAnimationFrame(() => overlay.classList.add("is-open"));
+  input.focus();
 }
 
 function profileUserId(view: Extract<View, { name: "profile" }>) {

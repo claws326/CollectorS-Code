@@ -1,4 +1,5 @@
 import { parseBackground } from "./backgrounds.js";
+import { isMissing, NotReadyError } from "./banco.js";
 import { getCard } from "./catalog.js";
 import { ownsCard } from "./collection.js";
 import { supabase } from "./supabase.js";
@@ -12,6 +13,8 @@ export type ProfileSettings = {
   avatar: string | null;
   /** Mostruário (Display → Cards): uma carta e o fundo dela. */
   showcase: { cardId: string | null; background: string | null };
+  /** Perfil aberto: outras pessoas podem ver e achar na busca. Começa fechado. */
+  isPublic: boolean;
 };
 
 export class ProfileError extends Error {
@@ -25,24 +28,38 @@ function assertUserId(userId: string) {
   if (!discordIdPattern.test(userId)) throw new ProfileError("INVALID_INPUT");
 }
 
-const empty: ProfileSettings = { banner: null, avatar: null, showcase: { cardId: null, background: null } };
+type ProfileRow = {
+  banner: string | null;
+  avatar: string | null;
+  showcase_card_id: string | null;
+  showcase_background: string | null;
+  is_public?: boolean;
+};
+
+const empty: ProfileSettings = { banner: null, avatar: null, showcase: { cardId: null, background: null }, isPublic: false };
 
 export async function getProfileSettings(userId: string): Promise<ProfileSettings> {
   assertUserId(userId);
-  const { data, error } = await supabase
-    .from("user_profiles")
-    .select("banner, avatar, showcase_card_id, showcase_background")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (error) throw error;
+  const read = async (columns: string) => {
+    const { data, error } = await supabase.from("user_profiles").select(columns).eq("user_id", userId).maybeSingle();
+    if (error) throw error;
+    return data as unknown as ProfileRow | null;
+  };
+  const basic = "banner, avatar, showcase_card_id, showcase_background";
+  // Sem a migração 011, todo perfil conta como fechado.
+  const data = await read(`${basic}, is_public`).catch((error) => {
+    if (isMissing(error)) return read(basic);
+    throw error;
+  });
   if (!data) return structuredClone(empty);
 
   // Carta que saiu do catálogo some do mostruário.
-  const cardId = data.showcase_card_id && getCard(data.showcase_card_id) ? (data.showcase_card_id as string) : null;
+  const cardId = data.showcase_card_id && getCard(data.showcase_card_id) ? data.showcase_card_id : null;
   return {
     banner: data.banner,
     avatar: data.avatar,
     showcase: { cardId, background: data.showcase_background },
+    isPublic: data.is_public ?? false,
   };
 }
 
@@ -62,12 +79,13 @@ type ProfileUpdate = Partial<{
   banner: unknown;
   avatar: unknown;
   showcase: Partial<{ cardId: unknown; background: unknown }>;
+  isPublic: unknown;
 }>;
 
 /** Atualiza só os campos enviados. Valida fundos e se a carta do mostruário é da pessoa. */
 export async function updateProfile(userId: string, update: ProfileUpdate): Promise<ProfileSettings> {
   assertUserId(userId);
-  const row: Record<string, string | null> = {};
+  const row: Record<string, string | boolean | null> = {};
 
   try {
     if ("banner" in update) row.banner = parseBackground(update.banner);
@@ -77,6 +95,11 @@ export async function updateProfile(userId: string, update: ProfileUpdate): Prom
     }
   } catch {
     throw new ProfileError("INVALID_INPUT");
+  }
+
+  if ("isPublic" in update) {
+    if (typeof update.isPublic !== "boolean") throw new ProfileError("INVALID_INPUT");
+    row.is_public = update.isPublic;
   }
 
   if (update.showcase && "cardId" in update.showcase) {
@@ -94,25 +117,28 @@ export async function updateProfile(userId: string, update: ProfileUpdate): Prom
     const { error } = await supabase
       .from("user_profiles")
       .upsert({ user_id: userId, ...row, updated_at: new Date().toISOString() });
-    if (error) throw error;
+    if (error) throw isMissing(error) ? new NotReadyError() : error;
   }
   return getProfileSettings(userId);
 }
 
-/** Procura pessoas que já jogaram, pelo nome de usuário ou apelido. */
+/** Outra pessoa pode ver este perfil? O próprio dono sempre pode. */
+export async function canSeeProfile(userId: string, viewerId: string) {
+  return userId === viewerId || (await getProfileSettings(userId)).isPublic;
+}
+
+/** Procura pessoas pelo nome de usuário ou apelido. Só aparece quem abriu o perfil. */
 export async function searchPlayers(query: string) {
-  const term = query.trim().replace(/[%_,()\\]/g, "").slice(0, 32);
+  const term = query.trim().slice(0, 32);
   if (term.length < 2) return [];
-  const { data, error } = await supabase
-    .from("user_daily_pack")
-    .select("user_id, user_name, display_name")
-    .or(`user_name.ilike.%${term}%,display_name.ilike.%${term}%`)
-    .order("updated_at", { ascending: false })
-    .limit(10);
-  if (error) throw error;
-  return (data ?? []).map((row) => ({
-    id: row.user_id as string,
-    name: (row.display_name ?? row.user_name ?? "Jogador") as string,
-    username: (row.user_name ?? null) as string | null,
+  const { data, error } = await supabase.rpc("search_players", { p_term: term });
+  if (error) {
+    if (isMissing(error)) return [];
+    throw error;
+  }
+  return ((data ?? []) as { user_id: string; user_name: string | null; display_name: string | null }[]).map((row) => ({
+    id: row.user_id,
+    name: row.display_name ?? row.user_name ?? "Jogador",
+    username: row.user_name,
   }));
 }

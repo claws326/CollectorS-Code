@@ -117,7 +117,6 @@ export type PackOwner = {
   /** Apelido no servidor, ou o nome de exibição global. */
   displayName: string | null;
   guildId: string | null;
-  guildName: string | null;
 };
 
 export type PackCard = {
@@ -161,7 +160,8 @@ export async function openDailyPack(owner: PackOwner): Promise<PackCard[]> {
     p_user_name: owner.userName,
     p_display_name: owner.displayName,
     p_guild_id: owner.guildId,
-    p_guild_name: owner.guildName,
+    // O nome do servidor não é mais guardado.
+    p_guild_name: null,
   });
 
   if (error) throw packErrorFrom(error) ?? error;

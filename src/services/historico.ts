@@ -1,0 +1,40 @@
+import { env } from "../env.js";
+import { isMissing } from "./banco.js";
+import { supabase } from "./supabase.js";
+
+// Histórico de abertura de pacotes (tabela pack_log): só ID, dia e ação, para contagens do conjunto.
+// Quem grava são as funções do banco. Não aparece em nenhuma tela nem na API.
+
+const oneDay = 24 * 60 * 60 * 1000;
+
+/** Soma nos totais (sem ID) e apaga o que passou de 90 dias. */
+async function cleanHistory() {
+  const { error } = await supabase.rpc("clean_pack_log", { p_timezone: env.PACK_TIME_ZONE });
+  if (error && !isMissing(error)) console.error("Não consegui limpar o histórico antigo:", error);
+}
+
+/** Limpa ao iniciar o bot e uma vez por dia. */
+export function startHistoryCleanup() {
+  void cleanHistory();
+  setInterval(() => void cleanHistory(), oneDay).unref();
+}
+
+export type PackNumbers = {
+  first_packs: number;
+  could_return: number;
+  returned: number;
+  packs_opened: number;
+  packs_available: number;
+  chose_target: number;
+  redeemed: number;
+};
+
+/** Números do conjunto nos últimos 90 dias. null = falta a migração 011. */
+export async function getPackNumbers(): Promise<PackNumbers | null> {
+  const { data, error } = await supabase.rpc("pack_numbers", { p_timezone: env.PACK_TIME_ZONE });
+  if (error) {
+    if (isMissing(error)) return null;
+    throw error;
+  }
+  return (Array.isArray(data) ? data[0] : data) as PackNumbers;
+}

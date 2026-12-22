@@ -19,6 +19,8 @@ import {
 } from "../services/collection.js";
 import { rarityChances } from "../services/sorteio.js";
 import { FavoriteError, getFavoriteCounts, getUserFavorites, toggleFavorite } from "../services/favorites.js";
+import { deleteUserData } from "../services/dados.js";
+import { NotReadyError } from "../services/banco.js";
 import { getProfileSettings, getStoredName, ProfileError, searchPlayers, updateProfile } from "../services/profile.js";
 import { avatarUrl, discordAvatarSource, exchangeCode, userFromToken, type DiscordUser } from "./auth.js";
 import { isMediaSize, reducedImage } from "./imagens.js";
@@ -197,14 +199,13 @@ async function packOwnerFrom(user: DiscordUser, guildId: unknown): Promise<PackO
     userName: user.username,
     displayName: user.global_name ?? user.username,
     guildId: null,
-    guildName: null,
   };
   if (typeof guildId !== "string" || !/^\d{1,20}$/.test(guildId)) return owner;
 
   const guild = discordClient?.guilds.cache.get(guildId);
   const member = await guild?.members.fetch(user.id).catch(() => null);
   if (!guild || !member) return owner;
-  return { ...owner, displayName: member.displayName, guildId: guild.id, guildName: guild.name };
+  return { ...owner, displayName: member.displayName, guildId: guild.id };
 }
 
 /** Foto do Discord de qualquer pessoa (pelo bot), como caminho do proxy /avatar/. */
@@ -221,13 +222,16 @@ async function avatarOf(userId: string) {
 /** Perfil de alguém, como os outros veem. */
 async function publicProfile(userId: string, viewer: DiscordUser) {
   const isMe = userId === viewer.id;
+  // Mesma resposta para perfil fechado e para quem nunca jogou: não revela quem usa a plataforma.
+  if (!isMe && !(await getProfileSettings(userId)).isPublic) {
+    throw new HttpError(404, tx("Esse perfil está fechado ou não existe.", "This profile is private or doesn't exist."));
+  }
   const [stored, collection, profile, albums] = await Promise.all([
     isMe ? null : getStoredName(userId),
     getCollection(userId),
     getProfileSettings(userId),
     getSavedAlbums(userId),
   ]);
-  if (!isMe && !stored && !collection.length) throw new HttpError(404, tx("Essa pessoa ainda não tem perfil.", "This person doesn't have a profile yet."));
 
   return {
     user: isMe
@@ -360,6 +364,16 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
         }
         throw error;
       }
+    }
+
+    case "POST /api/me/delete": {
+      // Apaga tudo de quem está logado. A página pede confirmação antes; o servidor confere.
+      const user = await requireUser(req);
+      rateLimit(`delete:${user.id}`, 5);
+      const { confirm } = await readJson(req);
+      if (confirm !== true) throw new HttpError(400, tx("Confirme antes de apagar.", "Please confirm before deleting."));
+      await deleteUserData(user.id);
+      return sendJson(res, 200, { deleted: true });
     }
 
     case "GET /api/players": {
@@ -560,6 +574,12 @@ async function serveStatic(res: ServerResponse, url: URL) {
   res.end(await readFile(file));
 }
 
+/** Falta a migração do banco: avisa o dono no terminal e a pessoa com uma mensagem simples. */
+function notReady(error: NotReadyError) {
+  console.warn(`⚠ ${error.message}`);
+  return new HttpError(503, tx("Essa função ainda não está disponível.", "This feature isn't available yet."));
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", "http://localhost");
 
@@ -596,9 +616,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (url.pathname.startsWith("/auth/")) return await handleAuth(req, res, url);
     if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, tx("Método não permitido.", "Method not allowed."));
     return await serveStatic(res, url);
-  } catch (error) {
+  } catch (cause) {
+    const error = cause instanceof NotReadyError ? notReady(cause) : cause;
     const status = error instanceof HttpError ? error.status : 500;
-    if (status >= 500) console.error(`Erro em ${req.method} ${url.pathname}:`, error);
+    if (status >= 500 && !(cause instanceof NotReadyError)) console.error(`Erro em ${req.method} ${url.pathname}:`, error);
     if (res.headersSent) return res.end();
     const message = (error instanceof HttpError ? error.text : tx("Erro interno.", "Internal error."))[langOf(req)];
     if (url.pathname.startsWith("/api/")) return sendJson(res, status, { error: "HTTP_" + status, message });

@@ -5,6 +5,7 @@ import {
 import { activeCards } from "../../services/catalog.js";
 import { getCollection } from "../../services/collection.js";
 import { getFavoriteCounts } from "../../services/favorites.js";
+import { canSeeProfile } from "../../services/profile.js";
 import { english, langOf, texts } from "../i18n.js";
 import { createCommand } from "../index.js";
 import { cardActionRows, cardEmbed, cardImageAttachment, inventoryRow, replyWithCommandError } from "./helpers.js";
@@ -42,6 +43,10 @@ createCommand({
 
       const targetUser = interaction.options.getUser("usuario") ?? interaction.user;
       const page = interaction.options.getInteger("pagina") ?? 1;
+      if (!(await canSeeProfile(targetUser.id, interaction.user.id))) {
+        await interaction.editReply({ content: t.profileClosed });
+        return;
+      }
       const entries = await getCollection(targetUser.id);
       const total = activeCards().length;
 

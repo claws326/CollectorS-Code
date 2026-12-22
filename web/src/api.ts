@@ -71,6 +71,8 @@ export type ProfileSettings = {
   banner: string | null;
   avatar: string | null;
   showcase: { cardId: string | null; background: string | null };
+  /** Outras pessoas podem ver o perfil e achá-lo na busca. Começa fechado. */
+  isPublic: boolean;
 };
 
 export type PublicUser = { id: string; name: string; username: string | null; avatar: string };

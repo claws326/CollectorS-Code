@@ -2,7 +2,7 @@ import { ApplicationCommandOptionType, ApplicationCommandType, EmbedBuilder } fr
 import { backgroundColor } from "../../services/backgrounds.js";
 import { activeCards, catalog, getCard } from "../../services/catalog.js";
 import { getCollection } from "../../services/collection.js";
-import { getProfileSettings } from "../../services/profile.js";
+import { canSeeProfile, getProfileSettings } from "../../services/profile.js";
 import { english, langOf, pick, texts } from "../i18n.js";
 import { createCommand } from "../index.js";
 import { brandColor, cardImageAttachment, hexColor, inventoryRow, replyWithCommandError } from "./helpers.js";
@@ -29,6 +29,10 @@ createCommand({
       await interaction.deferReply();
 
       const target = interaction.options.getUser("usuario") ?? interaction.user;
+      if (!(await canSeeProfile(target.id, interaction.user.id))) {
+        await interaction.editReply({ content: t.profileClosed });
+        return;
+      }
       const member = interaction.options.getMember("usuario") ?? (target.id === interaction.user.id ? interaction.member : null);
       const name = member && "displayName" in member ? member.displayName : target.displayName;
 

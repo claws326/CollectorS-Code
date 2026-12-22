@@ -1729,3 +1729,34 @@ button.brand {
   accent-color: var(--accent);
   margin: 0;
 }
+.setting h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.setting-option--tall {
+  flex: 1 1 220px;
+  align-items: flex-start;
+}
+.setting-option--tall span {
+  display: grid;
+  gap: 2px;
+}
+.setting-option--tall small {
+  font-weight: 400;
+}
+.button--danger {
+  justify-self: start;
+  border-color: var(--danger);
+  background: transparent;
+  color: var(--danger);
+}
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+.profile__privacy {
+  font-size: 13px;
+}

@@ -2,6 +2,7 @@ import "./services/entry-point.js";
 import { bootstrap } from "@constatic/base";
 import { GatewayIntentBits } from "discord.js";
 import { env } from "./env.js";
+import { startHistoryCleanup } from "./services/historico.js";
 import { catalog, testMode } from "./services/catalog.js";
 import { startWebServer } from "./web/server.js";
 
@@ -21,3 +22,4 @@ const { client } = await bootstrap({
 });
 
 startWebServer(client);
+startHistoryCleanup();

@@ -97,6 +97,9 @@ export function profilePage(options: ProfilePageOptions) {
       { class: "profile__who" },
       el("h1", {}, data.user.name),
       data.user.username ? el("span", { class: "muted" }, `@${data.user.username}`) : null,
+      data.isMe
+        ? el("span", { class: "muted profile__privacy" }, data.profile.isPublic ? t().profileOpenBadge : t().profileClosedBadge)
+        : null,
       el("span", { class: "profile__stats" }, t().cardsCount(ownedCards, totalCards)),
     ),
     editButtons,

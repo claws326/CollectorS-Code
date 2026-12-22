@@ -83,6 +83,17 @@ const pt = {
   featured: (card: string) => `🖼️ Em destaque: **${card}**`,
   profileFooter: "Veja o perfil completo, com o mostruário e os álbuns, no inventory.",
 
+  // privacidade
+  profileClosed: "🔒 Esse perfil está fechado. Só a própria pessoa pode abrir, em Configurações, no inventory.",
+  notReady: "Essa função ainda não está disponível.",
+  deleteAsk:
+    "**Apagar seus dados?**\nIsso apaga suas cartas, repetidas, pontos, favoritos, álbuns, prêmios, perfil e histórico. **Não tem como desfazer.**",
+  deleteConfirm: "Apagar tudo",
+  deleteCancel: "Manter meus dados",
+  deleteDone: "Pronto, seus dados foram apagados.",
+  deleteKept: "Nada foi apagado.",
+  deleteError: "Não consegui apagar agora, e nada mudou. Tente de novo em instantes.",
+
   // /figurinha
   stickerNotFound: "Não encontrei uma carta com esse nome. Confira /colecao e tente novamente.",
   stickerLocked: "Você ainda não desbloqueou essa carta.",
@@ -145,6 +156,16 @@ const en: Messages = {
   inCollection: (have, total) => `📖 **${have}/${total}** cards in the collection`,
   featured: (card) => `🖼️ Featured: **${card}**`,
   profileFooter: "See the full profile, with the showcase and albums, in the inventory.",
+
+  profileClosed: "🔒 This profile is private. Only its owner can open it, in Settings, in the inventory.",
+  notReady: "This feature isn't available yet.",
+  deleteAsk:
+    "**Delete your data?**\nThis deletes your cards, duplicates, points, favorites, albums, rewards, profile and history. **It can't be undone.**",
+  deleteConfirm: "Delete everything",
+  deleteCancel: "Keep my data",
+  deleteDone: "Done, your data was deleted.",
+  deleteKept: "Nothing was deleted.",
+  deleteError: "Couldn't delete right now, and nothing changed. Please try again shortly.",
 
   stickerNotFound: "I couldn't find a card with that name. Check /collection and try again.",
   stickerLocked: "You haven't unlocked this card yet.",
