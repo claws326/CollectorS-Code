@@ -545,6 +545,8 @@
     <tr><td><code>npm run dev</code></td><td>Inicia em modo desenvolvimento (com as cartas de teste).</td></tr>
     <tr><td><code>npm run build:web</code></td><td>Reconstrói só a página/Activity.</td></tr>
     <tr><td><code>npm run conferir</code></td><td><b>Por onde começar.</b> Diz o que já está pronto e qual é o próximo passo: banco, imagens e montagem do programa. Só lê: não muda nada e não mostra nenhuma chave.</td></tr>
+    <tr><td><code>npm run copia E:\Copias</code></td><td><b>Cópia de segurança.</b> Guarda em um arquivo só o código com o histórico, as artes originais e os dados do banco, e confere no fim. Não leva o <code>.env</code>: guarde-o à parte. A cópia tem dados de pessoas: use um HD externo e apague em até 30 dias. O README explica como recuperar.</td></tr>
+    <tr><td><code>npm run copia:banco</code></td><td>Só se o Supabase se perder: cria o arquivo SQL que devolve os dados da cópia a um projeto novo e vazio.</td></tr>
     <tr><td><code>npm run check</code></td><td>Confere os tipos do bot e da página.</td></tr>
     <tr><td><code>npm run numeros</code></td><td>Mostra as medidas do jogo (seção 11).</td></tr>
     <tr><td><code>npm run teste:zerar</code>, <code>teste:restaurar</code>, <code>teste:esquecer</code></td><td>Fim do teste: zerar, voltar atrás e tirar uma pessoa das cópias (seção 11).</td></tr>
@@ -603,7 +605,7 @@
     <div class="card"><h4>🎟️ Só com login, e por tempo limitado</h4><p>As cartas só aparecem para quem entrou com o Discord, e cada pessoa recebe a arte só das cartas que tem ou que aparecem no perfil que ela visita. O link de cada imagem funciona como um ingresso com nome e validade: só serve para quem recebeu e vence em 6 a 12 horas.</p></div>
     <div class="card"><h4>🖼️ Só versões reduzidas no site</h4><p>O site mostra cópias menores das cartas. A carta em tamanho cheio e a arte original nunca saem do servidor. Botão direito, toque longo e arrastar ficam desligados em cima das cartas.</p></div>
     <div class="card"><h4>💧 Marca-d'água no Discord</h4><p>No chat qualquer pessoa pode salvar imagens. Por isso o bot envia uma cópia pequena com o nome CollectorS uma vez, reto, perto da parte de baixo da carta (a 30% da altura), inclusive nos GIFs. A arte original não é alterada.</p></div>
-    <div class="card"><h4>📁 Artes fora do histórico do código</h4><p>O Git guarda o histórico do código. As artes originais ficam de fora, para nunca irem parar num site de código. Por isso, guarde uma cópia de segurança delas em outro lugar.</p></div>
+    <div class="card"><h4>📁 Artes fora do histórico do código</h4><p>O Git guarda o histórico do código. As artes originais ficam de fora, para nunca irem parar num site de código. Por isso, guarde uma cópia de segurança delas com <code>npm run copia</code>.</p></div>
     <div class="card"><h4>🚫 Robôs de IA barrados</h4><p>Quando um robô de IA conhecido (do ChatGPT, Claude, Gemini, Meta, Perplexity e outros) tenta entrar no site, recebe "acesso negado" e não vê nada: nem a página, nem as imagens.</p></div>
     <div class="card"><h4>📜 Placa de "proibido" (robots.txt)</h4><p>Todo site pode ter uma "placa" no endereço <code>/robots.txt</code> dizendo o que os robôs podem fazer. A nossa diz: nenhum robô pode ler o site, e o uso para IA é proibido.</p></div>
     <div class="card"><h4>🏷️ Etiquetas "noai"</h4><p>Cada página e cada imagem levam etiquetas invisíveis dizendo "não use para IA" e "não mostre em buscadores", além da reserva de direitos de mineração de dados reconhecida na Europa.</p></div>

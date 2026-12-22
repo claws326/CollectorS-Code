@@ -13,6 +13,8 @@
     "start:teste": "node --env-file=.env ./dist/index.js --teste",
     "start:colaboradores": "node --env-file=.env ./dist/index.js --colaboradores",
     "conferir": "tsx ./scripts/conferir.ts",
+    "copia": "tsx --env-file=.env ./scripts/copia.ts",
+    "copia:banco": "tsx ./scripts/devolver-banco.ts",
     "check": "tsc --noEmit && tsc --noEmit -p web",
     "teste:zerar": "tsx --env-file=.env ./scripts/zerar-teste.ts",
     "teste:restaurar": "tsx --env-file=.env ./scripts/restaurar-teste.ts",

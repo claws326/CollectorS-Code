@@ -83,15 +83,20 @@ export function deleteParticipants() {
 
 export type Backup = { /** Projeto do Supabase de onde veio. */ banco: string; criadaEm: string; apagarAte: string; tabelas: Record<string, Record<string, unknown>[]> };
 
-/** Grava a cópia e confere relendo o arquivo. Lança se algo não bater. */
-export function saveBackup(banco: string, tables: Backup["tabelas"], now = new Date()) {
-  const name = `copia-${now.toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`;
+/** Monta a cópia dos dados do banco, com o prazo de 30 dias. */
+export function makeBackup(banco: string, tables: Backup["tabelas"], now = new Date()) {
   const backup: Backup = {
     banco,
     criadaEm: now.toISOString(),
     apagarAte: new Date(now.getTime() + backupDays * 86_400_000).toISOString().slice(0, 10),
     tabelas: tables,
   };
+  return { name: `copia-${now.toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`, backup };
+}
+
+/** Grava a cópia e confere relendo o arquivo. Lança se algo não bater. */
+export function saveBackup(banco: string, tables: Backup["tabelas"], now = new Date()) {
+  const { name, backup } = makeBackup(banco, tables, now);
   writeJson(name, backup);
   const saved = readJson(name) as Backup;
   for (const [table, rows] of Object.entries(tables)) {

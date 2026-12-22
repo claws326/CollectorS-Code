@@ -268,7 +268,7 @@ As artes das cartas são protegidas por contrato com os artistas: **nenhuma inte
 - **Print e cópia técnica:** quem vê uma carta pode tirar um print, e alguém com conhecimento técnico consegue extrair a versão reduzida da página. Nenhum site consegue impedir isso.
 - No chat do Discord, qualquer pessoa pode salvar a cópia pequena com a marca-d'água.
 - As figurinhas do servidor (`/figurinha`) são imagens enviadas ao Discord e ficam fora destas proteções.
-- As artes originais (`catalog/images/`) não vão para o Git: guarde uma cópia de segurança delas em outro lugar.
+- As artes originais (`catalog/images/`) não vão para o Git: guarde uma cópia de segurança com `npm run copia`.
 - Um robô que **finge ser um navegador comum** não é reconhecido pelo nome. Para pegar esses, use as proteções do Cloudflare abaixo.
 - Prints e cópias são cobertos pelos termos e pelo contrato.
 - Mensagens do Discord enviadas **antes** do bucket ficar privado usavam o link antigo e podem ficar sem imagem.
@@ -293,6 +293,37 @@ O bot e a página são um único processo Node que precisa ficar ligado, com um 
 
 Em qualquer opção, crie o `.env` no servidor e rode `npm run build && npm start`. A pasta `.cache/` pode ser apagada sem problema: os GIFs são gerados de novo.
 
+## Cópia de segurança
+
+Hoje, o código e as artes estão só neste computador. Com um HD externo ligado, crie uma pasta nele e rode:
+
+```
+npm run copia E:\Copias
+```
+
+Sai um arquivo só, com a data no nome: o código com todo o histórico, a pasta do catálogo com as artes originais e os dados do banco. No fim, o comando abre a cópia em outra pasta e confere arquivo por arquivo.
+
+- **O `.env` não vai na cópia.** Guarde-o à parte, em lugar seguro, como um gerenciador de senhas. Se ele se perder, crie chaves novas nos painéis do Discord e do Supabase.
+- A pasta `dados-do-teste` também não vai.
+- **A cópia tem dados de pessoas e as artes originais.** Nunca coloque em pasta pública, na nuvem ou em grupo.
+- **Guarde no máximo 30 dias.** Quem apaga os dados no app precisa sumir das cópias também. O comando mostra quais venceram, mas quem apaga é você.
+- Ele só lê o projeto e o banco, e não envia nada.
+
+**Como recuperar em outro computador** (o mesmo passo a passo vai dentro da cópia, em `LEIA-ME.txt`):
+
+1. Instale o Git e o Node.js. Extraia a cópia em uma pasta nova: `tar -xf collectors-....tar.gz`.
+2. Nessa pasta: `git clone codigo.bundle Plataform`.
+3. Copie o conteúdo de `catalogo` para dentro de `Plataform/catalog`, por cima. Se existir `mudancas-sem-commit`, copie o conteúdo dela para dentro de `Plataform`, por cima.
+4. Coloque o seu `.env` em `Plataform`. Lá dentro, rode `npm install` e depois `npm run conferir`.
+
+Se o Supabase continua no ar, acabou. **Só se o banco também se perdeu:**
+
+1. Crie um projeto novo no Supabase, rode `supabase/schema.sql` nele e troque as chaves no `.env`.
+2. Crie a pasta `Plataform/dados-do-teste` e copie para ela o arquivo da pasta `banco` da cópia.
+3. Tire quem apagou os dados depois da cópia: `npm run teste:esquecer <ID do Discord>`.
+4. Rode `npm run copia:banco`. Ele cria um arquivo `devolver-....sql`: rode no SQL Editor e depois apague. Ele só aceita um banco vazio e grava tudo ou nada.
+5. Rode `npm run catalog:upload` e `npm run conferir`.
+
 ## Estrutura
 
 ```
@@ -303,6 +334,8 @@ catalog/
   previews/             prévias das cartas montadas (não vai para o Git)
 scripts/
   conferir.ts           diz em que passo está a instalação (npm run conferir); passos.ts tem as regras
+  copia.ts              cópia de segurança (npm run copia); devolver-banco.ts recupera o banco (npm run copia:banco)
+  copia-regras.ts       lista das tabelas e regras da cópia; banco.ts lê as tabelas
   numeros.ts            medidas do jogo, sem ID de ninguém (npm run numeros); relatorio.ts monta o texto
   zerar-teste.ts        fim do teste: cópia e zerar (npm run teste:zerar)
   restaurar-teste.ts    volta atrás a partir da cópia (npm run teste:restaurar)

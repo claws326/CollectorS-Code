@@ -1,41 +1,14 @@
 import { env } from "../src/env.js";
 import { resetCollections } from "../src/services/cartas-especiais.js";
-import { supabase } from "../src/services/supabase.js";
 import { backupDays, expiredBackups, isSyncedFolder, readParticipants, saveBackup, saveReport, testFolder } from "../src/services/teste-fechado.js";
+import { readAll } from "./banco.js";
+import { tables } from "./copia-regras.js";
 import { buildReport } from "./relatorio.js";
 import { confirmTyping, hasFlag, readCatalog, stop } from "./comum.js";
 
 // npm run teste:zerar              só mostra o que seria apagado
 // npm run teste:zerar -- --apagar  faz a cópia, pede a confirmação digitada e zera
 // Rode com o bot parado. As cartas especiais já entregues ficam.
-
-const tables: Record<string, string[]> = {
-  user_cards: ["user_id", "card_id"],
-  user_daily_pack: ["user_id"],
-  user_progress: ["user_id"],
-  user_rewards: ["user_id", "reward_id"],
-  user_favorites: ["user_id", "card_id"],
-  user_albums: ["user_id", "album_id"],
-  user_profiles: ["user_id"],
-  user_seen: ["user_id", "item"],
-  pack_log: ["id"],
-  pack_log_totals: ["day", "action"],
-  daily_counts: ["day", "name"],
-  trades: ["id"],
-};
-
-async function readAll(table: string, keys: string[]) {
-  const rows: Record<string, unknown>[] = [];
-  const size = 1000;
-  for (let from = 0; ; from += size) {
-    let query = supabase.from(table).select("*");
-    for (const key of keys) query = query.order(key);
-    const { data, error } = await query.range(from, from + size - 1);
-    if (error) throw new Error(`${table}: ${error.message}`);
-    rows.push(...(data as Record<string, unknown>[]));
-    if (data.length < size) return rows;
-  }
-}
 
 const keep = readCatalog().cards.filter((card) => card.special).map((card) => card.id);
 const environment = new URL(env.SUPABASE_URL).hostname.split(".")[0]!;
@@ -75,7 +48,7 @@ if (!(await confirmTyping(`ZERAR ${environment}`))) stop("A confirmação não b
 // A cópia vem antes: se ela falhar, nada é apagado.
 const saved: Record<string, Record<string, unknown>[]> = {};
 try {
-  for (const [table, keys] of Object.entries(tables)) saved[table] = await readAll(table, keys);
+  for (const table of Object.keys(tables)) saved[table] = await readAll(table);
 } catch (error) {
   stop(`Não consegui copiar os dados. Nada foi mudado. (${(error as Error).message})`);
 }
