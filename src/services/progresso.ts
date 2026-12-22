@@ -3,6 +3,7 @@ import { isMissing, NotReadyError } from "./banco.js";
 import { activeCards, catalog, getCard, isObtainable } from "./catalog.js";
 import { ownsCard } from "./collection.js";
 import { count } from "./historico.js";
+import { nextItem } from "./itens.js";
 import { supabase } from "./supabase.js";
 
 // Repetidas viram pontos: cada carta repetida enche 1 ponto da barra (função open_pack, no banco).
@@ -15,6 +16,8 @@ export type Progress = {
   goal: number;
   /** Carta escolhida, ou null se falta escolher. */
   target: string | null;
+  /** Com todas as cartas: o próximo item de perfil. null = faltam cartas, ou não há mais itens. */
+  item: { id: string; kind: string; value: string; name: string; nameEn: string } | null;
 };
 
 export class TargetError extends Error {
@@ -41,6 +44,7 @@ export async function getProgress(userId: string, owned: { has(id: string): bool
     goal: catalog.pointsPerCard,
     // Se a carta saiu num pacote (ou saiu do catálogo), é hora de escolher outra.
     target: target && isObtainable(getCard(target)) && !owned.has(target) ? target : null,
+    item: await nextItem(userId, owned),
   };
 }
 

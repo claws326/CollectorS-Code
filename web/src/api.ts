@@ -59,7 +59,19 @@ export type Album = {
 export type Weather = "doces";
 
 /** Pontos das repetidas e a carta escolhida (null = falta escolher). */
-export type Progress = { points: number; goal: number; target: string | null };
+export type Progress = {
+  points: number;
+  goal: number;
+  target: string | null;
+  /** Com todas as cartas: o próximo item de perfil que a barra libera. */
+  item: ProfileItem | null;
+};
+
+/** Item de perfil. value: o fundo ("preset:<id>") ou a moldura da foto. */
+export type ProfileItem = { id: string; kind: "fundo" | "moldura"; value: string; name: string; nameEn: string };
+
+/** Resposta da troca de pontos por um item. */
+export type RedeemedItem = { after: { progress: Progress | null; rewards: string[] } | null };
 
 /** Resposta da troca de pontos por uma carta. */
 export type Redeemed = { card: Card; /** null = gravado, mas o servidor não leu o estado novo (busque /api/me). */ after: { progress: Progress | null; rewards: string[] } | null };
@@ -85,7 +97,7 @@ export type PackResult = {
 export type SlotLayout = { x: number; y: number; w: number; z: number };
 export type AlbumLayout = Record<string, SlotLayout>;
 
-export type BackgroundOption = { id: string; name: string; nameEn: string };
+export type BackgroundOption = { id: string; name: string; nameEn: string; /** Prêmio que libera o fundo. */ item: string | null };
 
 export type Catalog = {
   cardsPerPack: number;
@@ -94,17 +106,28 @@ export type Catalog = {
   albums: Album[];
   /** Fundos prontos da plataforma (banner, foto, mostruário, álbuns). */
   backgrounds: BackgroundOption[];
+  /** Itens de perfil, na ordem em que são liberados. */
+  items: ProfileItem[];
+  pieces: Piece[];
 };
+
+export type PieceKind = "forma" | "destaque" | "moldura" | "estampa" | "disposicao";
+export type Look = Record<PieceKind, string | null>;
+
+/** Peça para personalizar o perfil (visual em pecas.css). cards e reward: o que falta para liberar. */
+export type Piece = { kind: PieceKind; id: string; name: string; nameEn: string; color?: string; cards?: number; reward?: string };
 
 /** Personalização do perfil. Fundos: "#rrggbb", "preset:<id>" ou null (padrão / foto do Discord). */
 export type ProfileSettings = {
   banner: string | null;
   avatar: string | null;
-  showcase: { cardId: string | null; background: string | null };
+  showcase: { cardId: string | null; leftId: string | null; rightId: string | null; background: string | null };
   /** Outras pessoas podem ver o perfil e achá-lo na busca. Começa fechado. */
   isPublic: boolean;
   /** Título escolhido ("album:<id>"), ou null. */
   title: string | null;
+  /** Peças escolhidas (null = padrão). */
+  look: Look;
 };
 
 export type PublicUser = { id: string; name: string; username: string | null; avatar: string };

@@ -22,6 +22,8 @@ import { FavoriteError, getFavoriteCounts, getUserFavorites, toggleFavorite } fr
 import { packSummary } from "../services/resumo.js";
 import { getRewards, rewardOf, rewardTitle, syncRewards } from "../services/premios.js";
 import { getProgress, redeemTarget, setTarget, TargetError } from "../services/progresso.js";
+import { ItemError, profileItems, redeemItem } from "../services/itens.js";
+import { pieces } from "../services/pecas.js";
 import { deleteUserData } from "../services/dados.js";
 import { count, logVisit } from "../services/historico.js";
 import { getSeen, markSeen } from "../services/vistos.js";
@@ -250,7 +252,7 @@ async function publicProfile(userId: string, viewer: DiscordUser) {
   ]);
 
   // Carta especial dos outros só aparece se estiver no mostruário.
-  const shown = isMe ? collection : collection.filter((entry) => !entry.card.special || entry.card.id === profile.showcase.cardId);
+  const shown = isMe ? collection : collection.filter((entry) => !entry.card.special || Object.values(profile.showcase).includes(entry.card.id));
   return {
     user: isMe
       ? { id: viewer.id, name: viewer.global_name ?? viewer.username, username: viewer.username, avatar: avatarUrl(viewer) }
@@ -335,7 +337,15 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
           cards: album.cardIds,
           reward: { id: rewardOf(album), ...rewardTitle(album), weather: album.weather ?? null },
         })),
-        backgrounds: backgroundPresets.map(({ id, name, nameEn }) => ({ id, name, nameEn })),
+        backgrounds: backgroundPresets.map(({ id, name, nameEn }) => ({
+          id,
+          name,
+          nameEn,
+          /** Prêmio que libera este fundo (null = liberado para todos). */
+          item: profileItems.find((item) => item.value === `preset:${id}`)?.id ?? null,
+        })),
+        items: profileItems,
+        pieces,
       });
     }
 
@@ -397,7 +407,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
             error.code === "CARD_NOT_OWNED"
               ? tx("Você só pode mostrar cartas que tem.", "You can only show cards you own.")
               : error.code === "REWARD_NOT_EARNED"
-                ? tx("Complete a coleção para usar este título.", "Complete the collection to use this title.")
+                ? tx("Você ainda não ganhou este prêmio.", "You haven't earned this reward yet.")
                 : tx("Escolha inválida.", "Invalid choice.")
           )[lang];
           return sendJson(res, 400, { error: error.code, message });
@@ -459,6 +469,17 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
         card: publicCard(card, user.id),
         after: after && { progress: after[0], rewards: [...after[1].earned] },
       });
+    }
+
+    case "POST /api/item/redeem": {
+      // Com todas as cartas, a barra cheia vira um item de perfil.
+      const user = await requireUser(req);
+      rateLimit(`redeem:${user.id}`, 20);
+      const { itemId, points } = await readJson(req);
+      const owned = new Set((await getCollection(user.id)).map((entry) => entry.card.id));
+      await redeemItem(user.id, owned, itemId, points);
+      const after = await Promise.all([getProgress(user.id, owned), getRewards(user.id)]).catch(logAfterSave);
+      return sendJson(res, 200, { after: after && { progress: after[0], rewards: [...after[1]] } });
     }
 
     case "GET /api/players": {
@@ -679,8 +700,9 @@ function notReady(error: NotReadyError) {
   return new HttpError(503, tx("Essa função ainda não está disponível.", "This feature isn't available yet."));
 }
 
-function targetError(error: TargetError) {
+function targetError(error: TargetError | ItemError) {
   const text = {
+    NOT_AVAILABLE: tx("Esse item não está disponível. Atualize a página.", "This item isn't available. Refresh the page."),
     INVALID_CARD: tx("Carta inválida.", "Invalid card."),
     CARD_OWNED: tx("Você já tem essa carta. Escolha outra.", "You already have this card. Choose another one."),
     NOT_ENOUGH_POINTS: tx("A barra ainda não está cheia.", "The bar isn't full yet."),
@@ -726,7 +748,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, tx("Método não permitido.", "Method not allowed."));
     return await serveStatic(res, url);
   } catch (cause) {
-    const error = cause instanceof NotReadyError ? notReady(cause) : cause instanceof TargetError ? targetError(cause) : cause;
+    const error = cause instanceof NotReadyError ? notReady(cause) : cause instanceof TargetError || cause instanceof ItemError ? targetError(cause) : cause;
     const status = error instanceof HttpError ? error.status : 500;
     if (status >= 500 && !(cause instanceof NotReadyError)) console.error(`Erro em ${req.method} ${url.pathname}:`, error);
     if (status === 500 && ["/api/catalog", "/api/me", "/api/token"].includes(url.pathname)) count({ app_erro: 1 });

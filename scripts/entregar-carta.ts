@@ -17,6 +17,7 @@ const cards = (codes ?? "").split(",").filter(Boolean).map((code) => {
   if (!card) stop(`Não existe carta com o código "${code}".`);
   if (!card.special) stop(`"${card.name}" não é uma carta especial. Só cartas com "special": true são entregues à mão.`);
   if (!card.active) stop(`"${card.name}" está desligada no catálogo ("active": false).`);
+  if (card.test && !undo) console.warn(`⚠ "${card.name}" está marcada como teste: só aparece com start:teste ou start:colaboradores.`);
   return card;
 });
 if (!cards.length) stop("Diga o código da carta. Exemplo: npm run carta:entregar -- carta-101 123456789012345678");

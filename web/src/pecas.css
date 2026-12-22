@@ -1,0 +1,296 @@
+/* Peças do perfil (web/src/pecas.ts). Nada aqui é animado, para não pesar no celular. */
+
+/* ---------- Forma da foto ---------- */
+.foto {
+  position: relative;
+  display: inline-grid;
+  margin: 8px;
+}
+.foto--quadrado .profile__avatar {
+  border-radius: 22%;
+}
+.foto--hexagono .profile__avatar {
+  border: 0;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%);
+}
+
+/* ---------- Moldura: um desenho em volta da foto ---------- */
+.moldura {
+  position: absolute;
+  inset: -14%;
+  pointer-events: none;
+}
+.moldura svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.moldura__brilho {
+  filter: drop-shadow(0 0 4px var(--destaque, var(--accent))) drop-shadow(0 0 9px var(--destaque, var(--accent)));
+}
+
+/* ---------- Cor de destaque ---------- */
+.has-destaque .profile__who h1 {
+  justify-self: start;
+  padding-bottom: 3px;
+  border-bottom: 3px solid var(--destaque);
+}
+.has-destaque .profile__edit .button {
+  border-color: var(--destaque);
+  box-shadow: inset 0 0 0 1px var(--destaque);
+}
+
+/* ---------- Estampa: por cima do fundo, atrás das cartas ---------- */
+.profile__banner {
+  position: relative;
+}
+.estampa {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.3;
+}
+.profile__banner .estampa {
+  z-index: 0;
+}
+.estampa--bolinhas {
+  background: radial-gradient(circle, #fff 0 5px, transparent 6px) 0 0 / 36px 36px;
+}
+.estampa--listras {
+  background: repeating-linear-gradient(45deg, #fff 0 8px, transparent 8px 28px);
+}
+.estampa--ondas {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='24'%3E%3Cpath d='M0 12Q15 0 30 12T60 12' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E") 0 0 / 60px 24px;
+}
+/* Pegada genérica: uma almofada e três dedos. */
+.estampa--pegadas {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' fill='%23fff'%3E%3Cg id='p'%3E%3Cellipse cx='20' cy='28' rx='8' ry='7'/%3E%3Cellipse cx='9' cy='16' rx='3' ry='4.5' transform='rotate(-20 9 16)'/%3E%3Cellipse cx='20' cy='12' rx='3' ry='5'/%3E%3Cellipse cx='31' cy='16' rx='3' ry='4.5' transform='rotate(20 31 16)'/%3E%3C/g%3E%3Cuse href='%23p' x='40' y='40'/%3E%3C/svg%3E") 0 0 / 80px 80px;
+}
+.estampa--garras {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' fill='%23fff'%3E%3Cg id='g'%3E%3Cpath d='M8 6Q14 24 8 44Q3 24 8 6Z'/%3E%3Cpath d='M22 4Q29 26 22 50Q16 26 22 4Z'/%3E%3Cpath d='M36 6Q42 24 36 44Q31 24 36 6Z'/%3E%3C/g%3E%3Cuse href='%23g' x='48' y='46'/%3E%3C/svg%3E") 0 0 / 96px 96px;
+}
+.estampa--estrelas {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90' fill='%23fff'%3E%3Cpath id='e' d='M22 6L26 18L38 22L26 26L22 38L18 26L6 22L18 18Z'/%3E%3Cuse href='%23e' x='44' y='46'/%3E%3Ccircle cx='68' cy='20' r='2.5'/%3E%3Ccircle cx='20' cy='66' r='2.5'/%3E%3C/svg%3E") 0 0 / 90px 90px;
+}
+.estampa--lascas {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' fill='%23fff'%3E%3Cpath d='M10 12L30 4L24 30Z'/%3E%3Cpath d='M58 16L88 30L66 40Z' opacity='.6'/%3E%3Cpath d='M20 56L40 66L16 88Z' opacity='.7'/%3E%3Cpath d='M62 66L84 60L78 92Z'/%3E%3C/svg%3E") 0 0 / 100px 100px;
+}
+.estampa--constelacao {
+  opacity: 0.45;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='120' fill='%23fff'%3E%3Cpath d='M16 24L54 44L92 22L138 52M54 44L70 94L120 100' fill='none' stroke='%23fff' stroke-width='1.2' opacity='.7'/%3E%3Ccircle cx='16' cy='24' r='3'/%3E%3Ccircle cx='54' cy='44' r='4'/%3E%3Ccircle cx='92' cy='22' r='3'/%3E%3Ccircle cx='138' cy='52' r='4'/%3E%3Ccircle cx='70' cy='94' r='3'/%3E%3Ccircle cx='120' cy='100' r='3'/%3E%3C/svg%3E") 0 0 / 160px 120px;
+}
+
+/* ---------- Disposição do mostruário ---------- */
+.showcase__row--lado .showcase__slot {
+  width: min(28vw, 34dvh, 240px);
+}
+.showcase__row--lado .showcase__card,
+.showcase__row--lado .showcase__add {
+  width: 100%;
+}
+@media (max-width: 700px) {
+  /* Lado a lado continua em uma linha no celular, com as cartas menores. */
+  .showcase__row--lado {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .showcase__row--lado .showcase__slot,
+  .showcase__row--lado .showcase__slot.is-center,
+  .showcase__row--lado .showcase__slot:not(.is-center) {
+    order: 0;
+    flex: 0 1 30%;
+    width: 30%;
+    min-width: 0;
+  }
+  .showcase__row--lado .showcase__caption {
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 11px;
+    text-align: center;
+  }
+}
+
+/* ---------- Tela "Personalizar" ---------- */
+.overlay--custom {
+  padding: 0;
+  place-items: stretch;
+  overflow: hidden;
+  background: var(--bg);
+}
+.custom {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1.2fr) minmax(320px, 1fr);
+  height: 100dvh;
+}
+.custom__preview {
+  position: relative;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+}
+/* O perfil de verdade, menor. */
+.custom__profile {
+  display: grid;
+  gap: 18px;
+  padding: 0 24px 24px;
+  zoom: 0.62;
+}
+.custom__profile .profile__banner {
+  width: auto;
+  margin: 0 -24px;
+}
+.custom__profile .showcase {
+  min-height: 0;
+}
+.custom__side {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
+}
+.custom__side h2 {
+  margin: 0;
+  padding: 18px 20px 8px;
+  font-size: 1.2rem;
+}
+.custom__tabs,
+.custom__where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.custom__tabs {
+  padding: 4px 20px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.custom__tab {
+  flex: none;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.custom__tab.is-active {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--bg);
+}
+.custom__panel {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 16px 20px 24px;
+  overflow: auto;
+}
+.custom__panel h3 {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+.custom__panel p {
+  margin: 0;
+}
+.custom__panel .picker__cards {
+  max-height: none;
+  overflow: visible;
+}
+.custom__foot {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 20px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.custom__foot [role="status"] {
+  flex: 1 1 200px;
+  margin: 0;
+  font-size: 14px;
+}
+.custom__foot [role="status"]:empty {
+  display: none;
+}
+.custom__panel .picker__swatch {
+  align-content: start;
+}
+.custom__swatch-photo {
+  display: grid;
+  place-items: center;
+  height: 64px;
+}
+.custom__swatch-photo .foto {
+  margin: 0;
+}
+.custom__swatch-photo .profile__avatar {
+  width: 40px;
+  height: 40px;
+  border-width: 2px;
+  font-size: 16px;
+}
+.custom__swatch-color {
+  height: 30px;
+  border-radius: 8px;
+}
+.custom__swatch-pattern {
+  position: relative;
+  height: 52px;
+  border-radius: 8px;
+  background: #35566b;
+  isolation: isolate;
+  overflow: hidden;
+}
+.custom__swatch-pattern .estampa {
+  opacity: 0.6;
+  background-size: auto 34px;
+}
+.custom__swatch-layout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 52px;
+}
+.custom__swatch-layout i {
+  width: 18px;
+  aspect-ratio: 5 / 7;
+  border-radius: 3px;
+  background: currentColor;
+  opacity: 0.55;
+}
+.custom__swatch-layout i.is-big {
+  width: 30px;
+  opacity: 0.9;
+}
+.picker__swatch small {
+  color: var(--muted);
+  font-weight: 500;
+}
+@media (max-width: 760px) {
+  .custom {
+    grid-template: minmax(0, 40dvh) minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+  .custom__preview {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .custom__profile {
+    padding: 0 16px 16px;
+    zoom: 0.55;
+  }
+  .custom__profile .profile__banner {
+    margin: 0 -16px;
+  }
+  .custom__side h2 {
+    display: none;
+  }
+  .custom__tabs {
+    padding-top: 12px;
+  }
+}

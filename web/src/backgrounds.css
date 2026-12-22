@@ -109,3 +109,19 @@
     radial-gradient(ellipse 50% 30% at 75% 25%, rgba(140, 160, 180, 0.35), transparent 70%),
     linear-gradient(180deg, #37474f, #1c2833 60%, #0d1418);
 }
+
+/* Prêmios de quem tem todas as cartas (src/services/itens.ts) */
+.bg--premio-lua-vermelha {
+  background-image:
+    radial-gradient(circle at 72% 30%, #ff8a6b 0 7%, #c4212c 12%, rgba(196, 33, 44, 0.35) 17%, transparent 34%),
+    radial-gradient(ellipse 90% 40% at 40% 105%, rgba(120, 16, 30, 0.75), transparent 70%),
+    linear-gradient(180deg, #12040a, #3b0a16 65%, #5c1220);
+}
+
+.bg--premio-mare-alta {
+  background-image:
+    radial-gradient(ellipse 60% 16% at 25% 74%, rgba(190, 255, 240, 0.35), transparent 70%),
+    radial-gradient(ellipse 70% 18% at 80% 86%, rgba(120, 230, 220, 0.4), transparent 70%),
+    radial-gradient(ellipse 120% 45% at 50% 108%, #14b8a6, transparent 75%),
+    linear-gradient(180deg, #031b26, #0b4a55 55%, #0f766e);
+}

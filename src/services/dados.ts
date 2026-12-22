@@ -15,9 +15,8 @@ export async function deleteUserData(userId: string) {
   if (error) throw isMissing(error) ? new NotReadyError() : error;
   count({ dados_apagados: 1 });
   // A pessoa sai também da lista de participantes e das cópias do teste fechado, se estiverem aqui.
-  try {
-    forgetPerson(userId);
-  } catch (cause) {
-    console.error("Dados apagados do banco, mas não dos arquivos do teste. Rode: npm run teste:esquecer -- <ID>", cause);
+  const { failed } = forgetPerson(userId);
+  if (failed.length) {
+    console.error(`⚠ Alguém apagou os dados, mas não consegui ler: ${failed.join(", ")}. Corrija o arquivo e rode: npm run teste:esquecer -- ${userId}`);
   }
 }

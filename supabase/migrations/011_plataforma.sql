@@ -2,14 +2,15 @@
 -- Rode DEPOIS da 010, no SQL Editor do Supabase, de uma vez (tudo numa transação).
 -- Não apaga nenhuma carta. Pode ser rodada mais de uma vez sem problema.
 --
--- • user_profiles: perfil aberto ou fechado (começa fechado para todo mundo) e título.
+-- • user_profiles: perfil aberto ou fechado (começa fechado para todo mundo), título, peças para
+--   personalizar e mostruário com 3 cartas.
 -- • user_daily_pack: pacotes guardados (até 7).
 -- • user_progress: pontos das repetidas e a carta que a pessoa quer buscar.
 -- • user_rewards: prêmios ganhos por completar coleções (não se perdem).
 -- • user_seen: o que a pessoa já viu uma vez (convite do primeiro pacote, cena de coleção completa).
 -- • pack_log: histórico só com ID, dia e ação; some sozinho depois de 90 dias (ficam só totais).
 -- • daily_counts: contadores por dia, sem ID.
--- • search_players, open_pack, redeem_target, set_target, delete_user_data, log_visit, grant_card, revoke_card, reset_collections, clean_pack_log, count_events, app_metrics: funções.
+-- • search_players, open_pack, redeem_target, set_target, redeem_item, delete_user_data, log_visit, grant_card, revoke_card, reset_collections, clean_pack_log, count_events, app_metrics: funções.
 --
 -- A função antiga claim_daily_pack continua no banco, para a versão anterior do bot funcionar.
 
@@ -19,7 +20,12 @@ begin;
 
 alter table public.user_profiles
   add column if not exists is_public boolean not null default false,
-  add column if not exists title_id text check (title_id ~ '^[a-z0-9][a-z0-9_:-]{0,79}$');
+  add column if not exists title_id text check (title_id ~ '^[a-z0-9][a-z0-9_:-]{0,79}$'),
+  -- Mostruário: as cartas dos lados (a do meio é showcase_card_id).
+  add column if not exists showcase_left_id text check (showcase_left_id ~ '^[a-z0-9][a-z0-9_-]{0,63}$'),
+  add column if not exists showcase_right_id text check (showcase_right_id ~ '^[a-z0-9][a-z0-9_-]{0,63}$'),
+  -- Peças do perfil (forma, cor de destaque, moldura, estampa e disposição do mostruário).
+  add column if not exists look jsonb not null default '{}'::jsonb check (jsonb_typeof(look) = 'object');
 
 -- Busca de pessoas: só quem abriu o perfil aparece.
 create or replace function public.search_players(p_term text)
@@ -84,7 +90,7 @@ create table if not exists public.pack_log (
 );
 alter table public.pack_log drop constraint if exists pack_log_action_check;
 alter table public.pack_log add constraint pack_log_action_check
-  check (action in ('abriu', 'primeiro_pacote', 'pacote', 'alvo', 'resgate', 'item'));
+  check (action in ('abriu', 'primeiro_pacote', 'pacote', 'alvo', 'resgate'));
 create index if not exists pack_log_user_id_idx on public.pack_log (user_id);
 create index if not exists pack_log_day_idx on public.pack_log (day);
 
@@ -318,6 +324,38 @@ begin
 end;
 $$;
 
+-- Troca p_cost pontos por um item de perfil (quem confere a ordem e a coleção completa é o servidor).
+create or replace function public.redeem_item(p_user_id text, p_item_id text, p_cost integer, p_expected_points integer)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_points integer;
+begin
+  if p_user_id is null or p_user_id !~ '^[0-9]{1,20}$' then
+    raise exception using errcode = '22023', message = 'INVALID_DISCORD_USER_ID';
+  end if;
+  if p_cost is null or p_cost < 1 then
+    raise exception using errcode = '22023', message = 'INVALID_COST';
+  end if;
+  perform pg_advisory_xact_lock(0, hashtext(p_user_id));
+
+  select g.points into v_points from public.user_progress as g where g.user_id = p_user_id;
+  if v_points is distinct from p_expected_points
+     or exists (select 1 from public.user_rewards as r where r.user_id = p_user_id and r.reward_id = p_item_id) then
+    raise exception using errcode = 'P0001', message = 'ITEM_CHANGED';
+  end if;
+  if coalesce(v_points, 0) < p_cost then
+    raise exception using errcode = 'P0001', message = 'NOT_ENOUGH_POINTS';
+  end if;
+  update public.user_progress as g set points = g.points - p_cost, updated_at = now() where g.user_id = p_user_id;
+  insert into public.user_rewards (user_id, reward_id) values (p_user_id, p_item_id);
+  return v_points - p_cost;
+end;
+$$;
+
 -- Apagar os próprios dados ----------------------------------------------------------
 
 -- Apaga tudo de UMA pessoa, numa operação só. Não tem volta.
@@ -382,7 +420,11 @@ begin
   delete from public.user_cards as c where c.user_id = p_user_id and c.card_id = p_card_id;
   v_had := found;
   delete from public.user_favorites as f where f.user_id = p_user_id and f.card_id = p_card_id;
-  update public.user_profiles as p set showcase_card_id = null where p.user_id = p_user_id and p.showcase_card_id = p_card_id;
+  update public.user_profiles as p
+     set showcase_card_id = nullif(p.showcase_card_id, p_card_id),
+         showcase_left_id = nullif(p.showcase_left_id, p_card_id),
+         showcase_right_id = nullif(p.showcase_right_id, p_card_id)
+   where p.user_id = p_user_id;
   return v_had;
 end;
 $$;
@@ -391,8 +433,8 @@ $$;
 
 -- Só o comando npm run teste:zerar usa. p_apply = false apenas conta, sem mudar nada.
 -- p_keep: cartas especiais, que ficam. p_expected_cards: total de cartas na cópia de segurança;
--- se mudou depois da cópia, recusa. Tudo ou nada.
-create or replace function public.reset_collections(p_timezone text, p_keep text[], p_apply boolean, p_expected_cards integer default null)
+-- se mudou depois da cópia, recusa. p_earned: peças de perfil ganhas com cartas. Tudo ou nada.
+create or replace function public.reset_collections(p_timezone text, p_keep text[], p_apply boolean, p_expected_cards integer default null, p_earned text[] default '{}')
 returns table (people integer, cards integer, points integer, packs integer, rewards integer)
 language plpgsql
 security definer
@@ -425,8 +467,19 @@ begin
     delete from public.pack_log as t where t.id is not null;
     delete from public.pack_log_totals as t where t.day is not null;
     delete from public.daily_counts as t where t.day is not null;
-    update public.user_profiles as p set title_id = null where p.title_id is not null;
-    update public.user_profiles as p set showcase_card_id = null where p.showcase_card_id <> all (v_keep);
+    -- Os fundos de prêmio começam com "premio-".
+    update public.user_profiles as p
+       set title_id = null,
+           -- Só saem as peças ganhas com cartas; as livres ficam.
+           look = (select coalesce(jsonb_object_agg(e.key, e.value), '{}') from jsonb_each_text(p.look) as e where e.value is not null and e.value <> all (coalesce(p_earned, '{}'))),
+           showcase_card_id = case when p.showcase_card_id = any (v_keep) then p.showcase_card_id end,
+           showcase_left_id = case when p.showcase_left_id = any (v_keep) then p.showcase_left_id end,
+           showcase_right_id = case when p.showcase_right_id = any (v_keep) then p.showcase_right_id end,
+           banner = case when p.banner like 'preset:premio-%' then null else p.banner end,
+           avatar = case when p.avatar like 'preset:premio-%' then null else p.avatar end,
+           showcase_background = case when p.showcase_background like 'preset:premio-%' then null else p.showcase_background end
+     where p.user_id is not null;
+    update public.user_albums as a set background = null where a.background like 'preset:premio-%';
     update public.user_daily_pack as d set pack_stock = 1, stock_day = v_today, updated_at = now() where d.user_id is not null;
   end if;
   return next;
@@ -515,7 +568,8 @@ as $$
      where l.day >= coalesce(p_from, l.day) and l.day <= t.day and l.user_id <> all (coalesce(p_ignore, '{}'))
   ),
   visits as (select distinct user_id, day from events where action = 'abriu'),
-  firsts as (select user_id, min(day) as day from events where action = 'primeiro_pacote' group by user_id),
+  -- Primeiro dia com pacote no período: vale também para quem já jogava antes.
+  firsts as (select user_id, min(day) as day from events where action = 'pacote' group by user_id),
   packs as (select e.user_id, e.day from events e join firsts f using (user_id) where e.action = 'pacote'),
   chose as (select user_id, min(day) as day from events where action = 'alvo' group by user_id),
   redeems as (select user_id, min(day) as day, count(*) as total from events where action = 'resgate' group by user_id),
@@ -592,7 +646,7 @@ as $$
     'favorites', (select coalesce(jsonb_object_agg(card_id, total), '{}') from (
       select f.card_id, count(*) as total from user_favorites f join players using (user_id) where f.card_id = any (p_cards) group by 1) x),
     'changedLook', (select count(*) from user_profiles p join players using (user_id) where p.banner is not null or p.avatar is not null),
-    'showcase', (select count(*) from user_profiles p join players using (user_id) where p.showcase_card_id is not null),
+    'showcase', (select count(*) from user_profiles p join players using (user_id) where coalesce(p.showcase_card_id, p.showcase_left_id, p.showcase_right_id) is not null),
     'usesTitle', (select count(*) from user_profiles p join finished using (user_id) where p.title_id is not null),
     'arrangedAlbum', (select count(distinct a.user_id) from user_albums a join players using (user_id) where a.layout <> '{}'),
     'publicProfile', (select count(*) from user_profiles p join players using (user_id) where p.is_public),
@@ -618,11 +672,12 @@ revoke all on function
   public.open_pack(text, text, text[], text, text, text, integer, integer, boolean),
   public.set_target(text, text, text),
   public.redeem_target(text, text, integer, integer, text, text, text),
+  public.redeem_item(text, text, integer, integer),
   public.delete_user_data(text),
   public.log_visit(text, text),
   public.grant_card(text, text),
   public.revoke_card(text, text),
-  public.reset_collections(text, text[], boolean, integer),
+  public.reset_collections(text, text[], boolean, integer, text[]),
   public.clean_pack_log(text),
   public.count_events(text, jsonb),
   public.app_metrics(text, date, date, text[], integer, text[])
@@ -632,11 +687,12 @@ grant execute on function
   public.open_pack(text, text, text[], text, text, text, integer, integer, boolean),
   public.set_target(text, text, text),
   public.redeem_target(text, text, integer, integer, text, text, text),
+  public.redeem_item(text, text, integer, integer),
   public.delete_user_data(text),
   public.log_visit(text, text),
   public.grant_card(text, text),
   public.revoke_card(text, text),
-  public.reset_collections(text, text[], boolean, integer),
+  public.reset_collections(text, text[], boolean, integer, text[]),
   public.clean_pack_log(text),
   public.count_events(text, jsonb),
   public.app_metrics(text, date, date, text[], integer, text[])

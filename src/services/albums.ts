@@ -1,5 +1,6 @@
 import { parseBackground } from "./backgrounds.js";
 import { getAlbum, type Album } from "./catalog.js";
+import { canUseItem } from "./itens.js";
 import { supabase } from "./supabase.js";
 
 // Arrumação de cada álbum por pessoa. Coordenadas em % da LARGURA da página do álbum
@@ -79,6 +80,7 @@ export async function saveAlbum(userId: string, albumId: string, input: { layout
     } catch {
       throw new AlbumError("INVALID_LAYOUT");
     }
+    if (!(await canUseItem(userId, row.background as string | null))) throw new AlbumError("INVALID_LAYOUT");
   }
 
   const { data, error } = await supabase.from("user_albums").upsert(row).select("layout, background").single();

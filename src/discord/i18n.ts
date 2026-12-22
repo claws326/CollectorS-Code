@@ -92,6 +92,7 @@ const pt = {
   profileFooter: "Veja o perfil completo, com o mostruário e os álbuns, no inventory.",
 
   // privacidade
+  showInChannel: "Mostrar no canal",
   profileClosed: "🔒 Esse perfil está fechado. Só a própria pessoa pode abrir, em Configurações, no inventory.",
   notReady: "Essa função ainda não está disponível.",
   deleteAsk:
@@ -172,6 +173,7 @@ const en: Messages = {
   featured: (card) => `🖼️ Featured: **${card}**`,
   profileFooter: "See the full profile, with the showcase and albums, in the inventory.",
 
+  showInChannel: "Show in channel",
   profileClosed: "🔒 This profile is private. Only its owner can open it, in Settings, in the inventory.",
   notReady: "This feature isn't available yet.",
   deleteAsk:

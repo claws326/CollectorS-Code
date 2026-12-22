@@ -106,28 +106,41 @@ export function expiredBackups(today = new Date().toISOString().slice(0, 10)) {
   return backupNames().filter((name) => (readJson(name) as Backup).apagarAte < today).map((name) => join(testFolder(), name));
 }
 
-/** Tira uma pessoa da lista de participantes e de todas as cópias. Devolve em quantos arquivos ela estava. */
+/**
+ * Tira uma pessoa das cópias e da lista de participantes. Cada arquivo é tratado separado: um arquivo
+ * com erro não impede os outros. Devolve em quantos ela estava e os que não deu para ler.
+ */
 export function forgetPerson(userId: string) {
   let changed = 0;
-  const participants = readParticipants();
-  if (participants.includes(userId)) {
-    writeJson("participantes.json", { aceitaram: participants.filter((entry) => entry !== userId) });
-    changed++;
-  }
+  const failed: string[] = [];
+  const attempt = (name: string, clean: () => boolean) => {
+    try {
+      if (clean()) changed++;
+    } catch {
+      failed.push(join(testFolder(), name));
+    }
+  };
+
   for (const name of backupNames()) {
-    const backup = readJson(name) as Backup;
-    let found = false;
-    for (const [table, rows] of Object.entries(backup.tabelas)) {
-      const kept = rows.filter((row) => row.user_id !== userId);
-      found ||= kept.length !== rows.length;
-      backup.tabelas[table] = kept;
-    }
-    if (found) {
-      writeJson(name, backup);
-      changed++;
-    }
+    attempt(name, () => {
+      const backup = readJson(name) as Backup;
+      let found = false;
+      for (const [table, rows] of Object.entries(backup.tabelas)) {
+        const kept = rows.filter((row) => row.user_id !== userId);
+        found ||= kept.length !== rows.length;
+        backup.tabelas[table] = kept;
+      }
+      if (found) writeJson(name, backup);
+      return found;
+    });
   }
-  return changed;
+  attempt("participantes.json", () => {
+    const participants = readParticipants();
+    if (!participants.includes(userId)) return false;
+    writeJson("participantes.json", { aceitaram: participants.filter((entry) => entry !== userId) });
+    return true;
+  });
+  return { changed, failed };
 }
 
 /** Pasta que um programa de nuvem copia sozinho: não serve para guardar dados de pessoas. */

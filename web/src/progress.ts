@@ -1,6 +1,8 @@
-import { api, ApiError, type Card, type Progress, type Rarity, type Redeemed } from "./api";
+import { api, ApiError, type Card, type ProfileItem, type Progress, type Rarity, type Redeemed, type RedeemedItem } from "./api";
+import { paintBackground } from "./backgrounds";
 import { cardElement, el } from "./card";
 import { pick, t } from "./i18n";
+import { frameElement } from "./pecas";
 
 // Barra das repetidas: cada carta repetida vale 1 ponto. Barra cheia, a pessoa pega a carta
 // que escolheu entre as que faltam.
@@ -22,6 +24,10 @@ type PanelOptions = {
   raritiesById: Map<string, Rarity>;
   onChange: (progress: Progress) => void;
   onRedeemed: (result: Redeemed) => void;
+  /** Todos os itens de perfil, na ordem, e os prêmios que a pessoa já tem. */
+  items: ProfileItem[];
+  rewards: string[];
+  onItem: (item: ProfileItem, result: RedeemedItem) => void;
 };
 
 export function progressPanel(options: PanelOptions) {
@@ -56,7 +62,7 @@ export function progressPanel(options: PanelOptions) {
       el("strong", { class: "bar-panel__count" }, t().barCount(shown, progress.goal)),
     ),
     progressBar(progress),
-    el("p", {}, missing.length ? t().barHint : t().barComplete, extra > 0 && missing.length ? ` ${t().barExtra(extra)}` : null),
+    el("p", {}, missing.length ? t().barHint : progress.item ? t().itemHint(progress.goal) : t().barComplete, extra > 0 && missing.length ? ` ${t().barExtra(extra)}` : null),
     missing.length
       ? el(
           "div",
@@ -67,8 +73,47 @@ export function progressPanel(options: PanelOptions) {
           full && target ? redeem : null,
           el("button", { class: target ? "text-button" : "button", type: "button", onclick: choose }, target ? t().changeTarget : t().chooseTarget),
         )
-      : null,
+      : progress.item
+        ? itemView(options, progress.item, full, status)
+        : null,
     status,
+  );
+}
+
+/** Os três itens à vista, com o próximo em destaque. A troca só acontece no botão. */
+function itemView({ progress, items, rewards, onItem }: PanelOptions, next: ProfileItem, full: boolean, status: HTMLElement) {
+  const button = el("button", { class: "button button--primary button--glow", type: "button" }, t().getItem);
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    status.textContent = "";
+    try {
+      onItem(next, await api<RedeemedItem>("/api/item/redeem", { method: "POST", body: JSON.stringify({ itemId: next.id, points: progress.points }) }));
+    } catch (error) {
+      button.disabled = false;
+      status.textContent = error instanceof ApiError ? error.message : t().redeemError;
+    }
+  });
+  return el(
+    "div",
+    { class: "items" },
+    el(
+      "ul",
+      { class: "items__list" },
+      ...items.map((item) => {
+        const preview = el("span", { class: `items__preview ${item.kind === "moldura" ? "is-moldura" : ""}`, ariaHidden: "true" });
+        if (item.kind === "fundo") paintBackground(preview, item.value);
+        else preview.replaceChildren(frameElement(item.value, null));
+        const got = rewards.includes(item.id);
+        return el(
+          "li",
+          { class: item.id === next.id ? "is-next" : got ? "is-got" : "" },
+          preview,
+          el("span", {}, el("strong", {}, `${got ? "✓ " : ""}${pick(item.name, item.nameEn)}`), el("small", { class: "muted" }, t().itemKind(item.kind))),
+        );
+      }),
+    ),
+    el("p", {}, t().itemNext(pick(next.name, next.nameEn)), " ", full ? el("span", { class: "muted" }, t().itemKeep) : null),
+    full ? button : null,
   );
 }
 
@@ -87,7 +132,7 @@ function redeemTarget(progress: Progress) {
  * Janela com as cartas que faltam. Aparecem o nome, o número e a raridade; a arte continua secreta.
  * invite: versão de depois do primeiro pacote, com a pergunta e o botão "Escolher depois".
  */
-export function openTargetPicker({ missing, raritiesById, progress, onChange, invite = false }: Omit<PanelOptions, "onRedeemed"> & { invite?: boolean }) {
+export function openTargetPicker({ missing, raritiesById, progress, onChange, invite = false }: Pick<PanelOptions, "missing" | "raritiesById" | "progress" | "onChange"> & { invite?: boolean }) {
   const status = el("p", { class: "picker__status muted", role: "status" });
   const closeButton = el("button", { class: "icon-button overlay__close", type: "button", ariaLabel: t().close }, "✕");
   let busy = false;

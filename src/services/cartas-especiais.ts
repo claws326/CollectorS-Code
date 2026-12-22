@@ -1,5 +1,6 @@
 import { env } from "../env.js";
 import { isMissing, NotReadyError } from "./banco.js";
+import { earnedPieces } from "./pecas.js";
 import { supabase } from "./supabase.js";
 
 // Carta especial ("special": true no catálogo): não sai em pacote, e o Pedro entrega à mão
@@ -36,6 +37,7 @@ export async function resetCollections(options: { keep: string[]; apply: boolean
     p_keep: options.keep,
     p_apply: options.apply,
     p_expected_cards: options.expectedCards,
+    p_earned: earnedPieces,
   });
   if (error) throw isMissing(error) ? new NotReadyError() : error;
   return (Array.isArray(data) ? data[0] : data) as ResetCounts;

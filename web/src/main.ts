@@ -1,14 +1,16 @@
 import "./style.css";
 import "./holo.css";
 import { api, ApiError, inDiscord, resolveUrl, type Album, type Card, type Catalog, type Config, type Me, type ProfileData, type PublicUser, type Rarity } from "./api";
-import { setBackgroundPresets } from "./backgrounds";
+import { setBackgroundPresets, setEarnedItems } from "./backgrounds";
 import { attachGyro, cardElement, el, logoSvg } from "./card";
 import { openPackOverlay } from "./pack";
 import { getLang, locale, pick, setLang, t, type Lang } from "./i18n";
 import { clearMedia, protectCards } from "./media";
 import { openCompletionScene } from "./cena";
 import { openTargetPicker, progressPanel, saveTarget } from "./progress";
-import { avatarElement, profilePage } from "./profile";
+import { avatarElement } from "./avatar";
+import { setPieces } from "./pecas";
+import { profilePage } from "./profile";
 import { signIn, signOut } from "./session";
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
@@ -169,6 +171,7 @@ async function loadCatalog() {
   state.raritiesById = new Map(catalog.rarities.map((rarity) => [rarity.id, rarity]));
   state.albumsById = new Map(catalog.albums.map((album) => [album.id, album]));
   setBackgroundPresets(catalog.backgrounds);
+  setPieces(catalog.pieces);
 }
 
 /** Cartas que acabaram de sair no pacote: troca a versão bloqueada pela completa. */
@@ -202,6 +205,7 @@ function render() {
   const { catalog, me } = state;
   if (!catalog || !me) return;
   redraw = render;
+  setEarnedItems(me.rewards);
 
   const view = state.view;
   const onProfile = view.name === "profile";
@@ -406,6 +410,12 @@ function profileView(view: Extract<View, { name: "profile" }>) {
     onOpenAlbum: (albumId) => goTo({ name: "profile", userId: view.userId, albumId, focusAlbums: true }),
     onOpenCard: (card) => showDetail(card, state.catalog!.cards.findIndex((entry) => entry.id === card.id) + 1, true),
     onWatch: (album) => playScene([album]),
+    onCustomized: () => {
+      const { seen } = state.me!;
+      if (!seen || seen.includes("dica-mostrar")) return;
+      markSeen("dica-mostrar");
+      showTip(state.me!.profile.isPublic ? t().shareTipOpen : t().shareTip);
+    },
     onChange: (next) => {
       state.profiles.set(userId, next);
       if (next.isMe) state.me!.profile = next.profile;
@@ -593,6 +603,7 @@ function openPack(first = false) {
     albumsById: state.albumsById,
     count: state.me!.pack.count,
     first,
+    ownedCards: () => state.catalog!.cards.filter((card) => !card.special && state.owned.has(card.id)).length,
     onStale: reloadMe,
     onOpened: ({ cards: opened, after }) => {
       if (after) Object.assign(state.me!, after);
@@ -616,6 +627,13 @@ const missingCards = () =>
 function markSeen(item: string) {
   state.me!.seen?.push(item);
   api("/api/seen", { method: "POST", body: JSON.stringify({ item }) }).catch(console.error);
+}
+
+/** Aviso curto no rodapé da tela, com botão de fechar. */
+function showTip(text: string) {
+  const tip = el("div", { class: "tip", role: "status" }, el("p", {}, text));
+  tip.append(el("button", { class: "icon-button", type: "button", ariaLabel: t().close, onclick: () => tip.remove() }, "✕"));
+  document.body.append(tip);
 }
 
 /** O que aparece uma vez só: a cena de coleção completa e o convite para escolher uma carta. */
@@ -706,6 +724,15 @@ function barPanel() {
   return progressPanel({
     progress,
     missing: missingCards(),
+    items: state.catalog!.items,
+    rewards: state.me!.rewards,
+    onItem: (item, { after }) => {
+      if (after) Object.assign(state.me!, after);
+      else reloadMe();
+      state.profiles.delete(state.me!.user.id);
+      render();
+      document.querySelector(".bar-panel__status")!.textContent = t().itemGot(pick(item.name, item.nameEn));
+    },
     raritiesById: state.raritiesById,
     onChange: (next) => {
       state.me!.progress = next;

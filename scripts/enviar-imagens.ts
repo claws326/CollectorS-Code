@@ -134,7 +134,7 @@ async function processFramedCard(card: ParsedCard, renderedFiles: Set<string>, m
   const maskPath = `${renderedFolder}/${card.id}-${hash}.mask.png`;
 
   if (renderedFiles.has(imagePath) && renderedFiles.has(maskPath)) {
-    manifest.cards[card.id] = { image: imagePath, mask: maskPath, hash };
+    manifest.cards[card.id] = { image: imagePath, mask: maskPath, hash, ...(useNeutral && { neutral: true }) };
     console.log(`= ${card.id}: sem mudanças`);
     return;
   }
@@ -147,7 +147,7 @@ async function processFramedCard(card: ParsedCard, renderedFiles: Set<string>, m
     (await upload(imagePath, rendered.image, "image/png")) &&
     (await upload(maskPath, rendered.mask, "image/png"));
   if (ok) {
-    manifest.cards[card.id] = { image: imagePath, mask: maskPath, hash };
+    manifest.cards[card.id] = { image: imagePath, mask: maskPath, hash, ...(useNeutral && { neutral: true }) };
     console.log(`✓ ${card.id}: carta montada (moldura ${card.frame})`);
   }
 }

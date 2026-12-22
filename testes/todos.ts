@@ -2,3 +2,4 @@
 import "./sorteio.test.js";
 import "./pacotes.test.js";
 import "./teste-fechado.test.js";
+import "./pecas.test.js";

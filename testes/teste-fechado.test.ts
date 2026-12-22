@@ -23,11 +23,16 @@ test("teste fechado: quem pede para sair some da lista e das cópias", () => {
   const { path, deleteBy } = saveBackup({ user_cards: [{ user_id: "10" }, { user_id: "20" }], user_seen: [] }, new Date("2027-01-01T12:00:00Z"));
   assert.equal(deleteBy, "2027-01-31");
 
-  assert.equal(forgetPerson("10"), 2);
-  assert.equal(forgetPerson("10"), 0);
+  assert.deepEqual(forgetPerson("10"), { changed: 2, failed: [] });
+  assert.deepEqual(forgetPerson("10"), { changed: 0, failed: [] });
   assert.deepEqual(readParticipants(), ["20"]);
   assert.ok(!readFileSync(path, "utf-8").includes('"10"'));
   assert.ok(readFileSync(path, "utf-8").includes('"20"'));
+
+  // Lista com erro de digitação não impede a limpeza das cópias.
+  writeFileSync(join(folder, "participantes.json"), '{ "aceitaram": ["20" ');
+  assert.deepEqual(forgetPerson("20"), { changed: 1, failed: [join(folder, "participantes.json")] });
+  assert.ok(!readFileSync(path, "utf-8").includes('"20"'));
 
   assert.deepEqual(expiredBackups("2027-01-31"), []);
   assert.deepEqual(expiredBackups("2027-02-01"), [path]);

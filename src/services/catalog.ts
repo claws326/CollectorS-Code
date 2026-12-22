@@ -12,6 +12,11 @@ const manifestPath = fileURLToPath(new URL("../../catalog/gerado.json", import.m
 
 /** Modo de teste: ligado só pelos comandos npm run start:teste e npm run dev. */
 export const testMode = process.argv.includes("--teste");
+/**
+ * Teste com colaboradores (npm run start:colaboradores): as cartas de teste aparecem, com imagem neutra,
+ * mas o ritmo é o do jogo de verdade (1 pacote por dia, até 7 guardados).
+ */
+export const collaboratorMode = !testMode && process.argv.includes("--colaboradores");
 
 export type CatalogCard = ParsedCard & {
   /** Arquivo usado no Discord, no álbum e no GIF (carta montada ou a própria imagem). */
@@ -28,10 +33,21 @@ function readJson(path: string) {
 }
 
 function loadCatalog() {
-  const { rarities, cards: parsed, albums, pointsPerCard } = parseCatalog(readJson(catalogPath), { includeTest: testMode });
+  const { rarities, cards: parsed, albums, pointsPerCard } = parseCatalog(readJson(catalogPath), { includeTest: testMode || collaboratorMode });
   const manifest: RenderManifest = existsSync(manifestPath)
     ? (readJson(manifestPath) as RenderManifest)
     : { cards: {} };
+
+  // Neste teste, artistas veem a tela: nenhuma arte sem licença pode aparecer.
+  if (collaboratorMode) {
+    const unsafe = parsed.filter((card) => card.active && card.test && !manifest.cards?.[card.id]?.neutral);
+    if (unsafe.length) {
+      throw new Error(
+        `Não liguei: estas cartas de teste ainda estão com a arte sem licença: ${unsafe.map((card) => card.name).join(", ")}.\n` +
+          `Rode "npm run catalog:upload -- --neutras" e tente de novo.`,
+      );
+    }
+  }
 
   const missing: string[] = [];
 

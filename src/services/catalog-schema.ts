@@ -260,5 +260,5 @@ export function parseCatalog(raw: unknown, { includeTest }: { includeTest: boole
 
 /** Arquivo gerado pelo upload: caminhos das cartas montadas (com moldura) no bucket. */
 export type RenderManifest = {
-  cards: Record<string, { image: string; mask: string; hash: string }>;
+  cards: Record<string, { image: string; mask: string; hash: string; /** Desenho neutro no lugar da arte (--neutras). */ neutral?: boolean }>;
 };

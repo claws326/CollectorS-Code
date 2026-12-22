@@ -1,7 +1,9 @@
 import { parseBackground } from "./backgrounds.js";
 import { isMissing, NotReadyError } from "./banco.js";
-import { getCard } from "./catalog.js";
-import { ownsCard } from "./collection.js";
+import { getCard, isObtainable } from "./catalog.js";
+import { getCollection, ownsCard } from "./collection.js";
+import { canUseItem } from "./itens.js";
+import { canUsePiece, defaultLook, findPiece, pieceKinds, readLook, type Look } from "./pecas.js";
 import { getRewards } from "./premios.js";
 import { supabase } from "./supabase.js";
 
@@ -12,13 +14,19 @@ export type ProfileSettings = {
   banner: string | null;
   /** Foto: "#rrggbb", "preset:<id>" ou null (foto do Discord). */
   avatar: string | null;
-  /** Mostruário (Display → Cards): uma carta e o fundo dela. */
-  showcase: { cardId: string | null; background: string | null };
+  /** Mostruário: a carta do meio, as dos lados e o fundo. */
+  showcase: { cardId: string | null; leftId: string | null; rightId: string | null; background: string | null };
   /** Perfil aberto: outras pessoas podem ver e achar na busca. Começa fechado. */
   isPublic: boolean;
   /** Título escolhido entre os prêmios ganhos ("album:<id>"), ou null. */
   title: string | null;
+  /** Peças escolhidas: forma, cor de destaque, moldura, estampa e disposição. */
+  look: Look;
 };
+
+/** Lugares do mostruário e a coluna de cada um. */
+const showcaseSlots = { cardId: "showcase_card_id", leftId: "showcase_left_id", rightId: "showcase_right_id" } as const;
+type ShowcaseSlot = keyof typeof showcaseSlots;
 
 export class ProfileError extends Error {
   constructor(readonly code: "INVALID_INPUT" | "CARD_NOT_OWNED" | "REWARD_NOT_EARNED" | "NOT_FOUND") {
@@ -38,9 +46,12 @@ type ProfileRow = {
   showcase_background: string | null;
   is_public?: boolean;
   title_id?: string | null;
+  showcase_left_id?: string | null;
+  showcase_right_id?: string | null;
+  look?: unknown;
 };
 
-const empty: ProfileSettings = { banner: null, avatar: null, showcase: { cardId: null, background: null }, isPublic: false, title: null };
+const empty: ProfileSettings = { banner: null, avatar: null, showcase: { cardId: null, leftId: null, rightId: null, background: null }, isPublic: false, title: null, look: defaultLook };
 
 export async function getProfileSettings(userId: string): Promise<ProfileSettings> {
   assertUserId(userId);
@@ -51,20 +62,26 @@ export async function getProfileSettings(userId: string): Promise<ProfileSetting
   };
   const basic = "banner, avatar, showcase_card_id, showcase_background";
   // Sem a migração 011, todo perfil conta como fechado.
-  const data = await read(`${basic}, is_public, title_id`).catch((error) => {
+  const data = await read(`${basic}, is_public, title_id, showcase_left_id, showcase_right_id, look`).catch((error) => {
     if (isMissing(error)) return read(basic);
     throw error;
   });
   if (!data) return structuredClone(empty);
 
   // Carta que saiu do catálogo some do mostruário.
-  const cardId = data.showcase_card_id && getCard(data.showcase_card_id) ? data.showcase_card_id : null;
+  const shown = (id: string | null | undefined) => (id && getCard(id) ? id : null);
   return {
     banner: data.banner,
     avatar: data.avatar,
-    showcase: { cardId, background: data.showcase_background },
+    showcase: {
+      cardId: shown(data.showcase_card_id),
+      leftId: shown(data.showcase_left_id),
+      rightId: shown(data.showcase_right_id),
+      background: data.showcase_background,
+    },
     isPublic: data.is_public ?? false,
     title: data.title_id ?? null,
+    look: readLook(data.look),
   };
 }
 
@@ -83,15 +100,37 @@ export async function getStoredName(userId: string) {
 type ProfileUpdate = Partial<{
   banner: unknown;
   avatar: unknown;
-  showcase: Partial<{ cardId: unknown; background: unknown }>;
+  showcase: Partial<Record<ShowcaseSlot | "background", unknown>>;
   isPublic: unknown;
   title: unknown;
+  look: unknown;
 }>;
+
+/** Confere cada peça enviada e junta com as que já estavam salvas. */
+async function checkLook(userId: string, raw: unknown): Promise<Look> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new ProfileError("INVALID_INPUT");
+  const [{ look }, collection, rewards] = await Promise.all([getProfileSettings(userId), getCollection(userId), getRewards(userId)]);
+  const has = { cards: collection.filter((entry) => isObtainable(entry.card)).length, rewards };
+  const next = { ...look };
+  for (const kind of pieceKinds) {
+    if (!(kind in raw)) continue;
+    const id = (raw as Record<string, unknown>)[kind];
+    if (id === null) {
+      next[kind] = null;
+      continue;
+    }
+    const piece = findPiece(kind, id);
+    if (!piece) throw new ProfileError("INVALID_INPUT");
+    if (!canUsePiece(piece, has)) throw new ProfileError("REWARD_NOT_EARNED");
+    next[kind] = piece.id;
+  }
+  return next;
+}
 
 /** Atualiza só os campos enviados. Valida fundos e se a carta do mostruário é da pessoa. */
 export async function updateProfile(userId: string, update: ProfileUpdate): Promise<ProfileSettings> {
   assertUserId(userId);
-  const row: Record<string, string | boolean | null> = {};
+  const row: Record<string, string | boolean | Look | null> = {};
 
   try {
     if ("banner" in update) row.banner = parseBackground(update.banner);
@@ -101,6 +140,11 @@ export async function updateProfile(userId: string, update: ProfileUpdate): Prom
     }
   } catch {
     throw new ProfileError("INVALID_INPUT");
+  }
+  if ("look" in update) row.look = await checkLook(userId, update.look);
+  // Fundo que é prêmio: só de quem ganhou.
+  for (const value of [row.banner, row.avatar, row.showcase_background]) {
+    if (typeof value === "string" && !(await canUseItem(userId, value))) throw new ProfileError("REWARD_NOT_EARNED");
   }
 
   if ("isPublic" in update) {
@@ -115,14 +159,21 @@ export async function updateProfile(userId: string, update: ProfileUpdate): Prom
     else row.title_id = update.title;
   }
 
-  if (update.showcase && "cardId" in update.showcase) {
-    const cardId = update.showcase.cardId;
-    if (cardId === null || cardId === "") {
-      row.showcase_card_id = null;
-    } else {
-      if (typeof cardId !== "string" || !getCard(cardId)) throw new ProfileError("INVALID_INPUT");
-      if (!(await ownsCard(userId, cardId))) throw new ProfileError("CARD_NOT_OWNED");
-      row.showcase_card_id = cardId;
+  const slots = (Object.keys(showcaseSlots) as ShowcaseSlot[]).filter((key) => update.showcase && key in update.showcase);
+  if (slots.length) {
+    const { showcase } = await getProfileSettings(userId);
+    const next = Object.fromEntries(slots.map((slot) => [slot, update.showcase![slot] || null])) as Record<string, string | null>;
+    const chosen = Object.values(next).filter((id) => id !== null);
+    if (new Set(chosen).size !== chosen.length) throw new ProfileError("INVALID_INPUT");
+    for (const id of chosen) {
+      if (typeof id !== "string" || !getCard(id)) throw new ProfileError("INVALID_INPUT");
+      if (!(await ownsCard(userId, id))) throw new ProfileError("CARD_NOT_OWNED");
+    }
+    for (const slot of slots) {
+      row[showcaseSlots[slot]] = next[slot]!;
+      // Carta que já estava em outro lugar troca de lugar com a que sai.
+      const other = (Object.keys(showcaseSlots) as ShowcaseSlot[]).find((key) => !slots.includes(key) && showcase[key] && showcase[key] === next[slot]);
+      if (other) row[showcaseSlots[other]] = showcase[slot];
     }
   }
 

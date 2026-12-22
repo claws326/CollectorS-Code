@@ -16,6 +16,9 @@ export const backgroundPresets = [
   { id: "cristal", name: "Cristal", nameEn: "Crystal", color: "#81d4fa" },
   { id: "doce", name: "Doce", nameEn: "Candy", color: "#ff9ecf" },
   { id: "tempestade", name: "Tempestade", nameEn: "Storm", color: "#546e7a" },
+  // Prêmios (src/services/itens.ts): só quem ganhou usa. O id começa com "premio-".
+  { id: "premio-lua-vermelha", name: "Lua Vermelha", nameEn: "Red Moon", color: "#b3202a" },
+  { id: "premio-mare-alta", name: "Maré Alta", nameEn: "High Tide", color: "#0f766e" },
 ] as const;
 
 export type BackgroundPreset = (typeof backgroundPresets)[number];

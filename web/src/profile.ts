@@ -1,25 +1,14 @@
 import { albumList, albumPage } from "./album";
-import { api, resolveUrl, type Album, type AlbumLayout, type Card, type ProfileData, type ProfileSettings, type Rarity } from "./api";
+import { api, type Album, type AlbumLayout, type Card, type ProfileData, type ProfileSettings, type Rarity } from "./api";
 import { attachWeather, weatherLayer } from "./clima";
 import { openBackgroundPicker, paintBackground } from "./backgrounds";
 import { attachGyro, cardElement, el } from "./card";
 import { pick, t } from "./i18n";
+import { applyAccent, applyPattern, photoElement } from "./pecas";
+import { openCustomize, slotName, slotsOf, type ProfileUpdate, type Slot } from "./personalizar";
 
 // Página de perfil: banner (some de cima para baixo), foto, o Display (um
-// mostruário com uma carta) e, abaixo, a seção Álbuns (arrumação livre + fundo).
-
-/** Foto de perfil: a do Discord ou um fundo/cor com a inicial do nome. */
-export function avatarElement(user: { name: string; avatar: string }, custom: string | null, className = "avatar") {
-  if (!custom) {
-    const img = el("img", { class: className, src: resolveUrl(user.avatar), alt: "" });
-    img.addEventListener("error", () => img.replaceWith(avatarElement(user, "preset:nebulosa", className)));
-    return img;
-  }
-  return paintBackground(
-    el("span", { class: `${className} avatar--custom`, ariaHidden: "true" }, (user.name.trim()[0] ?? "?").toUpperCase()),
-    custom,
-  );
-}
+// mostruário com até 3 cartas) e, abaixo, a seção Álbuns (arrumação livre + fundo).
 
 type ProfilePageOptions = {
   data: ProfileData;
@@ -34,6 +23,8 @@ type ProfilePageOptions = {
   onOpenCard: (card: Card) => void;
   /** Mostra de novo a cena de coleção completa. */
   onWatch: (album: Album) => void;
+  /** Chamado depois de salvar na tela "Personalizar". */
+  onCustomized: () => void;
   /** Chamado depois de salvar algo (a página é desenhada de novo com os dados novos). */
   onChange: (data: ProfileData) => void;
 };
@@ -47,70 +38,35 @@ export function profilePage(options: ProfilePageOptions) {
   // Cartas tiradas do catálogo (active: false) não contam no progresso.
   const ownedCards = counted.filter((card) => owned.has(card.id)).length;
 
-  const saveProfile = async (update: Partial<Omit<ProfileSettings, "showcase">> & { showcase?: Partial<ProfileSettings["showcase"]> }) => {
+  const saveProfile = async (update: ProfileUpdate) => {
     const result = await api<{ profile: ProfileSettings }>("/api/profile", { method: "PUT", body: JSON.stringify(update) });
     options.onChange({ ...data, profile: result.profile });
   };
 
+  const customize = (slot?: Slot) =>
+    openCustomize({
+      data,
+      albums,
+      cardsById,
+      raritiesById,
+      ownedCards,
+      slot,
+      onSave: async (update) => {
+        await saveProfile(update);
+        options.onCustomized();
+      },
+    });
+
   // ---------------------------------------------------------------- cabeçalho
-  const banner = paintBackground(el("div", { class: "profile__banner", ariaHidden: "true" }), data.profile.banner);
-  const avatar = avatarElement(data.user, data.profile.avatar, "profile__avatar");
-
-  const editButtons = data.isMe
-    ? el(
-        "div",
-        { class: "profile__edit" },
-        el(
-          "button",
-          {
-            class: "button",
-            type: "button",
-            onclick: () =>
-              openBackgroundPicker({
-                title: t().bannerTitle,
-                value: data.profile.banner,
-                noneLabel: t().defaultOption,
-                onPick: (value) => saveProfile({ banner: value }),
-              }),
-          },
-          t().bannerButton,
-        ),
-        el(
-          "button",
-          {
-            class: "button",
-            type: "button",
-            onclick: () =>
-              openBackgroundPicker({
-                title: t().photoTitle,
-                value: data.profile.avatar,
-                noneLabel: t().discordPhoto,
-                onPick: (value) => saveProfile({ avatar: value }),
-              }),
-          },
-          t().photoButton,
-        ),
-      )
-    : null;
-
-  const titleAlbum = albums.find((album) => album.reward.id === data.profile.title);
-  const head = el(
-    "header",
-    { class: "profile__head" },
-    avatar,
-    el(
-      "div",
-      { class: "profile__who" },
-      el("h1", {}, data.user.name),
-      titleAlbum ? el("span", { class: "profile__title" }, `🏅 ${pick(titleAlbum.reward.name, titleAlbum.reward.nameEn)}`) : null,
-      data.user.username ? el("span", { class: "muted" }, `@${data.user.username}`) : null,
-      data.isMe
-        ? el("span", { class: "muted profile__privacy" }, data.profile.isPublic ? t().profileOpenBadge : t().profileClosedBadge)
-        : null,
-      el("span", { class: "profile__stats" }, t().cardsCount(ownedCards, totalCards)),
-    ),
-    editButtons,
-  );
+  const { banner, head } = profileHead(data, albums, [
+    data.isMe
+      ? el("span", { class: "muted profile__privacy" }, data.profile.isPublic ? t().profileOpenBadge : t().profileClosedBadge)
+      : null,
+    el("span", { class: "profile__stats" }, t().cardsCount(ownedCards, totalCards)),
+  ]);
+  if (data.isMe) {
+    head.append(el("div", { class: "profile__edit" }, el("button", { class: "button", type: "button", onclick: () => customize() }, `🎨 ${t().customize}`)));
+  }
 
   // ---------------------------------------------------------------- Álbuns
   let albumsContent: HTMLElement;
@@ -155,7 +111,9 @@ export function profilePage(options: ProfilePageOptions) {
     );
   }
 
-  return el(
+  stopShowcaseGyro();
+  stopShowcaseGyro = () => undefined;
+  const page = el(
     "section",
     { class: "profile" },
     banner,
@@ -164,7 +122,14 @@ export function profilePage(options: ProfilePageOptions) {
       "section",
       { class: "display" },
       el("div", { class: "display__head" }, el("h2", {}, t().display)),
-      showcaseView(options, owned, saveProfile),
+      showcaseStage(data, {
+        albums,
+        cardsById,
+        raritiesById,
+        onOpenCard: options.onOpenCard,
+        onEditSlot: data.isMe ? customize : undefined,
+        onCenter: (card) => (stopShowcaseGyro = attachGyro(card)),
+      }),
     ),
     el(
       "section",
@@ -173,6 +138,29 @@ export function profilePage(options: ProfilePageOptions) {
       albumsContent,
     ),
   );
+  return applyAccent(page, data.profile.look);
+}
+
+/** Banner, foto, nome e título. Usado no perfil e na prévia da tela "Personalizar". */
+export function profileHead(data: ProfileData, albums: Album[], extra: (HTMLElement | null)[] = []) {
+  const { profile, user } = data;
+  const titleAlbum = albums.find((album) => album.reward.id === profile.title);
+  return {
+    banner: applyPattern(paintBackground(el("div", { class: "profile__banner", ariaHidden: "true" }), profile.banner), profile.look),
+    head: el(
+      "header",
+      { class: "profile__head" },
+      photoElement(user, profile.avatar, profile.look),
+      el(
+        "div",
+        { class: "profile__who" },
+        el("h1", {}, user.name),
+        titleAlbum ? el("span", { class: "profile__title" }, `🏅 ${pick(titleAlbum.reward.name, titleAlbum.reward.nameEn)}`) : null,
+        user.username ? el("span", { class: "muted" }, `@${user.username}`) : null,
+        ...extra,
+      ),
+    ),
+  };
 }
 
 /** Prêmio do álbum: aparece desde o começo, com o que falta para ganhar. */
@@ -207,160 +195,71 @@ function rewardView(album: Album, data: ProfileData, saveProfile: (update: { tit
 // Giroscópio do mostruário (só um por vez: o perfil é redesenhado a cada mudança).
 let stopShowcaseGyro: () => void = () => undefined;
 
-/** Display: uma carta em destaque, sem redimensionar, sobre o fundo escolhido. */
-function showcaseView(
-  options: ProfilePageOptions,
-  owned: Map<string, { quantity: number }>,
-  saveProfile: (update: { showcase: Partial<ProfileSettings["showcase"]> }) => Promise<void>,
-) {
-  const { data, cardsById, raritiesById } = options;
-  const { cardId, background } = data.profile.showcase;
-  const card = cardId ? cardsById.get(cardId) : undefined;
-  const rarity = card ? raritiesById.get(card.rarity) : undefined;
+type StageOptions = Pick<ProfilePageOptions, "albums" | "cardsById" | "raritiesById"> & {
+  /** Sem ele, as cartas não abrem (prévia). */
+  onOpenCard?: (card: Card) => void;
+  /** Só para a dona: mostra o "+" nos lugares vazios e o "Trocar". */
+  onEditSlot?: (slot: Slot) => void;
+  onCenter?: (card: HTMLElement) => void;
+  /** Guarda as cartas já desenhadas, para a prévia não piscar a cada mudança. */
+  cache?: Map<string, HTMLElement>;
+};
 
-  const stage = paintBackground(el("div", { class: "showcase" }), background);
-  if (card && rarity) {
-    const big = cardElement(card, { rarity, owned: true, interactive: true, size: "large" });
-    stopShowcaseGyro();
-    stopShowcaseGyro = attachGyro(big);
-    const open = el("button", { class: "showcase__card", type: "button", ariaLabel: t().viewCard(card.name), onclick: () => options.onOpenCard(card) }, big);
-    stage.append(
-      open,
+/** Mostruário: até 3 cartas sobre o fundo escolhido, na disposição escolhida (padrão: pódio). */
+export function showcaseStage(data: ProfileData, { albums, cardsById, raritiesById, onOpenCard, onEditSlot, onCenter, cache }: StageOptions) {
+  const { showcase, look } = data.profile;
+  const layout = look.disposicao ?? "podio";
+  const cardAt = (slot: Slot) => (showcase[slot] ? cardsById.get(showcase[slot]) : undefined);
+
+  const place = (slot: Slot) => {
+    const card = cardAt(slot);
+    const rarity = card ? raritiesById.get(card.rarity) : undefined;
+    const center = slot === "cardId";
+    const className = `showcase__slot ${center ? "is-center" : ""}`;
+    if (!card || !rarity) {
+      // Lugar vazio: a dona vê o "+"; para os outros, ele não aparece e as cartas se juntam no centro.
+      return onEditSlot
+        ? el(
+            "div",
+            { class: className },
+            el("button", { class: "showcase__add", type: "button", ariaLabel: t().addSlot(slotName(slot)), onclick: () => onEditSlot(slot) }, "+"),
+          )
+        : null;
+    }
+    const big = center && layout !== "lado";
+    const key = `${card.id}:${big}`;
+    const view =
+      cache?.get(key) ?? cardElement(card, { rarity, owned: true, interactive: center && Boolean(onOpenCard), size: big ? "large" : "thumb", sharp: true });
+    cache?.set(key, view);
+    // Só a do meio segue a inclinação do celular.
+    if (center) onCenter?.(view);
+    return el(
+      "div",
+      { class: className },
+      onOpenCard
+        ? el("button", { class: "showcase__card", type: "button", ariaLabel: t().viewCard(card.name), onclick: () => onOpenCard(card) }, view)
+        : el("div", { class: "showcase__card" }, view),
       el(
         "p",
         { class: "showcase__caption" },
         el("strong", {}, card.name),
         el("span", { style: `color:${rarity.color}` }, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}`),
       ),
+      onEditSlot
+        ? el("button", { class: "showcase__change", type: "button", ariaLabel: `${t().changeSlot}: ${slotName(slot)}`, onclick: () => onEditSlot(slot) }, t().changeSlot)
+        : null,
     );
-  } else {
-    stage.append(
-      el(
-        "p",
-        { class: "showcase__empty" },
-        data.isMe ? t().showcaseEmptyMe : t().showcaseEmptyOther,
-      ),
-    );
-  }
+  };
 
-  // Clima: só com a carta de uma coleção que a pessoa completou.
-  const album = card ? options.albums.find((entry) => entry.cards.includes(card.id)) : undefined;
+  const stage = applyPattern(paintBackground(el("div", { class: "showcase" }), showcase.background), look);
+  const visible = slotsOf(layout);
+  const slots = visible.map(place).filter((node) => node !== null);
+  if (slots.length) stage.append(el("div", { class: `showcase__row showcase__row--${layout}` }, ...slots));
+  if (!visible.some(cardAt)) stage.append(el("p", { class: "showcase__empty" }, data.isMe ? t().showcaseEmptyMe : t().showcaseEmptyOther));
+
+  // Clima: só com a carta do meio de uma coleção que a pessoa completou.
+  const card = cardAt("cardId");
+  const album = card ? albums.find((entry) => entry.cards.includes(card.id)) : undefined;
   if (album?.reward.weather && data.rewards.includes(album.reward.id)) attachWeather(stage, album.reward.weather);
-
-  const tools = data.isMe
-    ? el(
-        "div",
-        { class: "showcase__tools" },
-        el(
-          "button",
-          {
-            class: "button button--primary",
-            type: "button",
-            onclick: () =>
-              openCardPicker({
-                cards: [...cardsById.values()].filter((item) => owned.has(item.id)),
-                raritiesById,
-                current: cardId,
-                onPick: (id) => saveProfile({ showcase: { cardId: id } }),
-              }),
-          },
-          card ? t().changeCard : t().chooseCard,
-        ),
-        el(
-          "button",
-          {
-            class: "button",
-            type: "button",
-            onclick: () =>
-              openBackgroundPicker({
-                title: t().showcaseBackground,
-                value: background,
-                noneLabel: t().defaultOption,
-                onPick: (value) => saveProfile({ showcase: { background: value } }),
-              }),
-          },
-          t().background,
-        ),
-        card
-          ? el(
-              "button",
-              { class: "text-button", type: "button", onclick: () => void saveProfile({ showcase: { cardId: null } }) },
-              t().removeCard,
-            )
-          : null,
-      )
-    : null;
-
-  return el("div", { class: "showcase-view" }, stage, tools);
-}
-
-/** Janela para escolher uma das suas cartas para o mostruário. */
-function openCardPicker(options: {
-  cards: Card[];
-  raritiesById: Map<string, Rarity>;
-  current: string | null;
-  onPick: (cardId: string) => Promise<void>;
-}) {
-  const status = el("p", { class: "picker__status muted", role: "status" });
-  const search = el("input", { type: "search", class: "picker__search", placeholder: t().searchCard, ariaLabel: t().searchCard });
-  const grid = el("div", { class: "picker__cards" });
-  const closeButton = el("button", { class: "icon-button overlay__close", type: "button", ariaLabel: t().close }, "✕");
-
-  let busy = false;
-  const draw = () => {
-    const term = search.value.trim().toLowerCase();
-    const list = options.cards.filter((card) => card.name.toLowerCase().includes(term));
-    grid.replaceChildren(
-      ...(list.length
-        ? list.map((card) => {
-            const rarity = options.raritiesById.get(card.rarity)!;
-            const button = el(
-              "button",
-              {
-                class: `picker__card ${card.id === options.current ? "is-active" : ""}`,
-                type: "button",
-                onclick: async () => {
-                  if (busy) return;
-                  busy = true;
-                  status.textContent = t().saving;
-                  try {
-                    await options.onPick(card.id);
-                    close();
-                  } catch (error) {
-                    status.textContent = error instanceof Error ? error.message : t().saveError;
-                  } finally {
-                    busy = false;
-                  }
-                },
-              },
-              cardElement(card, { rarity, owned: true }),
-              el("span", {}, card.name),
-            );
-            button.setAttribute("aria-pressed", String(card.id === options.current));
-            return button;
-          })
-        : [el("p", { class: "muted" }, options.cards.length ? t().noCardWithName : t().noCardsYet)]),
-    );
-  };
-  search.addEventListener("input", draw);
-  draw();
-
-  const overlay = el(
-    "div",
-    { class: "overlay", role: "dialog", ariaModal: "true", ariaLabel: t().pickCardTitle },
-    closeButton,
-    el("div", { class: "picker picker--wide" }, el("h2", {}, t().pickCardTitle), search, grid, status),
-  );
-  const close = () => {
-    document.removeEventListener("keydown", onKey);
-    overlay.classList.add("is-leaving");
-    setTimeout(() => overlay.remove(), 220);
-  };
-  const onKey = (event: KeyboardEvent) => event.key === "Escape" && close();
-  closeButton.addEventListener("click", close);
-  overlay.addEventListener("click", (event) => event.target === overlay && close());
-  document.addEventListener("keydown", onKey);
-  document.body.append(overlay);
-  requestAnimationFrame(() => overlay.classList.add("is-open"));
-  search.focus();
+  return stage;
 }

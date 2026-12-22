@@ -7,5 +7,6 @@ import { stop } from "./comum.js";
 
 const userId = process.argv[2] ?? "";
 if (!/^\d{1,20}$/.test(userId)) stop("Diga o ID do Discord da pessoa (só números).");
-const files = forgetPerson(userId);
-console.log(files ? `✓ Pessoa retirada de ${files} arquivo(s).` : "Essa pessoa não estava em nenhum arquivo.");
+const { changed, failed } = forgetPerson(userId);
+console.log(changed ? `✓ Pessoa retirada de ${changed} arquivo(s).` : "Não encontrei essa pessoa nos arquivos que consegui ler.");
+if (failed.length) stop(`Não consegui ler: ${failed.join(", ")}. Corrija e rode de novo.`);

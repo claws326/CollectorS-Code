@@ -1,16 +1,8 @@
-import {
-  ApplicationCommandOptionType,
-  ApplicationCommandType,
-} from "discord.js";
-import { activeCards, isObtainable } from "../../services/catalog.js";
-import { getCollection } from "../../services/collection.js";
-import { getFavoriteCounts } from "../../services/favorites.js";
-import { canSeeProfile } from "../../services/profile.js";
+import { ApplicationCommandOptionType, ApplicationCommandType, MessageFlags } from "discord.js";
 import { english, langOf, texts } from "../i18n.js";
 import { createCommand } from "../index.js";
-import { cardActionRows, cardEmbed, cardImageAttachment, inventoryRow, replyWithCommandError } from "./helpers.js";
-
-const pageSize = 10;
+import { collectionMessage, visibility } from "../telas.js";
+import { replyWithCommandError } from "./helpers.js";
 
 createCommand({
   name: "colecao",
@@ -37,63 +29,16 @@ createCommand({
   ],
   async run(interaction) {
     const lang = langOf(interaction);
-    const t = texts(lang);
     try {
-      await interaction.deferReply();
-
-      const targetUser = interaction.options.getUser("usuario") ?? interaction.user;
+      const target = interaction.options.getUser("usuario") ?? interaction.user;
       const page = interaction.options.getInteger("pagina") ?? 1;
-      if (!(await canSeeProfile(targetUser.id, interaction.user.id))) {
-        await interaction.editReply({ content: t.profileClosed });
+      const mode = await visibility(target.id, interaction.user.id);
+      await interaction.deferReply(mode === "canal" ? {} : { flags: MessageFlags.Ephemeral });
+      if (mode === "fechado") {
+        await interaction.editReply({ content: texts(lang).profileClosed });
         return;
       }
-      // Carta especial de outra pessoa não aparece aqui: só no mostruário, se ela quiser.
-      const entries = (await getCollection(targetUser.id)).filter((entry) => !entry.card.special || targetUser.id === interaction.user.id);
-      const total = activeCards().length;
-
-      if (!entries.length) {
-        await interaction.editReply({
-          content: t.noCards(`${targetUser}`),
-          allowedMentions: { users: [] },
-        });
-        return;
-      }
-
-      const pageCount = Math.ceil(entries.length / pageSize);
-      if (page > pageCount) {
-        await interaction.editReply(
-          t.pageRange(pageCount),
-        );
-        return;
-      }
-
-      const firstEntry = (page - 1) * pageSize;
-      const pageEntries = entries.slice(firstEntry, firstEntry + pageSize);
-      // Cartas tiradas do catálogo (active: false) aparecem na lista, mas não contam no progresso.
-      const have = entries.filter((entry) => isObtainable(entry.card)).length;
-      const percent = total ? Math.round((have / total) * 100) : 0;
-      const copies = entries.reduce((sum, entry) => sum + entry.quantity, 0);
-      const pageCards = pageEntries.map((entry) => entry.card);
-      const counts = await getFavoriteCounts(pageCards.map((card) => card.id)).catch(() => new Map<string, number>());
-      // O bucket é privado: as imagens vão anexadas à mensagem, não como link.
-      const files = await Promise.all(pageCards.map((card) => cardImageAttachment(card).catch(() => null)));
-
-      await interaction.editReply({
-        content: [
-          t.collectionHeader(`${targetUser}`, have, total, percent) +
-            (copies > entries.length ? t.withDuplicates(copies) : ""),
-          pageCount > 1 ? t.page(page, pageCount) : null,
-          t.seeFullInventory,
-        ]
-          .filter(Boolean)
-          .join("\n"),
-        embeds: pageEntries.map((entry, index) =>
-          cardEmbed(lang, entry.card, { quantity: entry.quantity, attachmentName: files[index]?.name ?? undefined }),
-        ),
-        files: files.filter((file) => file !== null),
-        components: [...cardActionRows(lang, pageCards, counts), inventoryRow(lang)],
-        allowedMentions: { users: [] },
-      });
+      await interaction.editReply(await collectionMessage(lang, target, page, mode === "particular"));
     } catch (error) {
       await replyWithCommandError(interaction, error);
     }
