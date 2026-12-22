@@ -41,9 +41,11 @@ type ProfilePageOptions = {
 export function profilePage(options: ProfilePageOptions) {
   const { data, albums, cardsById, raritiesById } = options;
   const owned = new Map(data.collection.map((entry) => [entry.id, entry]));
-  const totalCards = cardsById.size;
+  // Cartas especiais também não.
+  const counted = [...cardsById.values()].filter((card) => !card.special);
+  const totalCards = counted.length;
   // Cartas tiradas do catálogo (active: false) não contam no progresso.
-  const ownedCards = [...owned.keys()].filter((id) => cardsById.has(id)).length;
+  const ownedCards = counted.filter((card) => owned.has(card.id)).length;
 
   const saveProfile = async (update: Partial<Omit<ProfileSettings, "showcase">> & { showcase?: Partial<ProfileSettings["showcase"]> }) => {
     const result = await api<{ profile: ProfileSettings }>("/api/profile", { method: "PUT", body: JSON.stringify(update) });

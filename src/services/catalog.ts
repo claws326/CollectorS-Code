@@ -104,8 +104,14 @@ export function findCardByName(name: string) {
   return catalog.cards.find((card) => card.name.toLowerCase() === normalized);
 }
 
+/** Carta que qualquer pessoa pode conseguir: ativa e não especial. */
+export function isObtainable(card: CatalogCard | undefined): card is CatalogCard {
+  return Boolean(card?.active && !card.special);
+}
+
+/** Cartas que saem em pacote e contam no progresso. */
 export function activeCards() {
-  return catalog.cards.filter((card) => card.active);
+  return catalog.cards.filter(isObtainable);
 }
 
 /** Ordena do mais comum para o mais raro e, dentro da raridade, por nome. */

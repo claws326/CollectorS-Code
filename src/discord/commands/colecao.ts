@@ -2,7 +2,7 @@ import {
   ApplicationCommandOptionType,
   ApplicationCommandType,
 } from "discord.js";
-import { activeCards } from "../../services/catalog.js";
+import { activeCards, isObtainable } from "../../services/catalog.js";
 import { getCollection } from "../../services/collection.js";
 import { getFavoriteCounts } from "../../services/favorites.js";
 import { canSeeProfile } from "../../services/profile.js";
@@ -47,7 +47,8 @@ createCommand({
         await interaction.editReply({ content: t.profileClosed });
         return;
       }
-      const entries = await getCollection(targetUser.id);
+      // Carta especial de outra pessoa não aparece aqui: só no mostruário, se ela quiser.
+      const entries = (await getCollection(targetUser.id)).filter((entry) => !entry.card.special || targetUser.id === interaction.user.id);
       const total = activeCards().length;
 
       if (!entries.length) {
@@ -69,7 +70,7 @@ createCommand({
       const firstEntry = (page - 1) * pageSize;
       const pageEntries = entries.slice(firstEntry, firstEntry + pageSize);
       // Cartas tiradas do catálogo (active: false) aparecem na lista, mas não contam no progresso.
-      const have = entries.filter((entry) => entry.card.active).length;
+      const have = entries.filter((entry) => isObtainable(entry.card)).length;
       const percent = total ? Math.round((have / total) * 100) : 0;
       const copies = entries.reduce((sum, entry) => sum + entry.quantity, 0);
       const pageCards = pageEntries.map((entry) => entry.card);

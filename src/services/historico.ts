@@ -51,9 +51,14 @@ export type PackNumbers = {
   redeemed: number;
 };
 
-/** Números do conjunto nos últimos 90 dias. null = falta a migração 011. */
-export async function getPackNumbers(): Promise<PackNumbers | null> {
-  const { data, error } = await supabase.rpc("pack_numbers", { p_timezone: env.PACK_TIME_ZONE });
+/** Números do conjunto no período (sem período: os últimos 90 dias). ignore: IDs que não contam. null = falta a migração 011. */
+export async function getPackNumbers(period: { from: string | null; to: string | null; ignore: string[] }): Promise<PackNumbers | null> {
+  const { data, error } = await supabase.rpc("pack_numbers", {
+    p_timezone: env.PACK_TIME_ZONE,
+    p_from: period.from,
+    p_to: period.to,
+    p_ignore: period.ignore,
+  });
   if (error) {
     if (isMissing(error)) return null;
     throw error;

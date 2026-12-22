@@ -8,7 +8,7 @@
 -- • user_rewards: prêmios ganhos por completar coleções (não se perdem).
 -- • user_seen: o que a pessoa já viu uma vez (convite do primeiro pacote, cena de coleção completa).
 -- • pack_log: histórico só com ID, dia e ação; some sozinho depois de 90 dias (ficam só totais).
--- • search_players, open_pack, redeem_target, set_target, delete_user_data, log_visit, clean_pack_log, pack_numbers: funções.
+-- • search_players, open_pack, redeem_target, set_target, delete_user_data, log_visit, grant_card, revoke_card, reset_collections, clean_pack_log, pack_numbers: funções.
 --
 -- A função antiga claim_daily_pack continua no banco, para a versão anterior do bot funcionar.
 
@@ -335,6 +335,94 @@ begin
 end;
 $$;
 
+-- Cartas especiais (entregues à mão) -------------------------------------------------
+
+-- Entrega 1 cópia, sem dar ponto. false = a pessoa já tinha. Recusa quem nunca abriu um pacote.
+create or replace function public.grant_card(p_user_id text, p_card_id text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_row public.user_daily_pack%rowtype;
+begin
+  perform pg_advisory_xact_lock(0, hashtext(p_user_id));
+  select * into v_row from public.user_daily_pack as u where u.user_id = p_user_id;
+  if not found then
+    raise exception using errcode = 'P0001', message = 'UNKNOWN_USER';
+  end if;
+  insert into public.user_cards (user_id, display_name, card_id, card_count, user_name)
+  values (p_user_id, v_row.display_name, p_card_id, 1, v_row.user_name)
+  on conflict (user_id, card_id) do nothing;
+  return found;
+end;
+$$;
+
+-- Desfaz uma entrega: tira a carta, o favorito e o lugar no mostruário. false = a pessoa não tinha.
+create or replace function public.revoke_card(p_user_id text, p_card_id text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_had boolean;
+begin
+  perform pg_advisory_xact_lock(0, hashtext(p_user_id));
+  delete from public.user_cards as c where c.user_id = p_user_id and c.card_id = p_card_id;
+  v_had := found;
+  delete from public.user_favorites as f where f.user_id = p_user_id and f.card_id = p_card_id;
+  update public.user_profiles as p set showcase_card_id = null where p.user_id = p_user_id and p.showcase_card_id = p_card_id;
+  return v_had;
+end;
+$$;
+
+-- Zerar as coleções do teste ----------------------------------------------------------
+
+-- Só o comando npm run teste:zerar usa. p_apply = false apenas conta, sem mudar nada.
+-- p_keep: cartas especiais, que ficam. p_expected_cards: total de cartas na cópia de segurança;
+-- se mudou depois da cópia, recusa. Tudo ou nada.
+create or replace function public.reset_collections(p_timezone text, p_keep text[], p_apply boolean, p_expected_cards integer default null)
+returns table (people integer, cards integer, points integer, packs integer, rewards integer)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_today date := (now() at time zone p_timezone)::date;
+  v_keep text[] := coalesce(p_keep, '{}');
+begin
+  if p_apply then
+    lock table public.user_cards, public.user_daily_pack, public.user_progress in exclusive mode;
+  end if;
+
+  select count(distinct c.user_id)::integer, coalesce(sum(c.card_count), 0)::integer into people, cards
+    from public.user_cards as c where c.card_id <> all (v_keep);
+  select coalesce(sum(g.points), 0)::integer into points from public.user_progress as g;
+  select coalesce(sum(packs_ready(d.pack_stock, d.stock_day, d.last_pack_day, v_today)), 0)::integer into packs from public.user_daily_pack as d;
+  select count(*)::integer into rewards from public.user_rewards;
+
+  if p_apply then
+    if p_expected_cards is distinct from cards then
+      raise exception using errcode = 'P0001', message = 'DATA_CHANGED';
+    end if;
+    -- O Supabase exige "where" em todo delete e update.
+    delete from public.user_cards as c where c.card_id <> all (v_keep);
+    delete from public.user_favorites as f where f.card_id <> all (v_keep);
+    delete from public.user_progress as t where t.user_id is not null;
+    delete from public.user_rewards as t where t.user_id is not null;
+    delete from public.user_seen as t where t.user_id is not null;
+    delete from public.pack_log as t where t.id is not null;
+    delete from public.pack_log_totals as t where t.day is not null;
+    update public.user_profiles as p set title_id = null where p.title_id is not null;
+    update public.user_profiles as p set showcase_card_id = null where p.showcase_card_id <> all (v_keep);
+    update public.user_daily_pack as d set pack_stock = 1, stock_day = v_today, updated_at = now() where d.user_id is not null;
+  end if;
+  return next;
+end;
+$$;
+
 -- Limpeza e números do histórico ------------------------------------------------------
 
 -- Registra que a pessoa abriu a plataforma: no máximo uma linha por dia, sem hora.
@@ -385,8 +473,16 @@ end;
 $$;
 
 -- Contagens do conjunto (npm run numeros). Nunca devolve ID nem dado de uma pessoa.
+-- p_from e p_to: período do teste (vazio = tudo o que está guardado). p_ignore: contas da equipe.
+-- Conta quem abriu o primeiro pacote no período. Uma semana só entra na conta depois de terminar.
 drop function if exists public.pack_numbers(text);
-create function public.pack_numbers(p_timezone text)
+drop function if exists public.pack_numbers(text, date, date, text[]);
+create function public.pack_numbers(
+  p_timezone text,
+  p_from date default null,
+  p_to date default null,
+  p_ignore text[] default '{}'
+)
 returns table (
   visitors integer,
   visitors_without_pack integer,
@@ -405,29 +501,37 @@ stable
 security definer
 set search_path = public
 as $$
-  with today as (select (now() at time zone p_timezone)::date as day),
-  firsts as (select l.user_id, min(l.day) as day from pack_log l where l.action = 'primeiro_pacote' group by l.user_id)
+  with
+  -- Último dia que conta: hoje, ou o fim do teste.
+  today as (select least((now() at time zone p_timezone)::date, p_to) as day),
+  events as (
+    select l.user_id, l.day, l.action from pack_log l, today t
+     where l.day >= coalesce(p_from, l.day) and l.day <= t.day and l.user_id <> all (coalesce(p_ignore, '{}'))
+  ),
+  firsts as (select e.user_id, min(e.day) as day from events e where e.action = 'primeiro_pacote' group by e.user_id),
+  packs as (select e.user_id, e.day from events e join firsts f using (user_id) where e.action = 'pacote'),
+  weeks as (
+    select t.day - f.day as age,
+           exists (select 1 from packs p where p.user_id = f.user_id and p.day between f.day + 1 and f.day + 6) as first_week,
+           exists (select 1 from packs p where p.user_id = f.user_id and p.day between f.day + 7 and f.day + 13) as second_week
+      from firsts f, today t
+  )
   select
-    -- Quem abriu a plataforma, e quem abriu e nunca abriu um pacote.
-    (select count(distinct l.user_id) from pack_log l where l.action = 'abriu')::integer,
-    (select count(distinct l.user_id) from pack_log l where l.action = 'abriu'
-      and not exists (select 1 from user_daily_pack d where d.user_id = l.user_id))::integer,
+    (select count(distinct user_id) from events where action = 'abriu')::integer,
+    (select count(distinct e.user_id) from events e where e.action = 'abriu'
+      and not exists (select 1 from user_daily_pack d where d.user_id = e.user_id))::integer,
     (select count(*) from firsts)::integer,
-    -- Quem já completou 7 dias, e quem abriu pacote em outro dia da primeira semana (dias 1 a 6).
-    (select count(*) from firsts f, today t where t.day - f.day >= 7)::integer,
-    (select count(*) from firsts f, today t where t.day - f.day >= 7 and exists (
-      select 1 from pack_log l where l.user_id = f.user_id and l.action = 'pacote' and l.day between f.day + 1 and f.day + 6))::integer,
-    -- Quem já teve a segunda semana inteira para voltar, e quem voltou nela (dias 7 a 13).
-    (select count(*) from firsts f, today t where t.day - f.day >= 14)::integer,
-    (select count(*) from firsts f, today t where t.day - f.day >= 14 and exists (
-      select 1 from pack_log l where l.user_id = f.user_id and l.action = 'pacote' and l.day between f.day + 7 and f.day + 13))::integer,
-    (select count(*) from pack_log l join firsts f using (user_id) where l.action = 'pacote')::integer,
-    -- Os que foram abertos mais os que estão guardados agora. O que passou do limite de 7 não conta.
-    (select count(*) from pack_log l join firsts f using (user_id) where l.action = 'pacote')::integer
+    (select count(*) from weeks where age >= 7)::integer,
+    (select count(*) from weeks where age >= 7 and first_week)::integer,
+    (select count(*) from weeks where age >= 14)::integer,
+    (select count(*) from weeks where age >= 14 and second_week)::integer,
+    (select count(*) from packs)::integer,
+    -- Os que foram abertos mais os que estão guardados. O que passou do limite de 7 não conta.
+    (select count(*) from packs)::integer
       + (select coalesce(sum(packs_ready(d.pack_stock, d.stock_day, d.last_pack_day, t.day)), 0)
            from firsts f join user_daily_pack d using (user_id), today t)::integer,
-    (select count(distinct l.user_id) from pack_log l where l.action = 'alvo')::integer,
-    (select count(*) from pack_log l where l.action = 'resgate')::integer;
+    (select count(distinct e.user_id) from events e join firsts f using (user_id) where e.action = 'alvo')::integer,
+    (select count(*) from events where action = 'resgate')::integer;
 $$;
 
 -- Permissões: só o servidor do bot (service_role) ----------------------------------------
@@ -449,8 +553,11 @@ revoke all on function
   public.redeem_target(text, text, integer, integer, text, text, text),
   public.delete_user_data(text),
   public.log_visit(text, text),
+  public.grant_card(text, text),
+  public.revoke_card(text, text),
+  public.reset_collections(text, text[], boolean, integer),
   public.clean_pack_log(text),
-  public.pack_numbers(text)
+  public.pack_numbers(text, date, date, text[])
 from public, anon, authenticated;
 grant execute on function
   public.search_players(text),
@@ -459,8 +566,11 @@ grant execute on function
   public.redeem_target(text, text, integer, integer, text, text, text),
   public.delete_user_data(text),
   public.log_visit(text, text),
+  public.grant_card(text, text),
+  public.revoke_card(text, text),
+  public.reset_collections(text, text[], boolean, integer),
   public.clean_pack_log(text),
-  public.pack_numbers(text)
+  public.pack_numbers(text, date, date, text[])
 to service_role;
 
 -- Faz a API do Supabase enxergar as novidades na hora.

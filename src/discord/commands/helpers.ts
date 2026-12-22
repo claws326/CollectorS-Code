@@ -117,7 +117,6 @@ export function packOwnerFrom(interaction: ChatInputCommandInteraction): PackOwn
     id: user.id,
     userName: user.username,
     displayName,
-    guildId: interaction.guildId,
   };
 }
 

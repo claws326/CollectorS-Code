@@ -1,6 +1,6 @@
 import { env } from "../env.js";
 import { isMissing, NotReadyError } from "./banco.js";
-import { activeCards, catalog, getCard } from "./catalog.js";
+import { activeCards, catalog, getCard, isObtainable } from "./catalog.js";
 import { ownsCard } from "./collection.js";
 import { supabase } from "./supabase.js";
 
@@ -39,7 +39,7 @@ export async function getProgress(userId: string, owned: { has(id: string): bool
     points: data?.points ?? 0,
     goal: catalog.pointsPerCard,
     // Se a carta saiu num pacote (ou saiu do catálogo), é hora de escolher outra.
-    target: target && getCard(target)?.active && !owned.has(target) ? target : null,
+    target: target && isObtainable(getCard(target)) && !owned.has(target) ? target : null,
   };
 }
 
@@ -49,7 +49,7 @@ export function pointsCap(owned: { has(id: string): boolean }) {
 }
 
 export async function setTarget(userId: string, cardId: unknown) {
-  if (typeof cardId !== "string" || !getCard(cardId)?.active) throw new TargetError("INVALID_CARD");
+  if (typeof cardId !== "string" || !isObtainable(getCard(cardId))) throw new TargetError("INVALID_CARD");
   if (await ownsCard(userId, cardId)) throw new TargetError("CARD_OWNED");
   const { error } = await supabase.rpc("set_target", { p_user_id: userId, p_card_id: cardId, p_timezone: env.PACK_TIME_ZONE });
   if (error) throw isMissing(error) ? new NotReadyError() : error;
@@ -61,7 +61,7 @@ export async function setTarget(userId: string, cardId: unknown) {
  */
 export async function redeemTarget(user: { id: string; userName: string; displayName: string | null }, cardId: unknown, expectedPoints: unknown) {
   const card = typeof cardId === "string" ? getCard(cardId) : undefined;
-  if (!card?.active || !Number.isInteger(expectedPoints)) throw new TargetError("INVALID_CARD");
+  if (!isObtainable(card) || !Number.isInteger(expectedPoints)) throw new TargetError("INVALID_CARD");
   const { error } = await supabase.rpc("redeem_target", {
     p_user_id: user.id,
     p_card_id: card.id,

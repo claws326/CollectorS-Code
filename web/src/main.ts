@@ -815,10 +815,8 @@ function grid(catalog: Catalog) {
     );
   }
 
-  return el(
-    "section",
-    { class: "grid" },
-    ...cards.map(({ card, number }) => {
+  const tiles = (list: typeof cards) =>
+    list.map(({ card, number }) => {
       const rarity = state.raritiesById.get(card.rarity)!;
       const quantity = state.owned.get(card.id)?.quantity ?? 0;
       const owned = quantity > 0;
@@ -831,14 +829,23 @@ function grid(catalog: Catalog) {
         el(
           "span",
           { class: "tile__caption" },
-          el("span", { class: "tile__number" }, `#${String(number).padStart(3, "0")}`),
+          el("span", { class: "tile__number" }, card.special ? "✦" : `#${String(number).padStart(3, "0")}`),
           el("span", { class: "tile__name" }, owned ? card.name : "???"),
           el("span", { class: "tile__rarity", style: `color:${rarity.color}` }, rarity.symbol),
         ),
       );
       tile.addEventListener("click", () => showDetail(card, number));
       return tile;
-    }),
+    });
+
+  const special = cards.filter(({ card }) => card.special);
+  return el(
+    "div",
+    {},
+    el("section", { class: "grid" }, ...tiles(cards.filter(({ card }) => !card.special))),
+    special.length
+      ? el("section", { class: "special-group" }, el("h2", {}, t().specialGroup), el("p", { class: "muted" }, t().specialHint), el("div", { class: "grid" }, ...tiles(special)))
+      : null,
   );
 }
 
@@ -935,7 +942,7 @@ function showDetail(card: Card, number: number, reveal = false, onClose?: () => 
       el(
         "div",
         { class: "detail__info" },
-        el("span", { class: "detail__number" }, `#${String(number).padStart(3, "0")}`),
+        el("span", { class: "detail__number" }, card.special ? `✦ ${t().specialGroup}` : `#${String(number).padStart(3, "0")}`),
         el("h2", {}, card.name || t().unknownCard),
         visible && card.collection ? el("p", { class: "detail__collection" }, t().collection(card.collection)) : null,
         el("p", { class: "detail__rarity", style: `color:${rarity.color}` }, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}${visible && card.holo ? ` · ${t().holographic}` : ""}`),

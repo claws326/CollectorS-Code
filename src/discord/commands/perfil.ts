@@ -1,6 +1,6 @@
 import { ApplicationCommandOptionType, ApplicationCommandType, EmbedBuilder } from "discord.js";
 import { backgroundColor } from "../../services/backgrounds.js";
-import { activeCards, catalog, getCard } from "../../services/catalog.js";
+import { activeCards, catalog, getCard, isObtainable } from "../../services/catalog.js";
 import { getCollection } from "../../services/collection.js";
 import { rewardOf, rewardTitle } from "../../services/premios.js";
 import { canSeeProfile, getProfileSettings } from "../../services/profile.js";
@@ -57,7 +57,7 @@ createCommand({
         .setDescription(
           [
             title ? t.title(pick(lang, title.name, title.nameEn)) : null,
-            t.inCollection(entries.filter((entry) => entry.card.active).length, total),
+            t.inCollection(entries.filter((entry) => isObtainable(entry.card)).length, total),
             showcase ? t.featured(`${showcase.rarityInfo.symbol} ${showcase.name}`) : null,
             albumLines.length ? `\n${albumLines.join("\n")}` : null,
           ]

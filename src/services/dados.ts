@@ -1,5 +1,6 @@
 import { isMissing, NotReadyError } from "./banco.js";
 import { supabase } from "./supabase.js";
+import { forgetPerson } from "./teste-fechado.js";
 
 const discordIdPattern = /^\d{1,20}$/;
 
@@ -11,4 +12,10 @@ export async function deleteUserData(userId: string) {
   if (!discordIdPattern.test(userId)) throw new Error("INVALID_DISCORD_USER_ID");
   const { error } = await supabase.rpc("delete_user_data", { p_user_id: userId });
   if (error) throw isMissing(error) ? new NotReadyError() : error;
+  // A pessoa sai também da lista de participantes e das cópias do teste fechado, se estiverem aqui.
+  try {
+    forgetPerson(userId);
+  } catch (cause) {
+    console.error("Dados apagados do banco, mas não dos arquivos do teste. Rode: npm run teste:esquecer -- <ID>", cause);
+  }
 }

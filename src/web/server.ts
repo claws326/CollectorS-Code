@@ -8,7 +8,7 @@ import { env } from "../env.js";
 import { resolveHolo } from "../holo/efeitos.js";
 import { AlbumError, getSavedAlbums, saveAlbum } from "../services/albums.js";
 import { backgroundPresets } from "../services/backgrounds.js";
-import { activeCards, albumOfCard, catalog, testMode } from "../services/catalog.js";
+import { activeCards, albumOfCard, catalog, getCard, isObtainable, testMode } from "../services/catalog.js";
 import {
   cardsPerPack,
   getCollection,
@@ -157,6 +157,7 @@ function publicCard(card: (typeof catalog.cards)[number], viewerId: string) {
     id: card.id,
     name: card.name,
     rarity: card.rarity,
+    special: card.special,
     description: card.description ?? null,
     descriptionEn: card["description-en"] ?? null,
     collection: card.collection ?? null,
@@ -177,6 +178,7 @@ function lockedCard(card: (typeof catalog.cards)[number]) {
     id: card.id,
     name: card.name,
     rarity: card.rarity,
+    special: false,
     description: null,
     descriptionEn: null,
     collection: card.collection ?? null,
@@ -196,21 +198,20 @@ let discordClient: Client | null = null;
 
 /**
  * Dono do pacote aberto pelo inventory. Na Activity, a página manda o guildId; o servidor só
- * aceita se o bot estiver nesse servidor e a pessoa for membro dele (e pega o apelido lá).
+ * aceita se o bot estiver nesse servidor e a pessoa for membro dele. Serve só para pegar o apelido: não é gravado.
  */
 async function packOwnerFrom(user: DiscordUser, guildId: unknown): Promise<PackOwner> {
   const owner: PackOwner = {
     id: user.id,
     userName: user.username,
     displayName: user.global_name ?? user.username,
-    guildId: null,
   };
   if (typeof guildId !== "string" || !/^\d{1,20}$/.test(guildId)) return owner;
 
   const guild = discordClient?.guilds.cache.get(guildId);
   const member = await guild?.members.fetch(user.id).catch(() => null);
   if (!guild || !member) return owner;
-  return { ...owner, displayName: member.displayName, guildId: guild.id };
+  return { ...owner, displayName: member.displayName };
 }
 
 /** Foto do Discord de qualquer pessoa (pelo bot), como caminho do proxy /avatar/. */
@@ -239,6 +240,8 @@ async function publicProfile(userId: string, viewer: DiscordUser) {
     getRewards(userId),
   ]);
 
+  // Carta especial dos outros só aparece se estiver no mostruário.
+  const shown = isMe ? collection : collection.filter((entry) => !entry.card.special || entry.card.id === profile.showcase.cardId);
   return {
     user: isMe
       ? { id: viewer.id, name: viewer.global_name ?? viewer.username, username: viewer.username, avatar: avatarUrl(viewer) }
@@ -250,9 +253,9 @@ async function publicProfile(userId: string, viewer: DiscordUser) {
         },
     isMe,
     profile,
-    collection: collection.map((entry) => ({ id: entry.card.id, quantity: entry.quantity })),
+    collection: shown.map((entry) => ({ id: entry.card.id, quantity: entry.quantity })),
     // As cartas dessa pessoa, para o mostruário e os álbuns dela aparecerem para quem visita.
-    cards: collection.filter((entry) => entry.card.active).map((entry) => publicCard(entry.card, viewer.id)),
+    cards: shown.filter((entry) => entry.card.active).map((entry) => publicCard(entry.card, viewer.id)),
     albums,
     /** Prêmios ganhos por completar coleções ("album:<id>"). */
     rewards: [...rewards],
@@ -310,7 +313,8 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
           // Chance no pacote (%), já sem as raridades que não têm carta.
           chance: chances.get(id) ?? 0,
         })),
-        cards: catalog.cards.filter((card) => card.active).map((card) => (owned.has(card.id) ? publicCard(card, user.id) : lockedCard(card))),
+        // As especiais só vão para quem tem, no fim da lista (o número das outras não muda).
+        cards: [...activeCards(), ...catalog.cards.filter((card) => card.active && card.special && owned.has(card.id))].map((card) => (owned.has(card.id) ? publicCard(card, user.id) : lockedCard(card))),
         albums: catalog.albums.map((album) => ({
           id: album.id,
           title: album.title,
@@ -359,7 +363,8 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
         collection: collection.map((entry) => ({ id: entry.card.id, quantity: entry.quantity, obtainedAt: entry.obtainedAt })),
         pack,
         favorites,
-        favoriteCounts: Object.fromEntries(favoriteCounts),
+        // Só das cartas que a pessoa pode ver.
+        favoriteCounts: Object.fromEntries([...favoriteCounts].filter(([id]) => owned.has(id) || isObtainable(getCard(id)))),
         profile,
         progress,
         rewards: [...earned],

@@ -1901,3 +1901,14 @@ button.brand {
     grid-column: 1 / -1;
   }
 }
+
+/* ---------- Cartas especiais ---------- */
+.special-group {
+  margin-top: 36px;
+}
+.special-group h2 {
+  margin: 0;
+}
+.special-group > p {
+  margin: 4px 0 14px;
+}

@@ -16,6 +16,8 @@ export type Card = {
   /** Vem também nas cartas que faltam, para a pessoa saber qual escolher. Arte e textos não vêm. */
   name: string;
   rarity: string;
+  /** Carta entregue à mão: só chega aqui para quem tem, e não conta no progresso. */
+  special: boolean;
   description: string | null;
   descriptionEn: string | null;
   collection: string | null;

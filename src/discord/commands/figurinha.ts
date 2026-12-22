@@ -45,7 +45,8 @@ createCommand({
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
       const card = findCardByName(interaction.options.getString("carta", true));
-      if (!card) {
+      // Carta especial de quem não tem: a mesma resposta de carta que não existe.
+      if (!card || (card.special && !(await ownsCard(interaction.user.id, card.id)))) {
         await interaction.editReply(t.stickerNotFound);
         return;
       }

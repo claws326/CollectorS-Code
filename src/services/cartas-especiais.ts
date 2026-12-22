@@ -1,0 +1,42 @@
+import { env } from "../env.js";
+import { isMissing, NotReadyError } from "./banco.js";
+import { supabase } from "./supabase.js";
+
+// Carta especial ("special": true no catálogo): não sai em pacote, e o Pedro entrega à mão
+// (npm run carta:entregar). Quem não tem não vê nada dela.
+
+export type GrantResult = "entregue" | "ja-tinha" | "nunca-entrou";
+
+export async function grantCard(userId: string, cardId: string): Promise<GrantResult> {
+  const { data, error } = await supabase.rpc("grant_card", { p_user_id: userId, p_card_id: cardId });
+  if (error) {
+    if (isMissing(error)) throw new NotReadyError();
+    if (error.message?.includes("UNKNOWN_USER")) return "nunca-entrou";
+    throw error;
+  }
+  return data ? "entregue" : "ja-tinha";
+}
+
+/** Desfaz uma entrega. false = a pessoa não tinha a carta. */
+export async function revokeCard(userId: string, cardId: string) {
+  const { data, error } = await supabase.rpc("revoke_card", { p_user_id: userId, p_card_id: cardId });
+  if (error) throw isMissing(error) ? new NotReadyError() : error;
+  return Boolean(data);
+}
+
+export type ResetCounts = { people: number; cards: number; points: number; packs: number; rewards: number };
+
+/**
+ * Zera as coleções de todo mundo, menos as cartas de keep. apply: false só conta.
+ * expectedCards: total de cartas da cópia de segurança; se mudou depois dela, o banco recusa.
+ */
+export async function resetCollections(options: { keep: string[]; apply: boolean; expectedCards: number | null }): Promise<ResetCounts> {
+  const { data, error } = await supabase.rpc("reset_collections", {
+    p_timezone: env.PACK_TIME_ZONE,
+    p_keep: options.keep,
+    p_apply: options.apply,
+    p_expected_cards: options.expectedCards,
+  });
+  if (error) throw isMissing(error) ? new NotReadyError() : error;
+  return (Array.isArray(data) ? data[0] : data) as ResetCounts;
+}

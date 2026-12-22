@@ -8,3 +8,5 @@ catalog/previews/
 # Artes originais e máscaras dos artistas: nunca vão para o Git (contrato).
 # Guarde uma cópia de segurança delas em outro lugar.
 catalog/images/
+# Teste fechado: período, IDs da equipe, participantes e cópias de segurança. Dados pessoais, nunca vão para o Git.
+dados-do-teste/

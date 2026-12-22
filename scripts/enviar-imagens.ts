@@ -1,10 +1,12 @@
 // Monta as cartas (arte + moldura + máscara), envia ao Supabase Storage e
 // grava catalog/gerado.json, que o bot lê ao iniciar.
 // Uso: npm run catalog:upload   (depois, reinicie o bot)
+//      npm run catalog:upload -- --neutras   (desenho simples no lugar da arte das cartas de teste)
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
+import sharp from "sharp";
 import { parseCatalog, type ParsedCard, type RenderManifest } from "../src/services/catalog-schema.js";
 import { frameHash, renderFramedCard } from "../src/services/frame.js";
 
@@ -59,6 +61,24 @@ async function listFolder(folder: string) {
   return new Set(data.filter((entry) => entry.id).map((entry) => (folder ? `${folder}/${entry.name}` : entry.name)));
 }
 
+/**
+ * --neutras: as cartas de teste ("test": true) vão com um desenho simples no lugar da arte, para
+ * mostrar o app a artistas sem usar imagem de ninguém. Os arquivos de catalog/images não mudam.
+ */
+const neutral = process.argv.includes("--neutras");
+
+function neutralArt(card: ParsedCard) {
+  const hue = (card.number * 67) % 360;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="630" height="882">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},45%,28%)"/><stop offset="1" stop-color="hsl(${(hue + 50) % 360},50%,55%)"/></linearGradient></defs>
+    <rect width="630" height="882" fill="url(#g)"/>
+    <circle cx="315" cy="400" r="150" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="10"/>
+    <text x="315" y="432" text-anchor="middle" font-family="Segoe UI, DejaVu Sans, Arial, sans-serif" font-size="96" font-weight="700" fill="#fff">${card.number}</text>
+    <text x="315" y="640" text-anchor="middle" font-family="Segoe UI, DejaVu Sans, Arial, sans-serif" font-size="34" fill="#fff">Imagem de teste</text>
+  </svg>`;
+  return sharp(Buffer.from(svg)).png().toBuffer();
+}
+
 /** Lê o arquivo de catalog/images; se não existir, tenta baixar do bucket. */
 async function readSource(path: string): Promise<Buffer | null> {
   const local = await readFile(join(imagesDir, path)).catch(() => null);
@@ -95,7 +115,8 @@ async function processPlainCard(card: ParsedCard, rootFiles: Set<string>) {
 }
 
 async function processFramedCard(card: ParsedCard, renderedFiles: Set<string>, manifest: RenderManifest) {
-  const art = await readSource(card.image);
+  const useNeutral = neutral && card.test;
+  const art = useNeutral ? await neutralArt(card) : await readSource(card.image);
   if (!art) {
     failures++;
     console.error(`✖ ${card.id}: arte "${card.image}" não encontrada em catalog/images.`);
@@ -103,7 +124,7 @@ async function processFramedCard(card: ParsedCard, renderedFiles: Set<string>, m
   }
 
   let mask: Buffer | null = null;
-  if (card.mask) {
+  if (card.mask && !useNeutral) {
     mask = await readSource(card.mask);
     if (!mask) console.warn(`⚠ ${card.id}: máscara "${card.mask}" não encontrada; montando sem ela.`);
   }
@@ -149,7 +170,9 @@ const renderedFiles = await listFolder(renderedFolder);
 const manifest: RenderManifest = { cards: {} };
 
 for (const card of cards) {
-  if (card.frame === "nenhuma") await processPlainCard(card, rootFiles);
+  if (neutral && card.test && card.frame === "nenhuma") {
+    if (card.active) console.warn(`⚠ ${card.id}: carta sem moldura não aceita --neutras. Desligue ela ("active": false) antes de mostrar o app.`);
+  } else if (card.frame === "nenhuma") await processPlainCard(card, rootFiles);
   else await processFramedCard(card, renderedFiles, manifest);
 }
 

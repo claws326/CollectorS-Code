@@ -126,14 +126,13 @@ function packErrorFrom(error: { message?: string } | null): PackError | null {
   return null;
 }
 
-/** Quem está abrindo o pacote. Os nomes e o servidor ficam salvos só para consulta no banco. */
+/** Quem está abrindo o pacote. Os nomes ficam salvos para a busca e o perfil. O servidor do Discord não é gravado. */
 export type PackOwner = {
   id: string;
   /** Nome de usuário do Discord (ex.: "fulano"). */
   userName: string;
   /** Apelido no servidor, ou o nome de exibição global. */
   displayName: string | null;
-  guildId: string | null;
 };
 
 export type PackCard = {
@@ -177,7 +176,7 @@ export async function openPack(owner: PackOwner, expected: number | null = null)
     p_card_ids: picked.map((card) => card.id),
     p_user_name: owner.userName,
     p_display_name: owner.displayName,
-    p_guild_id: owner.guildId,
+    p_guild_id: null,
     p_expected: testMode ? null : expected,
     p_points_cap: pointsCap(owned),
     p_free: testMode,
@@ -207,8 +206,7 @@ async function openPackBeforeMigration(owner: PackOwner, picked: CatalogCard[]) 
     p_card_ids: picked.map((card) => card.id),
     p_user_name: owner.userName,
     p_display_name: owner.displayName,
-    p_guild_id: owner.guildId,
-    // O nome do servidor não é mais guardado.
+    p_guild_id: null,
     p_guild_name: null,
   });
   if (error) throw packErrorFrom(error) ?? error;

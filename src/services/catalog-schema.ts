@@ -97,6 +97,11 @@ const cardSchema = z.object({
   artist: optionalText(60),
   sticker: z.string().regex(/^\d{1,20}$/).optional(),
   active: z.boolean().default(true),
+  /**
+   * Carta especial: não sai em pacote, não conta em coleção nem prêmio, e só quem tem sabe que ela existe.
+   * O Pedro entrega à mão (npm run carta:entregar).
+   */
+  special: z.boolean().default(false),
   /** Carta só de teste (arte sem licença): existe apenas no modo de teste (npm run start:teste). */
   test: z.boolean().default(false),
   /**
@@ -147,7 +152,7 @@ const catalogSchema = z
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["albums", index, "id"], message: `ID de álbum repetido: ${album.id}` });
       }
       albumIds.add(album.id);
-      const count = catalog.cards.filter((card) => card.active && card.collection === album.collection).length;
+      const count = catalog.cards.filter((card) => card.active && !card.special && card.collection === album.collection).length;
       if (count > album.size) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -167,6 +172,13 @@ const catalogSchema = z
           code: z.ZodIssueCode.custom,
           path: ["cards", index, "rarity"],
           message: `Raridade "${card.rarity}" não existe em "rarities".`,
+        });
+      }
+      if (card.special && card.active && !card.test && !card.artist) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["cards", index, "artist"],
+          message: `A carta especial "${card.name}" precisa do nome de quem desenhou.`,
         });
       }
       if (ids.has(card.id)) {
@@ -240,7 +252,7 @@ export function parseCatalog(raw: unknown, { includeTest }: { includeTest: boole
 
   const albums: Album[] = parsed.data.albums.map((album) => ({
     ...album,
-    cardIds: cards.filter((card) => card.active && card.collection === album.collection).map((card) => card.id),
+    cardIds: cards.filter((card) => card.active && !card.special && card.collection === album.collection).map((card) => card.id),
   }));
 
   return { rarities, cards, albums, pointsPerCard: parsed.data.pointsPerCard };
