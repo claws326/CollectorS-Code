@@ -1,15 +1,16 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type User } from "discord.js";
+import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type Message, type User } from "discord.js";
 import { backgroundColor } from "../services/backgrounds.js";
-import { activeCards, catalog, getCard, isObtainable } from "../services/catalog.js";
+import { activeCards, catalog, getCard, isObtainable, type CatalogCard } from "../services/catalog.js";
 import { getCollection } from "../services/collection.js";
 import { getFavoriteCounts } from "../services/favorites.js";
+import { getHoloGif } from "../services/holo.js";
 import { findPiece, testReward } from "../services/pecas.js";
 import { rewardOf, rewardTitle } from "../services/premios.js";
 import { canSeeProfile, getProfileSettings } from "../services/profile.js";
-import { brandColor, cardActionRows, cardEmbed, cardImageAttachment, hexColor, inventoryRow } from "./commands/helpers.js";
+import { brandColor, cardActionRows, cardEmbed, cardImageAttachment, favoriteCardIds, hexColor, inventoryRow } from "./commands/helpers.js";
 import { pick, texts, type Lang } from "./i18n.js";
 
-// Mensagens do /perfil e do /colecao. Ficam aqui porque o botão "Mostrar no canal" monta as mesmas.
+// Mensagens do /perfil, do /colecao e do pacote mostrado no canal. Ficam aqui porque o botão "Mostrar no canal" monta as mesmas.
 // Com o perfil fechado, a resposta é só para a própria pessoa, e o botão publica daquela vez.
 
 const pageSize = 10;
@@ -27,7 +28,7 @@ export async function visibility(targetId: string, viewerId: string): Promise<"c
   return targetId === viewerId ? "particular" : "fechado";
 }
 
-const showButton = (lang: Lang, id: string) =>
+export const showButton = (lang: Lang, id: string) =>
   new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId(id).setLabel(texts(lang).showInChannel).setEmoji("📣").setStyle(ButtonStyle.Secondary),
   );
@@ -70,6 +71,40 @@ export async function profileMessage(lang: Lang, target: User, name: string, isP
     embeds: [embed],
     files: file ? [file] : [],
     components: [inventoryRow(lang), ...(isPrivate ? [showButton(lang, "mostrar/perfil")] : [])],
+    allowedMentions: { users: [] },
+  };
+}
+
+async function packFile(card: CatalogCard) {
+  if (card.holo) {
+    try {
+      return new AttachmentBuilder(await getHoloGif(card), { name: `${card.id}.gif` });
+    } catch (error) {
+      // Sem o GIF, a carta aparece com a arte normal.
+      console.error(`Não consegui gerar o holo de ${card.id}:`, error);
+    }
+  }
+  return cardImageAttachment(card).catch(() => null);
+}
+
+/** Imagens do pacote, na ordem das cartas. O bucket é privado: vão anexadas, não como link. */
+export const packFiles = (cards: CatalogCard[]) => Promise.all(cards.map(packFile));
+
+/** O pacote da resposta particular, para o canal: as mesmas cartas, sem o progresso nem os pacotes guardados. */
+export async function packMessage(lang: Lang, user: User, source: Message) {
+  const cards = favoriteCardIds(source).flatMap((id) => getCard(id) ?? []);
+  if (!cards.length || cards.length !== source.embeds.length) throw new Error("As cartas deste pacote mudaram no catálogo.");
+  const [files, counts] = await Promise.all([
+    packFiles(cards),
+    getFavoriteCounts(cards.map((card) => card.id)).catch(() => new Map<string, number>()),
+  ]);
+  return {
+    content: texts(lang).packShown(`${user}`),
+    embeds: source.embeds.map((embed, index) =>
+      EmbedBuilder.from(embed).setImage(files[index] ? `attachment://${files[index].name}` : null),
+    ),
+    files: files.filter((file) => file !== null),
+    components: [...cardActionRows(lang, cards, counts), inventoryRow(lang)],
     allowedMentions: { users: [] },
   };
 }

@@ -62,6 +62,7 @@ const pt = {
   notEnoughCards: "Os pacotes ainda não estão prontos. O seu continua guardado.",
 
   // /pacote
+  packShown: (user: string) => `${user} abriu este pacote!`,
   packOpening: (user: string) => `${user} está abrindo um pacote…`,
   packShakes: "O pacote treme… e se abre!",
   packOpenedMore: (user: string, count: number) =>
@@ -149,6 +150,7 @@ const en: Messages = {
   packAlreadyOpened: (when) => `You don't have any packs right now. The next one arrives ${when}.`,
   notEnoughCards: "Packs aren't ready yet. Yours is still saved.",
 
+  packShown: (user) => `${user} opened this pack!`,
   packOpening: (user) => `${user} is opening a pack…`,
   packShakes: "The pack shakes… and opens!",
   packOpenedMore: (user, count) => `${user}, your pack is open! You still have ${count} pack${count === 1 ? "" : "s"}.`,

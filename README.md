@@ -15,7 +15,7 @@ Documentação completa das funcionalidades: **`CollectorS - Funcionalidades.pdf
 | `/figurinha carta:<nome>` | Envia a figurinha vinculada a uma carta que a pessoa já tem. |
 | `/apagar-dados` | Apaga tudo o que a plataforma guarda de quem usou o comando, depois de confirmar. |
 | `/inventory` | Abre a **Activity**: inventory com o verso neutro das cartas que faltam, quantidade de cada carta, favoritos, holo que segue o mouse/toque/giroscópio, abertura do pacote animada e o **perfil**. |
-| `/perfil [usuario]` | Mostra o perfil de alguém no Discord: carta em destaque, progresso da coleção e dos álbuns. Com o perfil fechado, `/perfil` e `/colecao` respondem só para a própria pessoa, com o botão **📣 Mostrar no canal**. |
+| `/perfil [usuario]` | Mostra o perfil de alguém no Discord: carta em destaque, progresso da coleção e dos álbuns. Com o perfil fechado, `/perfil`, `/colecao` e `/pacote` respondem só para a própria pessoa, com o botão **📣 Mostrar no canal**. |
 | Página web | O mesmo inventory fora do Discord, com login pelo Discord (opcional, via `PUBLIC_URL`). |
 
 **Pacotes e repetidas:** cada pessoa ganha 1 pacote por dia, e eles se acumulam até 7. Carta repetida vale 1 ponto, e 10 pontos (`pointsPerCard` no `cards.json`) dão uma carta escolhida entre as que faltam.
@@ -70,6 +70,8 @@ Um cuidado: projetos gratuitos **pausam depois de uma semana sem uso**. Com o bo
    - Já usava a versão antiga (com a tabela `cards` no banco)? Rode [`supabase/migrations/002_catalogo_em_arquivo.sql`](supabase/migrations/002_catalogo_em_arquivo.sql). O início do arquivo tem uma consulta que exporta suas cartas no formato do `cards.json`.
    - Projeto já existente? Rode também, em ordem, `004_quantidade_e_nomes.sql` (quantidade em `card_count`, nomes e servidor; já inclui a `003`) e `005_tabela_users.sql` (troca `daily_pack_claims` pela tabela `users`) e `006_renomear_user_daily_pack.sql` (renomeia `users` para `user_daily_pack`) e `007_favoritos_e_albuns.sql` (favoritos e arrumação dos álbuns) e `008_perfil.sql` (perfil e fundo dos álbuns) e `009_bucket_privado.sql` (fecha o bucket de imagens; o `npm run catalog:upload` também faz isso sozinho) e `010_ids_das_cartas.sql` (troca a identificação de teste das cartas reais, `exemplo-*`, por `carta-00N`; rode com o bot parado) e `011_plataforma.sql` (perfil fechado, apagar dados, histórico, pontos, pacotes guardados, prêmios, peças do perfil, trocas, medidas e comandos do teste; não apaga cartas, e o bot funciona sem ela, só sem essas novidades).
 3. Em **Project Settings → API**, copie a **Project URL** e a chave **service_role** para o `.env`.
+
+**Opcional, e sem volta:** `supabase/opcional/apagar-servidores-antigos.sql` apaga de qual servidor do Discord vieram as cartas antigas. O jogo não usa mais esse dado. O `npm run conferir` avisa se ainda há algum guardado.
 
 A chave `service_role` ignora as políticas RLS: deixe-a só no `.env` do servidor, nunca no navegador nem no repositório.
 
@@ -155,7 +157,7 @@ O upload monta cada carta (arte + moldura + textos) e a máscara final, envia ao
 | `description` | não | Texto da carta (até ~5 linhas). Sem descrição, a arte ocupa o espaço da caixa de texto. |
 | `description-en` | não | Texto da carta em inglês (mostrado para quem usa a plataforma em inglês). |
 | `collection` | não | Coleção da carta, mostrada embaixo do nome (no inventory e no Discord) e liga a carta a um álbum (veja abaixo). Vazio (`""`) = não mostra. |
-| `artist` | sim, menos nas de teste | Quem desenhou a carta, mostrado embaixo da descrição. O contrato com os artistas exige o crédito: sem ele, o `npm run catalog:upload` não envia nada e o bot avisa ao iniciar. |
+| `artist` | sim, menos nas de teste | Quem desenhou a carta, mostrado embaixo da descrição. Com o desenho neutro (`--neutras`), o nome não aparece, porque o desenho não é da pessoa. O contrato com os artistas exige o crédito: sem ele, o `npm run catalog:upload` não envia nada e o bot avisa ao iniciar. |
 | `frame` | não | `borda` (padrão: só a borda na cor da raridade e a arte preenchendo a carta, sem textos), `classica` (arte em janela + nome e caixa de texto), `arte-inteira` (a arte ocupa a carta e os textos ficam por cima) ou `nenhuma` (a imagem já é a carta pronta). Toda carta montada ganha uma faixa diagonal no canto superior esquerdo, na cor da borda e com sombra, com o `name` da carta escrito ao longo dela. |
 | `focus` | não | Que parte da arte manter quando ela precisa ser cortada para caber na carta: `centro` (padrão), `topo`, `base` ou `auto` (o programa escolhe). |
 | `holo` | não | Força ligar ou desligar o holo. Sem ele, vale o padrão da raridade. |

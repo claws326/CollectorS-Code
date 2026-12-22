@@ -110,7 +110,7 @@ npm run docs:pdf   # gera de novo o PDF a partir de docs/funcionalidades.html (u
 - `pack_log` guarda só ID, dia e ação. Não acrescente nome, servidor, hora nem IP, e não mostre em tela ou API.
 - Tabela nova com dado de pessoa precisa entrar na função `delete_user_data` e nas listas de `scripts/zerar-teste.ts`, `reset_collections` e `restore_collections`.
 - A pasta `dados-do-teste/` tem IDs de pessoas: não abra, não copie e não tire do `.gitignore`.
-- Com o perfil fechado, `/perfil` e `/colecao` respondem só para a própria pessoa (`src/discord/telas.ts`). Carta especial nunca vai para o canal por esses comandos.
+- Com o perfil fechado, `/perfil`, `/colecao` e `/pacote` respondem só para a própria pessoa (`src/discord/telas.ts`). Carta especial nunca vai para o canal por esses comandos.
 - `start:colaboradores` só liga com imagem neutra nas cartas de teste: não tire essa trava (`src/services/catalog.ts`).
 - Se uma ação que gasta algo ficar sem resposta, a tela pergunta ao servidor antes de dizer que não deu certo (`isUncertain` em `web/src/api.ts`). Mantenha isso em toda ação nova desse tipo.
 - Carta com `release` no futuro não pode aparecer em nenhuma resposta do servidor. Use `isObtainable` e `activeCards`, nunca `card.active` direto.

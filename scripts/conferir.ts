@@ -61,6 +61,12 @@ async function countOldIds() {
   return found + data.filter(({ layout }) => layout && ids.some((id) => id in (layout as object))).length;
 }
 
+/** Servidores do Discord gravados antes da 011. Apagar é escolha do dono: não entra nos passos. */
+async function hasOldServers() {
+  const { data, error } = await supabase.from("user_cards").select("user_id").not("guild_id", "is", null).limit(1);
+  return !error && data.length > 0;
+}
+
 /**
  * Versão da 011. Pergunta por algo que só a versão atual tem: grant_card com p_reward. A pessoa "0" não existe,
  * então a função para no "UNKNOWN_USER", antes de gravar qualquer coisa.
@@ -137,6 +143,10 @@ const state: State = {
 console.log("\nCONFERÊNCIA DA COLLECTORS (só leitura, nada foi mudado)\n");
 for (const { ok, text } of describe(state)) console.log(`  ${ok ? "✓" : "✖"} ${text}`);
 console.log(`  • O bot está ${state.running ? "ligado" : "desligado"} neste computador.`);
+
+if (state.migration11 === "atual" && (await hasOldServers())) {
+  console.log("  • Opcional: o banco ainda guarda de qual servidor do Discord vieram cartas antigas. O jogo não usa mais isso.\n    Para apagar (não tem volta), veja supabase/opcional/apagar-servidores-antigos.sql.");
+}
 
 const steps = nextSteps(state);
 if (steps.length) {

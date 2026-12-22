@@ -69,6 +69,8 @@ function loadCatalog() {
 
     return {
       ...card,
+      // Desenho neutro (--neutras): não é do artista, então o nome dele não aparece. No cards.json, continua.
+      artist: manifest.cards?.[card.id]?.neutral ? undefined : card.artist,
       imagePath,
       maskPath,
     };

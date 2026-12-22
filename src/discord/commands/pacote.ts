@@ -1,19 +1,18 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { ApplicationCommandType, AttachmentBuilder, EmbedBuilder } from "discord.js";
-import { activeCards, getCard, type CatalogCard } from "../../services/catalog.js";
+import { ApplicationCommandType, EmbedBuilder, MessageFlags } from "discord.js";
+import { activeCards, getCard } from "../../services/catalog.js";
 import { getPackStatus, openPack } from "../../services/collection.js";
 import { syncRewards } from "../../services/premios.js";
 import { getProgress } from "../../services/progresso.js";
 import { packSummary } from "../../services/resumo.js";
 import { getFavoriteCounts } from "../../services/favorites.js";
-import { getHoloGif } from "../../services/holo.js";
 import { english, langOf, pick, texts } from "../i18n.js";
 import { createCommand } from "../index.js";
+import { packFiles, showButton, visibility } from "../telas.js";
 import {
   brandColor,
   cardActionRows,
   cardEmbed,
-  cardImageAttachment,
   hiddenCardEmbed,
   inventoryRow,
   nextPackTimestamp,
@@ -22,17 +21,6 @@ import {
 } from "./helpers.js";
 
 const revealDelayMs = 1100;
-
-async function renderHolo(card: CatalogCard) {
-  if (!card.holo) return null;
-  try {
-    return await getHoloGif(card);
-  } catch (error) {
-    // Sem o GIF, a carta aparece com a arte normal.
-    console.error(`Não consegui gerar o holo de ${card.id}:`, error);
-    return null;
-  }
-}
 
 createCommand({
   name: "pacote",
@@ -44,13 +32,15 @@ createCommand({
     const lang = langOf(interaction);
     const t = texts(lang);
     try {
-      await interaction.deferReply();
+      // Perfil fechado: o pacote aparece só para a pessoa, com o botão "Mostrar no canal".
+      const isPrivate = (await visibility(interaction.user.id, interaction.user.id)) !== "canal";
+      await interaction.deferReply(isPrivate ? { flags: MessageFlags.Ephemeral } : {});
 
       const pack = await openPack(packOwnerFrom(interaction), "comando");
       const opened = pack.cards;
       const cards = opened.map((entry) => entry.card);
       // Os GIFs são gerados enquanto a revelação acontece.
-      const holoRenders = Promise.all(cards.map(renderHolo));
+      const filesReady = packFiles(cards);
       const mention = { users: [interaction.user.id] };
 
       await interaction.editReply({
@@ -77,7 +67,7 @@ createCommand({
         await sleep(revealDelayMs);
       }
 
-      const gifs = await holoRenders;
+      const files = await filesReady;
       // O pacote já está gravado: se o resumo falhar, as cartas aparecem do mesmo jeito.
       const [status, progress, rewards] = await Promise.all([
         getPackStatus(interaction.user.id),
@@ -105,14 +95,6 @@ createCommand({
           : null,
       ].filter(Boolean);
       const counts = await getFavoriteCounts(cards.map((card) => card.id)).catch(() => new Map<string, number>());
-      // Sem GIF holo, anexa a imagem da carta (o bucket é privado: não há link público).
-      const files = await Promise.all(
-        cards.map((card, index) => {
-          const gif = gifs[index];
-          if (gif) return new AttachmentBuilder(gif, { name: `${card.id}.gif` });
-          return cardImageAttachment(card).catch(() => null);
-        }),
-      );
       const embeds = cards.map((card, index) =>
         cardEmbed(lang, card, { position: index + 1, attachmentName: files[index]?.name ?? undefined, quantity: opened[index]!.quantity }),
       );
@@ -125,8 +107,12 @@ createCommand({
           ...summaryLines,
         ].join("\n"),
         embeds,
-        files: files.filter((file): file is AttachmentBuilder => file !== null),
-        components: [...cardActionRows(lang, cards, counts), inventoryRow(lang)],
+        files: files.filter((file) => file !== null),
+        components: [
+          ...cardActionRows(lang, cards, counts),
+          inventoryRow(lang),
+          ...(isPrivate ? [showButton(lang, "mostrar/pacote")] : []),
+        ],
         allowedMentions: mention,
       });
     } catch (error) {

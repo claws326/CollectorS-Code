@@ -2,11 +2,11 @@ import { ResponderType } from "@constatic/base";
 import { MessageFlags, type ButtonInteraction } from "discord.js";
 import { langOf, texts } from "../i18n.js";
 import { createResponder } from "../index.js";
-import { collectionMessage, profileMessage } from "../telas.js";
+import { collectionMessage, packMessage, profileMessage } from "../telas.js";
 
-// 📣 "Mostrar no canal": publica o próprio perfil ou coleção só desta vez. O perfil continua fechado.
+// 📣 "Mostrar no canal": publica o próprio perfil, coleção ou pacote só desta vez. O perfil continua fechado.
 // O botão só existe na resposta particular, então quem clica é sempre a dona.
-async function publish(interaction: ButtonInteraction, build: () => Promise<Awaited<ReturnType<typeof profileMessage | typeof collectionMessage>>>) {
+async function publish(interaction: ButtonInteraction, build: () => Promise<Awaited<ReturnType<typeof profileMessage | typeof collectionMessage | typeof packMessage>>>) {
   await interaction.deferReply();
   try {
     await interaction.editReply(await build());
@@ -24,6 +24,14 @@ createResponder({
     const { member, user } = interaction;
     const name = member && "displayName" in member ? member.displayName : user.displayName;
     await publish(interaction, () => profileMessage(langOf(interaction), user, name, false));
+  },
+});
+
+createResponder({
+  customId: "mostrar/pacote",
+  types: [ResponderType.Button],
+  async run(interaction) {
+    await publish(interaction, () => packMessage(langOf(interaction), interaction.user, interaction.message));
   },
 });
 

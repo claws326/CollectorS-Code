@@ -177,7 +177,7 @@
     <li>Uma carta recebida em troca conta para o álbum e para os prêmios.</li>
   </ul>
   <p>Ainda não existe denunciar nem bloquear alguém. Onde fica: <code>src/services/trocas.ts</code> (regras), <code>web/src/trocas.ts</code> (telas) e a migração 011 (gravação).</p>
-  <p>O banco guarda o nome de usuário e o apelido. O <b>servidor de onde a carta veio não é mais gravado</b>, nem o nome nem o número. Na Activity, o servidor só é usado depois que o bot confere que a pessoa é membro dele.</p>
+  <p>O banco guarda o nome de usuário e o apelido. O <b>servidor de onde a carta veio não é mais gravado</b>, nem o nome nem o número. Para apagar também os que ficaram de antes, existe um arquivo opcional: <code>supabase/opcional/apagar-servidores-antigos.sql</code>. Ele não tem volta. Na Activity, o servidor só é usado depois que o bot confere que a pessoa é membro dele.</p>
 </section>
 
 <!-- ================================================================ 4 -->
@@ -254,10 +254,10 @@
   <p>Todo mundo tem um perfil, e ele <b>começa fechado</b>: ninguém mais vê o perfil, os álbuns nem a coleção, e a pessoa não aparece na busca. Isso vale também para <code>/perfil @pessoa</code> e <code>/colecao @pessoa</code>. Quem quiser abre em <b>⚙️ Configurações → Quem vê meu perfil</b>. Só a dona edita.</p>
   <h3>Perfil fechado no Discord</h3>
   <ul>
-    <li>Com o perfil fechado, <code>/perfil</code> e <code>/colecao</code> respondem <b>só para a própria pessoa</b>, com o botão <b>📣 Mostrar no canal</b>. O botão publica daquela vez e não abre o perfil.</li>
+    <li>Com o perfil fechado, <code>/perfil</code>, <code>/colecao</code> e <code>/pacote</code> respondem <b>só para a própria pessoa</b>, com o botão <b>📣 Mostrar no canal</b>. O botão publica daquela vez e não abre o perfil.</li>
     <li>Pedir o perfil fechado de outra pessoa mostra o aviso só para quem pediu.</li>
     <li>Carta especial aparece na resposta particular da coleção, nunca na que vai para o canal.</li>
-    <li>O <code>/pacote</code> sempre aparece no canal, com as cartas. O texto da opção "Só eu", nas Configurações, avisa isso.</li>
+    <li>O <code>/pacote</code> segue a mesma regra. O botão <b>📣 Mostrar no canal</b> publica as três cartas daquele pacote, sem o seu progresso nem quantos pacotes você ainda tem.</li>
   </ul>
   <h3>Título e clima (prêmio por completar)</h3>
   <ul>
@@ -393,7 +393,7 @@
     <tr><td><code>description</code></td><td>não</td><td>Texto da carta (até 300 caracteres).</td></tr>
     <tr><td><code>description-en</code></td><td>não</td><td>Texto da carta em inglês.</td></tr>
     <tr><td><code>collection</code></td><td>não</td><td>Coleção: aparece embaixo do nome e liga a carta a um álbum. <code>""</code> = vazio.</td></tr>
-    <tr><td><code>artist</code></td><td>sim, menos nas de teste</td><td>Quem desenhou: aparece embaixo da descrição. O contrato exige o crédito, então o envio das cartas é recusado se faltar.</td></tr>
+    <tr><td><code>artist</code></td><td>sim, menos nas de teste</td><td>Quem desenhou: aparece embaixo da descrição. Com o desenho neutro (<code>--neutras</code>) o nome não aparece, porque o desenho não é da pessoa. O contrato exige o crédito, então o envio das cartas é recusado se faltar.</td></tr>
     <tr><td><code>holo</code></td><td>não</td><td>Liga/desliga o holo (senão vale o da raridade).</td></tr>
     <tr><td><code>holo-type</code></td><td>não</td><td>Efeito(s) holográfico(s). Ignorado com holo desligado.</td></tr>
     <tr><td><code>frame</code></td><td>não</td><td><code>borda</code> (padrão), <code>classica</code>, <code>arte-inteira</code> ou <code>nenhuma</code>. Toda carta montada (menos <code>nenhuma</code>) ganha uma faixa diagonal no canto superior esquerdo, na mesma cor da borda e com sombra (parece estar por cima da carta), com o <code>name</code> da carta escrito ao longo dela e centralizado. A faixa brilha como a borda; o texto não.</td></tr>
