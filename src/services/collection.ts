@@ -1,6 +1,7 @@
 import { env } from "../env.js";
 import { activeCards, catalog, compareCards, getCard, testMode, type CatalogCard } from "./catalog.js";
 import { isMissing } from "./banco.js";
+import { count } from "./historico.js";
 import { maxStoredPacks, packsReady } from "./pacotes.js";
 import { pointsCap } from "./progresso.js";
 import { drawPack } from "./sorteio.js";
@@ -105,12 +106,12 @@ export async function getPackStatus(userId: string): Promise<PackStatus> {
     return read("last_pack_day");
   });
 
-  const count = Math.min(max, packsReady(row, claimDay));
+  const ready = Math.min(max, packsReady(row, claimDay));
   return {
     // No modo de teste (npm run start:teste), dá para abrir pacotes sem esperar.
-    available: testMode || count > 0,
+    available: testMode || ready > 0,
     first: row === null,
-    count,
+    count: ready,
     max,
     claimDay,
     nextResetAt: nextMidnight(env.PACK_TIME_ZONE).toISOString(),
@@ -153,9 +154,21 @@ export type OpenedPack = {
  * Abre UM pacote: sorteia 3 cartas diferentes pela chance de cada raridade (sorteio.ts).
  * Carta que a pessoa já tem soma +1 na quantidade e +1 ponto na barra.
  * Tudo é registrado numa única transação no banco (função open_pack).
- * expected: quantos pacotes a tela mostrava; num clique duplo, o segundo pedido é recusado.
+ * from: de onde veio o pedido (só para o contador). expected: quantos pacotes a tela mostrava; num clique duplo, o segundo pedido é recusado.
  */
-export async function openPack(owner: PackOwner, expected: number | null = null): Promise<OpenedPack> {
+export async function openPack(owner: PackOwner, from: "comando" | "app", expected: number | null = null): Promise<OpenedPack> {
+  try {
+    const opened = await openOnePack(owner, expected);
+    count({ pacote_tentativa: 1, [`pacote_${from}`]: 1, cartas_novas: opened.cards.length - opened.repeated, cartas_repetidas: opened.repeated });
+    return opened;
+  } catch (error) {
+    // Recusa por falta de pacote não é erro.
+    if (!(error instanceof PackError)) count({ pacote_tentativa: 1, pacote_erro: 1 });
+    throw error;
+  }
+}
+
+async function openOnePack(owner: PackOwner, expected: number | null): Promise<OpenedPack> {
   assertUserId(owner.id);
 
   const status = await getPackStatus(owner.id);

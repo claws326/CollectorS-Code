@@ -23,7 +23,7 @@ import { packSummary } from "../services/resumo.js";
 import { getRewards, rewardOf, rewardTitle, syncRewards } from "../services/premios.js";
 import { getProgress, redeemTarget, setTarget, TargetError } from "../services/progresso.js";
 import { deleteUserData } from "../services/dados.js";
-import { logVisit } from "../services/historico.js";
+import { count, logVisit } from "../services/historico.js";
 import { getSeen, markSeen } from "../services/vistos.js";
 import { NotReadyError } from "../services/banco.js";
 import { getProfileSettings, getStoredName, ProfileError, searchPlayers, updateProfile } from "../services/profile.js";
@@ -138,6 +138,15 @@ function parseCookies(req: IncomingMessage) {
       .filter(([key, value]) => key && value)
       .map(([key, value]) => [key!, decodeURIComponent(value!)]),
   );
+}
+
+/** De onde a pessoa veio, aparelho e idioma: viram contadores sem ID e não são guardados. */
+function visitCounters(req: IncomingMessage) {
+  return [
+    req.headers["x-sonaria-origem"] === "discord" ? "entrada_discord" : "entrada_pagina",
+    /Mobi|Android|iPhone|iPad/i.test(req.headers["user-agent"] ?? "") ? "aparelho_celular" : "aparelho_computador",
+    `idioma_${langOf(req)}`,
+  ];
 }
 
 /** Efeitos holográficos já resolvidos: a página só adiciona as classes .holo--<efeito>. */
@@ -297,6 +306,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       });
 
     case "GET /api/catalog": {
+      count({ app_tentativa: 1 });
       // Exige login: cada pessoa só recebe a imagem e os textos das cartas que tem.
       const user = await requireUser(req);
       const owned = new Set((await getCollection(user.id)).map((entry) => entry.card.id));
@@ -342,7 +352,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
 
     case "GET /api/me": {
       const user = await requireUser(req);
-      logVisit(user.id);
+      logVisit(user.id, visitCounters(req));
       const [collection, pack, favorites, favoriteCounts, profile, seen] = await Promise.all([
         getCollection(user.id),
         getPackStatus(user.id),
@@ -410,7 +420,13 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       const user = await requireUser(req);
       rateLimit(`seen:${user.id}`, 30);
       const { item } = await readJson(req);
+      // A cena foi pulada: só soma no contador, sem gravar na conta.
+      if (item === "cena-pulada") {
+        count({ cena_pulada: 1 });
+        return sendJson(res, 200, { seen: true });
+      }
       if (!(await markSeen(user.id, item))) throw new HttpError(400, tx("Escolha inválida.", "Invalid choice."));
+      if (String(item).startsWith("cena:")) count({ cena_vista: 1 });
       return sendJson(res, 200, { seen: true });
     }
 
@@ -481,7 +497,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       rateLimit(`pack:${user.id}`, testMode ? 60 : 6);
       const { guildId, expected } = await readJson(req);
       try {
-        const opened = await openPack(await packOwnerFrom(user, guildId), Number.isInteger(expected) ? (expected as number) : null);
+        const opened = await openPack(await packOwnerFrom(user, guildId), "app", Number.isInteger(expected) ? (expected as number) : null);
         // As cartas já estão gravadas: se algo daqui para baixo falhar, elas aparecem do mesmo jeito.
         const after = await Promise.all([
           getPackStatus(user.id),
@@ -514,7 +530,9 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
     const viewer = await requireUser(req);
     rateLimit(`profile-view:${viewer.id}`, 60);
     const userId = profileRoute[1] === "me" ? viewer.id : profileRoute[1]!;
-    return sendJson(res, 200, await publicProfile(userId, viewer));
+    const profile = await publicProfile(userId, viewer);
+    if (!profile.isMe) count({ visita_perfil: 1 });
+    return sendJson(res, 200, profile);
   }
 
   // PUT /api/albums/<id>: salva a arrumação ({ layout }, null = automática) e/ou o fundo ({ background }).
@@ -711,6 +729,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const error = cause instanceof NotReadyError ? notReady(cause) : cause instanceof TargetError ? targetError(cause) : cause;
     const status = error instanceof HttpError ? error.status : 500;
     if (status >= 500 && !(cause instanceof NotReadyError)) console.error(`Erro em ${req.method} ${url.pathname}:`, error);
+    if (status === 500 && ["/api/catalog", "/api/me", "/api/token"].includes(url.pathname)) count({ app_erro: 1 });
     if (res.headersSent) return res.end();
     const message = (error instanceof HttpError ? error.text : tx("Erro interno.", "Internal error."))[langOf(req)];
     if (url.pathname.startsWith("/api/")) return sendJson(res, status, { error: "HTTP_" + status, message });

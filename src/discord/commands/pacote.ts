@@ -46,7 +46,7 @@ createCommand({
     try {
       await interaction.deferReply();
 
-      const pack = await openPack(packOwnerFrom(interaction));
+      const pack = await openPack(packOwnerFrom(interaction), "comando");
       const opened = pack.cards;
       const cards = opened.map((entry) => entry.card);
       // Os GIFs são gerados enquanto a revelação acontece.

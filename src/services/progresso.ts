@@ -2,6 +2,7 @@ import { env } from "../env.js";
 import { isMissing, NotReadyError } from "./banco.js";
 import { activeCards, catalog, getCard, isObtainable } from "./catalog.js";
 import { ownsCard } from "./collection.js";
+import { count } from "./historico.js";
 import { supabase } from "./supabase.js";
 
 // Repetidas viram pontos: cada carta repetida enche 1 ponto da barra (função open_pack, no banco).
@@ -53,6 +54,7 @@ export async function setTarget(userId: string, cardId: unknown) {
   if (await ownsCard(userId, cardId)) throw new TargetError("CARD_OWNED");
   const { error } = await supabase.rpc("set_target", { p_user_id: userId, p_card_id: cardId, p_timezone: env.PACK_TIME_ZONE });
   if (error) throw isMissing(error) ? new NotReadyError() : error;
+  count({ [`escolheu:${cardId}`]: 1 });
 }
 
 /**

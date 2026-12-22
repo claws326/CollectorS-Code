@@ -6,6 +6,7 @@ import { z } from "zod";
 // Arquivos do teste fechado, na pasta dados-do-teste (fora do Git, porque têm IDs de pessoas):
 //   config.json          período do teste e contas da equipe (npm run numeros)
 //   participantes.json   quem participou e aceitou receber a recompensa
+//   relatorio-<data>.txt métricas guardadas antes de zerar (sem ID)
 //   copia-<data>.json    cópia de segurança feita por npm run teste:zerar
 
 /** Pasta dos arquivos. DADOS_DO_TESTE troca o lugar (usado nos testes). */
@@ -66,6 +67,14 @@ export function readConfig() {
 export function readParticipants(): string[] {
   if (!existsSync(join(testFolder(), "participantes.json"))) return [];
   return [...new Set(parse(participantsSchema, readJson("participantes.json"), "participantes.json").aceitaram)];
+}
+
+/** Guarda o relatório das métricas (só contagens, sem ID). */
+export function saveReport(text: string, now = new Date()) {
+  mkdirSync(testFolder(), { recursive: true });
+  const path = join(testFolder(), `relatorio-${now.toISOString().slice(0, 19).replace(/[:T]/g, "-")}.txt`);
+  writeFileSync(path, text);
+  return path;
 }
 
 export function deleteParticipants() {

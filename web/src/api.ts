@@ -182,6 +182,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (token) headers.set("Authorization", `Bearer ${token}`);
   // Idioma das mensagens do servidor (erros etc.).
   headers.set("X-Sonaria-Lang", getLang());
+  if (inDiscord) headers.set("X-Sonaria-Origem", "discord");
   if (init.body) headers.set("Content-Type", "application/json");
 
   const response = await fetch(resolveUrl(path), { ...init, headers });

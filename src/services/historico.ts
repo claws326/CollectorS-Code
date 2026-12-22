@@ -20,11 +20,24 @@ export function startHistoryCleanup() {
   setInterval(() => void cleanHistory(), oneDay).unref();
 }
 
+/**
+ * Soma nos contadores do dia (tabela daily_counts): só dia, nome e total, sem ID.
+ * Nunca espera nem lança: uma falha aqui não pode atrapalhar a ação da pessoa.
+ */
+export function count(counts: Record<string, number>) {
+  void supabase.rpc("count_events", { p_timezone: env.PACK_TIME_ZONE, p_counts: counts }).then(({ error }) => {
+    if (error && !isMissing(error)) console.error("Não consegui somar os contadores:", error.message);
+  });
+}
+
 let visitsDay = "";
 const visits = new Set<string>();
 
-/** Anota que a pessoa abriu a plataforma hoje (uma linha por dia). Nunca atrapalha a página. */
-export function logVisit(userId: string) {
+/**
+ * Anota que a pessoa abriu a plataforma hoje (uma linha por dia). Nunca atrapalha a página.
+ * counters: contadores sem ID que valem uma vez por dia (de onde veio, aparelho, idioma).
+ */
+export function logVisit(userId: string, counters: string[]) {
   const today = localDate(env.PACK_TIME_ZONE);
   if (today !== visitsDay) {
     visitsDay = today;
@@ -32,36 +45,39 @@ export function logVisit(userId: string) {
   }
   if (visits.has(userId)) return;
   visits.add(userId);
+  for (const name of counters) count({ [name]: 1 });
   void supabase.rpc("log_visit", { p_user_id: userId, p_timezone: env.PACK_TIME_ZONE }).then(({ error }) => {
-    if (error && !isMissing(error)) console.error("Não consegui anotar a visita:", error);
+    if (error && !isMissing(error)) console.error("Não consegui anotar a visita:", error.message);
   });
 }
 
-export type PackNumbers = {
-  visitors: number;
-  visitors_without_pack: number;
-  first_packs: number;
-  could_return_first_week: number;
-  returned_first_week: number;
-  could_return: number;
-  returned: number;
-  packs_opened: number;
-  packs_available: number;
-  chose_target: number;
-  redeemed: number;
-};
+type Count = "visitors" | "visitorsWithPack" | "firstPacks" | "firstPacksVisited" | "firstPackSameDay" | "chose" | "choseSameDay"
+  | "week1Of" | "week1" | "week2Of" | "week2" | "week4Of" | "week4" | "visitDays" | "visitDaysNoPack" | "wasAway" | "cameBack"
+  | "packsOpened" | "packsReceived" | "players" | "fullStock" | "redeemed" | "fullBars" | "finished" | "backAfterFinish"
+  | "changedLook" | "showcase" | "usesTitle" | "arrangedAlbum" | "publicProfile";
+type Median = "daysPerWeek" | "daysToRedeem" | "medianCards" | "daysToFinish";
 
-/** Números do conjunto no período (sem período: os últimos 90 dias). ignore: IDs que não contam. null = falta a migração 011. */
-export async function getPackNumbers(period: { from: string | null; to: string | null; ignore: string[] }): Promise<PackNumbers | null> {
-  const { data, error } = await supabase.rpc("pack_numbers", {
+export type Metrics = Record<Count, number> &
+  /** Valor da pessoa do meio. null = ainda sem dados. */
+  Record<Median, number | null> & {
+    activeByWeek: number[];
+    favorites: Record<string, number>;
+    counters: Record<string, number>;
+  };
+
+/** Métricas do conjunto no período (sem período: os últimos 90 dias). ignore: IDs que não contam. null = falta a migração 011. */
+export async function getMetrics(options: { from: string | null; to: string | null; ignore: string[]; goal: number; cards: string[] }): Promise<Metrics | null> {
+  const { data, error } = await supabase.rpc("app_metrics", {
     p_timezone: env.PACK_TIME_ZONE,
-    p_from: period.from,
-    p_to: period.to,
-    p_ignore: period.ignore,
+    p_from: options.from,
+    p_to: options.to,
+    p_ignore: options.ignore,
+    p_goal: options.goal,
+    p_cards: options.cards,
   });
   if (error) {
     if (isMissing(error)) return null;
     throw error;
   }
-  return (Array.isArray(data) ? data[0] : data) as PackNumbers;
+  return data as Metrics;
 }

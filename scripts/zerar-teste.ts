@@ -1,7 +1,8 @@
 import { env } from "../src/env.js";
 import { resetCollections } from "../src/services/cartas-especiais.js";
 import { supabase } from "../src/services/supabase.js";
-import { backupDays, expiredBackups, isSyncedFolder, readParticipants, saveBackup, testFolder } from "../src/services/teste-fechado.js";
+import { backupDays, expiredBackups, isSyncedFolder, readParticipants, saveBackup, saveReport, testFolder } from "../src/services/teste-fechado.js";
+import { buildReport } from "./relatorio.js";
 import { confirmTyping, readCatalog, stop } from "./comum.js";
 
 // npm run teste:zerar              só mostra o que seria apagado
@@ -19,6 +20,7 @@ const tables: Record<string, string[]> = {
   user_seen: ["user_id", "item"],
   pack_log: ["id"],
   pack_log_totals: ["day", "action"],
+  daily_counts: ["day", "name"],
 };
 
 async function readAll(table: string, keys: string[]) {
@@ -63,7 +65,9 @@ if (!participants.length) {
   stop(`Falta a lista de quem participou e aceitou a recompensa. Crie ${testFolder()}participantes.json assim: { "aceitaram": ["ID do Discord", "ID do Discord"] }`);
 }
 console.log(`Lista de participantes: ${participants.length} pessoa(s).`);
-console.log('Se ainda não anotou os números do teste, cancele e rode "npm run numeros": o histórico também é apagado.');
+// As métricas somem junto com os dados: o relatório fica guardado antes.
+const report = await buildReport().catch((error: Error) => stop(`Não consegui gerar o relatório. Nada foi mudado. (${error.message})`));
+console.log(`Relatório das métricas guardado em: ${saveReport(report)}`);
 console.log("Pare o bot antes de continuar.\n");
 if (!(await confirmTyping(`ZERAR ${environment}`))) stop("A confirmação não bate. Nada foi mudado.");
 

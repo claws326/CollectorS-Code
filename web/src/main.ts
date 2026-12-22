@@ -626,7 +626,7 @@ function showOnce() {
   const completed = state.catalog!.albums.filter((album) => rewards.includes(album.reward.id) && !seen.includes(`cena:${album.id}`));
   if (completed.length) {
     completed.forEach((album) => markSeen(`cena:${album.id}`));
-    playScene(completed, showOnce);
+    playScene(completed, showOnce, () => markSeen("cena-pulada"));
     return;
   }
 
@@ -645,12 +645,12 @@ function showOnce() {
   });
 }
 
-function playScene(albums: Album[], onClose?: () => void) {
+function playScene(albums: Album[], onClose?: () => void, onSkip?: () => void) {
   const next = state
     .catalog!.albums.map((album) => ({ album, have: album.cards.filter((id) => state.owned.has(id)).length }))
     .filter(({ album, have }) => have < album.cards.length)
     .sort((a, b) => b.have / b.album.cards.length - a.have / a.album.cards.length)[0];
-  openCompletionScene({ albums, cardsById: state.cardsById, raritiesById: state.raritiesById, next: next ?? null, onClose });
+  openCompletionScene({ albums, cardsById: state.cardsById, raritiesById: state.raritiesById, next: next ?? null, onClose, onSkip });
 }
 
 function packPanel() {

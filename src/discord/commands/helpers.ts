@@ -15,6 +15,7 @@ import {
 } from "discord.js";
 import { env } from "../../env.js";
 import { albumOfCard, getCard, type Album, type CatalogCard } from "../../services/catalog.js";
+import { count } from "../../services/historico.js";
 import { cardsPerPack, PackError, type PackOwner } from "../../services/collection.js";
 import { embedCardImage, embedImageWidth } from "../../services/marca.js";
 import { fetchStorageFile } from "../../services/supabase.js";
@@ -305,6 +306,7 @@ export async function launchInventory(interaction: ChatInputCommandInteraction |
     await interaction.launchActivity();
   } catch (error) {
     console.error("Não consegui abrir a Activity:", error);
+    count({ app_tentativa: 1, app_erro: 1 });
     const content = texts(langOf(interaction)).launchError;
     if (interaction.deferred || interaction.replied) {
       await interaction.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => null);

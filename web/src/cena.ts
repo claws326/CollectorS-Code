@@ -20,9 +20,11 @@ type SceneOptions = {
   /** Próxima coleção incompleta. null = não falta nenhuma. */
   next: { album: Album; have: number } | null;
   onClose?: () => void;
+  /** A pessoa pulou a cena antes do fim. */
+  onSkip?: () => void;
 };
 
-export function openCompletionScene({ albums, cardsById, raritiesById, next, onClose }: SceneOptions) {
+export function openCompletionScene({ albums, cardsById, raritiesById, next, onClose, onSkip }: SceneOptions) {
   const name = (album: Album) => pick(album.title, album.titleEn);
   const ids = albums.flatMap((album) => album.cards);
   const shown = ids.slice(0, maxCards);
@@ -76,7 +78,11 @@ export function openCompletionScene({ albums, cardsById, raritiesById, next, onC
     onClose?.();
   };
   // Primeiro toque adianta para o fim; o seguinte fecha.
-  const advance = () => (ended ? close() : finish());
+  const advance = () => {
+    if (ended) return close();
+    onSkip?.();
+    finish();
+  };
   const onKey = (event: KeyboardEvent) => event.key === "Escape" && advance();
   overlay.addEventListener("click", advance);
   document.addEventListener("keydown", onKey);
