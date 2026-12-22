@@ -16,10 +16,11 @@ import {
 import { env } from "../../env.js";
 import { albumOfCard, getCard, type Album, type CatalogCard } from "../../services/catalog.js";
 import { cardsPerPack, PackError, type PackOwner } from "../../services/collection.js";
-import { watermarkedCard } from "../../services/marca.js";
+import { embedCardImage, embedImageWidth } from "../../services/marca.js";
 import { fetchStorageFile } from "../../services/supabase.js";
 import { nextMidnight } from "../../services/time.js";
 import { langOf, pick, texts, type Lang } from "../i18n.js";
+import { blankLine, fitLine, fixedLines, textWidth } from "../texto.js";
 
 export const brandColor = 0x8b7bff;
 export const inventoryButtonId = "inventory/abrir";
@@ -49,9 +50,18 @@ function quantityText(lang: Lang, quantity: number | undefined, inPack: boolean)
   const t = texts(lang);
   if (quantity === undefined) return null;
   if (inPack) return quantity === 1 ? t.newInPack : t.repeatedInPack(quantity);
-  return quantity > 1 ? t.youHave(quantity) : null;
+  return t.youHave(quantity);
 }
 
+/** Linhas reservadas para a descrição da carta (o texto completo fica no inventory). */
+const descriptionLines = 2;
+/** Folga entre o texto e a borda, porque a largura das letras é aproximada. */
+const maxTextWidth = embedImageWidth - 16;
+
+/**
+ * Embed de uma carta, sempre com as mesmas linhas e a mesma largura:
+ * raridade e coleção, descrição, artista e rodapé. O que faltar vira linha vazia.
+ */
 export function cardEmbed(lang: Lang, card: CatalogCard, options: CardEmbedOptions = {}) {
   const t = texts(lang);
   const { position, attachmentName, withImage = true, quantity } = options;
@@ -62,22 +72,23 @@ export function cardEmbed(lang: Lang, card: CatalogCard, options: CardEmbedOptio
   ]
     .filter(Boolean)
     .join(" · ");
+  const rarity = pick(lang, card.rarityInfo.name, card.rarityInfo["name-en"]) ?? "";
+  const collection = card.collection
+    ? fitLine(t.collection(card.collection), maxTextWidth - textWidth(`${rarity} · `, 15), 14)
+    : null;
 
   const embed = new EmbedBuilder()
     .setColor(hexColor(card.rarityInfo.color))
-    .setTitle(`${card.rarityInfo.symbol}  ${card.name}`)
+    .setTitle(fitLine(`${card.rarityInfo.symbol}  ${card.name}`, maxTextWidth, 17))
     .setDescription(
       [
-        card.collection ? t.collection(card.collection) : null,
-        `**${pick(lang, card.rarityInfo.name, card.rarityInfo["name-en"])}**`,
-        pick(lang, card.description, card["description-en"]),
-        card.artist ? t.artist(card.artist) : null,
-      ]
-        .filter(Boolean)
-        .join("\n"),
-    );
+        `**${rarity}**${collection ? ` · *${collection}*` : ""}`,
+        ...fixedLines(pick(lang, card.description, card["description-en"]) ?? "", descriptionLines, maxTextWidth, 14),
+        card.artist ? fitLine(t.artist(card.artist), maxTextWidth, 14) : blankLine,
+      ].join("\n"),
+    )
+    .setFooter({ text: footer || blankLine });
 
-  if (footer) embed.setFooter({ text: footer });
   if (withImage && attachmentName) {
     embed.setImage(`attachment://${attachmentName}`);
   }
@@ -91,7 +102,7 @@ export function cardEmbed(lang: Lang, card: CatalogCard, options: CardEmbedOptio
  */
 export async function cardImageAttachment(card: CatalogCard) {
   const file = await fetchStorageFile(card.imagePath);
-  return new AttachmentBuilder(await watermarkedCard(file.body), { name: `${card.id}.png` });
+  return new AttachmentBuilder(await embedCardImage(file.body), { name: `${card.id}.png` });
 }
 
 /** Dados de quem está usando o comando, para o pacote (nomes e servidor ficam no banco). */
@@ -116,7 +127,7 @@ export function hiddenCardEmbed(lang: Lang, position: number) {
   return new EmbedBuilder()
     .setColor(0x2b2d3a)
     .setTitle("❔  ???")
-    .setDescription(t.faceDown)
+    .setDescription([t.faceDown, ...Array<string>(descriptionLines + 1).fill(blankLine)].join("\n"))
     .setFooter({ text: t.cardOf(position, cardsPerPack) });
 }
 

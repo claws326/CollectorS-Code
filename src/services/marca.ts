@@ -6,6 +6,11 @@ import sharp from "sharp";
 
 export const discordWidth = 240;
 export const discordHeight = 336;
+/**
+ * Largura da imagem enviada: a carta à esquerda e uma faixa transparente à direita.
+ * É ela que deixa todas as embeds com a mesma largura (os textos cabem dentro dela).
+ */
+export const embedImageWidth = 320;
 /** Aumente ao mudar o desenho da marca, para refazer os GIFs guardados em cache. */
 export const watermarkVersion = 2;
 
@@ -22,6 +27,15 @@ const watermark = Buffer.from(
     <text x="${discordWidth / 2}" y="${centerY + fontSize * 0.35}" text-anchor="middle" font-family="Segoe UI, DejaVu Sans, Arial, sans-serif" font-size="${fontSize}" font-weight="700" fill="#ffffff" fill-opacity="0.6" stroke="#000000" stroke-opacity="0.4" stroke-width="0.8">${text}</text>
   </svg>`,
 );
+
+/** Carta marcada com a faixa transparente à direita, pronta para uma embed. */
+export async function embedCardImage(image: Buffer) {
+  return sharp(await watermarkedCard(image))
+    .ensureAlpha()
+    .extend({ right: embedImageWidth - discordWidth, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer();
+}
 
 /** Cópia pequena e marcada da carta, em PNG. */
 export function watermarkedCard(image: Buffer) {

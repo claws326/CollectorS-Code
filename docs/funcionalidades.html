@@ -119,6 +119,8 @@
     <tr><td><code>/inventory</code></td><td>Abre a Activity (o inventory dentro do Discord).</td></tr>
     <tr><td><code>/figurinha carta:&lt;nome&gt;</code></td><td>Envia a figurinha ligada a uma carta que a pessoa já tem (campo <code>sticker</code> no catálogo).</td></tr>
   </table>
+  <h3>Embeds do mesmo tamanho</h3>
+  <p>Toda carta aparece em uma embed com a mesma largura e a mesma altura. As linhas são sempre as mesmas: nome, raridade e coleção, descrição, artista, imagem e rodapé. A descrição ocupa <b>2 linhas</b>; se for maior, termina com "…" e o texto completo fica no inventory.</p>
   <h3>Botões e menus nas mensagens</h3>
   <ul>
     <li><b>⭐ Favoritar:</b> marca/desmarca na lista de quem clicou. O total na mensagem é atualizado para todos; a confirmação aparece só para quem clicou. Só funciona com cartas que a pessoa tem.</li>
@@ -515,7 +517,8 @@
     <tr><td><code>src/web/links.ts</code></td><td>Links temporários das imagens (validade e assinatura).</td></tr>
     <tr><td><code>src/web/imagens.ts</code></td><td>Tamanho das cópias reduzidas que o site recebe.</td></tr>
     <tr><td><code>web/src/media.ts</code></td><td>Desenha as cartas na página e desliga botão direito e arrastar.</td></tr>
-    <tr><td><code>src/services/marca.ts</code></td><td>Tamanho e desenho da marca-d'água das imagens do Discord.</td></tr>
+    <tr><td><code>src/services/marca.ts</code></td><td>Tamanho e desenho da marca-d'água das imagens do Discord, e a largura das embeds (<code>embedImageWidth</code>).</td></tr>
+    <tr><td><code>src/discord/texto.ts</code></td><td>Quebra e corta os textos para as embeds das cartas terem sempre o mesmo tamanho.</td></tr>
     <tr><td><code>.gitignore</code></td><td>Mantém as artes originais fora do Git.</td></tr>
     <tr><td><code>src/services/supabase.ts</code></td><td>Leitura das imagens do cofre privado, com a chave secreta.</td></tr>
     <tr><td><code>scripts/enviar-imagens.ts</code></td><td>Cria o cofre como privado ou fecha um cofre público.</td></tr>

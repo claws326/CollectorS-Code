@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import gifenc from "gifenc";
 import sharp from "sharp";
+import { embedImageWidth } from "../services/marca.js";
 import { mulberry32, parseHex, type Pixel, type RenderEnv } from "./camadas.js";
 import { layersOf, resolveHolo, type HoloKeyword } from "./efeitos.js";
 
@@ -16,7 +17,7 @@ export const holoHeight = 336;
 export const frameCount = 16;
 const frameDelayMs = 80;
 /** Aumente ao mudar o motor, para descartar os GIFs antigos do cache. */
-export const renderVersion = 3;
+export const renderVersion = 4;
 
 export type HoloRenderInput = {
   /** ID da carta: define a "semente" do efeito (direção, posições das partículas...). */
@@ -150,7 +151,7 @@ function buildPalette(base: Uint8Array, frames: Uint8ClampedArray[], pixels: num
     baseRgba.set(base.subarray(pixel * 3, pixel * 3 + 3), pixel * 4);
     baseRgba[pixel * 4 + 3] = 255;
   }
-  return [...quantize(baseRgba, 64), ...quantize(Uint8Array.from(weighted), 192)];
+  return [...quantize(baseRgba, 64), ...quantize(Uint8Array.from(weighted), 191)];
 }
 
 // Dithering ordenado (Bayer 4x4): suaviza as faixas de cor dos gradientes
@@ -174,15 +175,30 @@ export async function renderHoloGif(input: HoloRenderInput): Promise<Buffer> {
   return encodeHoloGif(base, frames);
 }
 
+/** Põe a faixa transparente à direita da carta (mesma largura das embeds sem holo). */
+function widen(indexed: Uint8Array, transparentIndex: number) {
+  const wide = new Uint8Array(embedImageWidth * holoHeight).fill(transparentIndex);
+  for (let y = 0; y < holoHeight; y++) {
+    wide.set(indexed.subarray(y * holoWidth, (y + 1) * holoWidth), y * embedImageWidth);
+  }
+  return wide;
+}
+
 /** Transforma os quadros em GIF. Atenção: altera os quadros (dithering). */
 export function encodeHoloGif(base: Uint8Array, frames: Uint8ClampedArray[]): Buffer {
   const palette = buildPalette(base, frames, holoWidth * holoHeight);
 
+  // Uma cor a mais, só para a faixa transparente (não entra na escolha de cores da carta).
+  const transparentIndex = palette.length;
+  const fullPalette = [...palette, [0, 0, 0]];
+
   const encoder = GIFEncoder();
   frames.forEach((rgba, index) => {
     orderedDither(rgba);
-    encoder.writeFrame(applyPalette(rgba, palette), holoWidth, holoHeight, {
-      palette,
+    encoder.writeFrame(widen(applyPalette(rgba, palette), transparentIndex), embedImageWidth, holoHeight, {
+      palette: fullPalette,
+      transparent: true,
+      transparentIndex,
       delay: frameDelayMs,
       ...(index === 0 ? { repeat: 0 } : {}),
     });

@@ -17,6 +17,8 @@ Documentação completa das funcionalidades: **`Sonaria Collector - Funcionalida
 | `/perfil [usuario]` | Mostra o perfil de alguém no Discord: carta em destaque, progresso da coleção e dos álbuns. |
 | Página web | O mesmo inventory fora do Discord, com login pelo Discord (opcional, via `PUBLIC_URL`). |
 
+**Embeds do mesmo tamanho:** toda carta aparece no Discord em uma embed com a mesma largura e a mesma altura. A descrição ocupa sempre 2 linhas; se for maior, termina com "…" e o texto completo fica no inventory. Para mudar, veja `descriptionLines` em `src/discord/commands/helpers.ts` e `embedImageWidth` em `src/services/marca.ts`.
+
 **Idiomas:** toda a plataforma está em português (pt-BR) e inglês. Na página/Activity, o idioma fica em **⚙️ Configurações** (menu da foto) e começa pelo do navegador. No Discord, o bot responde no idioma do Discord de quem usou o comando, e os comandos aparecem traduzidos para quem usa o Discord em inglês (`/pack`, `/collection`, `/profile`, `/sticker`). Textos em `web/src/i18n.ts` e `src/discord/i18n.ts`. O conteúdo do catálogo tem versão em inglês nos campos `-en` (`name-en` da raridade, `description-en` da carta, `title-en` e `description-en` do álbum).
 
 **Favoritos:** cada pessoa tem sua lista, sem limite. A ⭐ marca e desmarca (clicar de novo tira dos favoritos), e o número ao lado é quantas pessoas favoritaram a carta. Só dá para favoritar cartas que você tem.
@@ -291,6 +293,7 @@ src/
     camadas.ts          peças usadas pelos efeitos do GIF
     render.ts           gera o GIF a partir dos efeitos
   discord/commands/     /pacote, /colecao, /figurinha, /inventory, /perfil
+  discord/texto.ts      quebra e corte dos textos, para as embeds terem o mesmo tamanho
   discord/responders/   botões "Abrir inventory", ⭐ favoritar e 📒 ver álbum
   services/
     catalog-schema.ts   formato do cards.json
@@ -301,7 +304,7 @@ src/
     albums.ts           arrumação e fundo dos álbuns de cada pessoa
     profile.ts          perfil (banner, foto, mostruário) e busca de pessoas
     backgrounds.ts      ★ lista de fundos prontos
-    marca.ts            cópia pequena com marca-d'água para o Discord
+    marca.ts            cópia pequena com marca-d'água para o Discord e largura das embeds
     holo.ts             busca as imagens e guarda o GIF holográfico em cache
     entry-point.ts      mantém o comando de entrada da Activity
   web/

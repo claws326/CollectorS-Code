@@ -24,10 +24,10 @@ export function english(text: string) {
 const pt = {
   // cartas
   newInPack: "🆕 Nova!",
-  repeatedInPack: (quantity: number) => `🔁 Repetida · agora você tem ×${quantity}`,
+  repeatedInPack: (quantity: number) => `🔁 Repetida (×${quantity})`,
   youHave: (quantity: number) => `Você tem ×${quantity}`,
   holographic: "✨ Holográfica",
-  collection: (name: string) => `*Coleção: ${name}*`,
+  collection: (name: string) => `Coleção: ${name}`,
   artist: (name: string) => `🎨 Artista: ${name}`,
   cardOf: (position: number, total: number) => `Carta ${position} de ${total}`,
   faceDown: "Carta virada para baixo…",
@@ -96,10 +96,10 @@ type Messages = typeof pt;
 
 const en: Messages = {
   newInPack: "🆕 New!",
-  repeatedInPack: (quantity) => `🔁 Duplicate · you now have ×${quantity}`,
+  repeatedInPack: (quantity) => `🔁 Duplicate (×${quantity})`,
   youHave: (quantity) => `You have ×${quantity}`,
   holographic: "✨ Holographic",
-  collection: (name) => `*Collection: ${name}*`,
+  collection: (name) => `Collection: ${name}`,
   artist: (name) => `🎨 Artist: ${name}`,
   cardOf: (position, total) => `Card ${position} of ${total}`,
   faceDown: "Face-down card…",
