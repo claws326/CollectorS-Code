@@ -273,6 +273,14 @@
   font-weight: 500;
 }
 @media (max-width: 760px) {
+  .custom__foot {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  .custom__foot .button {
+    padding: 0.7em 1em;
+    font-size: 14px;
+  }
   .custom {
     grid-template: minmax(0, 40dvh) minmax(0, 1fr) auto / minmax(0, 1fr);
   }

@@ -2,7 +2,7 @@ import "./style.css";
 import "./holo.css";
 import { api, ApiError, inDiscord, resolveUrl, whenSignInExpires, type Album, type Card, type Catalog, type Config, type Me, type ProfileData, type PublicUser, type Rarity } from "./api";
 import { setBackgroundPresets, setEarnedItems } from "./backgrounds";
-import { attachGyro, cardElement, el, logoSvg } from "./card";
+import { attachGyro, cardElement, el, logoSvg, rarityText } from "./card";
 import { openPackOverlay } from "./pack";
 import { getLang, locale, pick, setLang, t, type Lang } from "./i18n";
 import { clearMedia, protectCards } from "./media";
@@ -1041,7 +1041,7 @@ function grid(catalog: Catalog) {
           { class: "tile__caption" },
           el("span", { class: "tile__number" }, card.special ? "✦" : `#${String(number).padStart(3, "0")}`),
           el("span", { class: "tile__name" }, owned ? card.name : "???"),
-          el("span", { class: "tile__rarity", style: `color:${rarity.color}` }, rarity.symbol),
+          el("span", { class: "tile__rarity", style: rarityText(rarity.color) }, rarity.symbol),
         ),
       );
       tile.addEventListener("click", () => showDetail(card, number, { sequence }));
@@ -1193,7 +1193,7 @@ function showDetail(card: Card, number: number, options: DetailOptions = {}) {
         el("span", { class: "detail__number" }, card.special ? `✦ ${t().specialGroup}` : `#${String(number).padStart(3, "0")}`),
         el("h2", {}, card.name || t().unknownCard),
         visible && card.collection ? el("p", { class: "detail__collection" }, t().collection(card.collection)) : null,
-        el("p", { class: "detail__rarity", style: `color:${rarity.color}` }, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}${visible && card.holo ? ` · ${t().holographic}` : ""}`),
+        el("p", { class: "detail__rarity", style: rarityText(rarity.color) }, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}${visible && card.holo ? ` · ${t().holographic}` : ""}`),
         visible && card.description ? el("p", {}, pick(card.description, card.descriptionEn)) : null,
         visible && card.artist ? el("p", { class: "detail__artist" }, t().artist(card.artist)) : null,
         el(

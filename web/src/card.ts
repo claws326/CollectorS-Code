@@ -6,6 +6,9 @@ type ElementProps<K extends keyof HTMLElementTagNameMap> = {
   [P in Exclude<keyof HTMLElementTagNameMap[K], "style">]?: HTMLElementTagNameMap[K][P];
 } & { class?: string; style?: string };
 
+/** Cor da raridade para textos: puxada para a cor do texto do tema, para dar leitura no claro e no escuro. */
+export const rarityText = (color: string) => `color:color-mix(in srgb, ${color} 60%, var(--text))`;
+
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   props: ElementProps<K> = {} as ElementProps<K>,

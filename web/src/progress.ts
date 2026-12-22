@@ -1,6 +1,6 @@
 import { api, ApiError, isUncertain, type Card, type ProfileItem, type Progress, type Rarity, type Redeemed, type RedeemedItem } from "./api";
 import { paintBackground } from "./backgrounds";
-import { cardElement, el } from "./card";
+import { cardElement, el, rarityText } from "./card";
 import { pick, t } from "./i18n";
 import { frameElement } from "./pecas";
 
@@ -88,7 +88,7 @@ export function progressPanel(options: PanelOptions) {
           "div",
           { class: "bar-panel__target" },
           target && rarity
-            ? el("span", {}, `🎯 ${t().target(target.card.name)} `, el("b", { style: `color:${rarity.color}` }, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}`))
+            ? el("span", {}, `🎯 ${t().target(target.card.name)} `, el("b", { style: rarityText(rarity.color) }, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}`))
             : el("span", { class: "muted" }, t().noTarget),
           full && target ? redeem : null,
           el("button", { class: target ? "text-button" : "button", type: "button", onclick: choose }, target ? t().changeTarget : t().chooseTarget),
@@ -164,7 +164,7 @@ export function openTargetPicker({ missing, raritiesById, progress, onChange, in
       cardElement(card, { rarity, owned: false }),
       el("span", {}, card.name),
       el("small", { class: "muted" }, cardLabel(number)),
-      el("span", { class: "picker__rarity", style: `color:${rarity.color}` }, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}`),
+      el("span", { class: "picker__rarity", style: rarityText(rarity.color) }, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}`),
       card.collection ? el("small", { class: "muted" }, card.collection) : null,
     );
     button.setAttribute("aria-pressed", String(card.id === progress.target));

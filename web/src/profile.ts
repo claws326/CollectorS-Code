@@ -2,7 +2,7 @@ import { albumList, albumPage } from "./album";
 import { api, type Album, type AlbumLayout, type Card, type ProfileData, type ProfileSettings, type Rarity } from "./api";
 import { attachWeather, weatherLayer } from "./clima";
 import { openBackgroundPicker, paintBackground } from "./backgrounds";
-import { attachGyro, cardElement, el } from "./card";
+import { attachGyro, cardElement, el, rarityText } from "./card";
 import { pick, t } from "./i18n";
 import { applyAccent, applyPattern, photoElement, titlesOf } from "./pecas";
 import { openCustomize, slotName, slotsOf, type ProfileUpdate, type Slot } from "./personalizar";
@@ -244,7 +244,7 @@ export function showcaseStage(data: ProfileData, { albums, cardsById, raritiesBy
         "p",
         { class: "showcase__caption" },
         el("strong", {}, card.name),
-        el("span", { style: `color:${rarity.color}` }, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}`),
+        el("span", { style: rarityText(rarity.color) }, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}`),
       ),
       onEditSlot
         ? el("button", { class: "showcase__change", type: "button", ariaLabel: `${t().changeSlot}: ${slotName(slot)}`, onclick: () => onEditSlot(slot) }, t().changeSlot)

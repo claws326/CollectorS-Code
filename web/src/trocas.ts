@@ -1,6 +1,6 @@
 import "./trocas.css";
 import { api, ApiError, type Card, type FoundOffer, type Progress, type Rarity, type TradePerson, type Trades } from "./api";
-import { cardBackElement, cardElement, el } from "./card";
+import { cardBackElement, cardElement, el, rarityText } from "./card";
 import { locale, pick, t } from "./i18n";
 
 // Trocas entre pessoas: uma repetida por outra, com um código passado por fora do app.
@@ -104,7 +104,7 @@ export function tradesPage(options: TradesOptions) {
       el("h3", {}, title),
       el("div", { class: "trades__card" }, cardElement(card, { rarity, owned: Boolean(card.image), sharp: true })),
       el("strong", {}, card.name),
-      el("span", { style: `color:${rarity.color}` }, `${rarity.symbol} ${rarityName(card)}`),
+      el("span", { style: rarityText(rarity.color) }, `${rarity.symbol} ${rarityName(card)}`),
       card.collection ? el("small", { class: "muted" }, card.collection) : null,
       from ? el("small", { class: "muted" }, t().tradeFrom(from)) : null,
     );

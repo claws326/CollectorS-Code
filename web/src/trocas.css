@@ -42,7 +42,12 @@
   position: sticky;
   bottom: 0;
   z-index: 2;
-  padding-bottom: 16px;
+  width: 100%;
+  padding: 12px 0 16px;
+  background: linear-gradient(transparent, var(--bg-deep) 14px);
+}
+.trades .picker__card small {
+  font-size: 11px;
 }
 .trades__warning {
   padding: 10px 14px;
