@@ -1,0 +1,110 @@
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { parseCatalog, type Album, type ParsedCard, type RenderManifest } from "./catalog-schema.js";
+
+export type { Album, Rarity } from "./catalog-schema.js";
+
+// O catálogo fica versionado no projeto (catalog/cards.json).
+// O banco guarda apenas imagens (Storage) e dados dos usuários.
+const catalogPath = fileURLToPath(new URL("../../catalog/cards.json", import.meta.url));
+// Gerado pelo `npm run catalog:upload`: onde estão as cartas montadas (com moldura).
+const manifestPath = fileURLToPath(new URL("../../catalog/gerado.json", import.meta.url));
+
+export type CatalogCard = ParsedCard & {
+  /** Arquivo usado no Discord, no álbum e no GIF (carta montada ou a própria imagem). */
+  imagePath: string;
+  maskPath: string | null;
+};
+
+function readJson(path: string) {
+  try {
+    return JSON.parse(readFileSync(path, "utf-8")) as unknown;
+  } catch (error) {
+    throw new Error(`Não consegui ler ${path}: ${String(error)}`);
+  }
+}
+
+function loadCatalog() {
+  const { rarities, cards: parsed, albums } = parseCatalog(readJson(catalogPath));
+  const manifest: RenderManifest = existsSync(manifestPath)
+    ? (readJson(manifestPath) as RenderManifest)
+    : { cards: {} };
+
+  const missing: string[] = [];
+
+  const cards: CatalogCard[] = parsed.map((card) => {
+    let imagePath = card.image;
+    let maskPath = card.mask ?? null;
+
+    if (card.frame !== "nenhuma") {
+      const rendered = manifest.cards?.[card.id];
+      if (rendered) {
+        imagePath = rendered.image;
+        maskPath = rendered.mask;
+      } else {
+        missing.push(card.id);
+      }
+    }
+
+    return {
+      ...card,
+      imagePath,
+      maskPath,
+    };
+  });
+
+  if (missing.length) {
+    console.warn(
+      `⚠ Cartas sem moldura montada (${missing.join(", ")}). Rode "npm run catalog:upload" e reinicie o bot.`,
+    );
+  }
+
+  const uncredited = cards.filter((card) => card.active && !card.artist).map((card) => card.name);
+  if (uncredited.length) {
+    console.warn(`⚠ Cartas sem o crédito do artista (${uncredited.join(", ")}). Preencha "artist" em catalog/cards.json.`);
+  }
+
+  // Álbum de cada carta (o primeiro, se a coleção estiver em mais de um).
+  const albumByCard = new Map<string, Album>();
+  for (const album of albums) {
+    for (const id of album.cardIds) if (!albumByCard.has(id)) albumByCard.set(id, album);
+  }
+
+  return {
+    rarities,
+    cards,
+    albums,
+    byId: new Map(cards.map((card) => [card.id, card])),
+    albumById: new Map(albums.map((album) => [album.id, album])),
+    albumByCard,
+  };
+}
+
+export const catalog = loadCatalog();
+
+export function getCard(id: string) {
+  return catalog.byId.get(id);
+}
+
+export function getAlbum(id: string) {
+  return catalog.albumById.get(id);
+}
+
+/** Álbum do qual a carta faz parte (ou undefined). */
+export function albumOfCard(cardId: string) {
+  return catalog.albumByCard.get(cardId);
+}
+
+export function findCardByName(name: string) {
+  const normalized = name.trim().toLowerCase();
+  return catalog.cards.find((card) => card.name.toLowerCase() === normalized);
+}
+
+export function activeCards() {
+  return catalog.cards.filter((card) => card.active);
+}
+
+/** Ordena do mais comum para o mais raro e, dentro da raridade, por nome. */
+export function compareCards(a: CatalogCard, b: CatalogCard) {
+  return a.rarityRank - b.rarityRank || a.name.localeCompare(b.name, "pt-BR");
+}

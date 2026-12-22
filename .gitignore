@@ -1,0 +1,10 @@
+node_modules/
+dist/
+web/dist/
+.cache/
+.env
+npm-debug.log*
+catalog/previews/
+# Artes originais e máscaras dos artistas: nunca vão para o Git (contrato).
+# Guarde uma cópia de segurança delas em outro lugar.
+catalog/images/

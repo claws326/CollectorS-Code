@@ -1,0 +1,94 @@
+{
+  "rarities": [
+    { "id": "comum", "name": "Comum", "name-en": "Common", "symbol": "◆", "color": "#a3a3a3", "holo": true },
+    { "id": "incomum", "name": "Incomum", "name-en": "Uncommon", "symbol": "◆◆", "color": "#03C04A", "holo": true },
+    { "id": "rara", "name": "Rara", "name-en": "Rare", "symbol": "◆◆◆", "color": "#2832C2", "holo": true },
+    { "id": "epica", "name": "Épica", "name-en": "Epic", "symbol": "★", "color": "#8968CD", "holo": true },
+    { "id": "lendaria", "name": "Lendária", "name-en": "Legendary", "symbol": "★★", "color": "#D4AF37", "holo": true }
+  ],
+  "albums": [
+    {
+      "id": "candy-gacha-1",
+      "title": "Candy Gacha #1",
+      "title-en": "Candy Gacha #1",
+      "collection": "Candy Gacha #1",
+      "size": 5,
+      "description": "Primeira coleção de cartas do Candy Gacha do Sonaria",
+      "description-en": "The first card collection of Sonaria's Candy Gacha"
+    }
+  ],
+  "cards": [
+    {
+      "id": "carta-001",
+      "name": "Jabbleblashe",
+      "rarity": "epica",
+      "image": "JabbleCard.png",
+      "mask": "JabbleCard.mask.png",
+      "holo-type":"glitch",
+      "description": "Uma frenesi açucarado voraz com sabores desenfreados, mas apesar do que parece uma mordida dessa sobremesa não é nada doce.",
+      "description-en": "A ravenous sugary frenzy of unbridled flavors, but despite how it looks, a bite of this dessert is anything but sweet.",
+      "collection": "Candy Gacha #1",
+      "artist": "Fray"
+    },
+    {
+      "id": "carta-002",
+      "name": "Laharpes",
+      "rarity": "epica",
+      "image": "LaharpesCard.png",
+      "mask": "LaharpesCard.mask.png",
+      "holo-type":"sombra",
+      "description": "Canções de amor ecoam por Sonaria, quem as ouve jamais consegue esquecê-las.",
+      "description-en": "Love songs echo across Sonaria; whoever hears them can never forget them.",
+      "collection": "Candy Gacha #1",
+      "artist": ""
+    },
+    {
+      "id": "carta-003",
+      "name": "Starknol",
+      "rarity": "lendaria",
+      "image": "StarknolCard.png",
+      "mask": "StarknolCard.mask.png",
+      "holo-type":"arco-iris intenso",
+      "description": "Do vapor surgiu a fúria e do metal, a honra.",
+      "description-en": "From steam came fury, and from metal, honor.",
+      "collection": "Candy Gacha #1",
+      "artist": ""
+    },
+    {
+      "id": "carta-004",
+      "name": "Ouratum",
+      "rarity": "epica",
+      "image": "OuratumCard.png",
+      "mask": "OuratumCard.mask.png",
+      "holo-type":"eletrico",
+      "description": "Nunca olhe nos olhos de um Ouratum ou já que isso seria impossível melhor evitar um.",
+      "description-en": "Never look an Ouratum in the eyes, or, since that would be impossible, better to avoid one altogether.",
+      "collection": "",
+      "artist": ""
+    },
+    {
+      "id": "carta-005",
+      "name": "Zieti",
+      "rarity": "rara",
+      "image": "ZietiCard.png",
+      "holo-type":"galaxia",
+      "description": "Pequeno? Talvez, mas inofensivo? Nem um pouco.",
+      "description-en": "Small? Maybe. Harmless? Not at all.",
+      "collection": "",
+      "artist": ""
+    },
+    {
+      "id": "exemplo-aurora",
+      "active": false,
+      "name": "Aurora (exemplo)",
+      "rarity": "lendaria",
+      "image": "exemplo-aurora.png",
+      "frame": "nenhuma",
+      "mask": "exemplo-aurora.mask.png",
+      "description": "Carta de teste com máscara holográfica.",
+      "description-en": "Test card with a holographic mask.",
+      "collection": "",
+      "artist": ""
+    }
+  ]
+}

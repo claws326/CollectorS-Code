@@ -1,0 +1,334 @@
+// Textos da página / Activity em português (pt-BR) e inglês.
+// O idioma começa pelo do navegador e pode ser trocado no botão PT/EN (canto da tela).
+// Para adicionar um texto: crie a chave nos DOIS idiomas (o TypeScript avisa se faltar).
+
+export type Lang = "pt" | "en";
+
+const langKey = "sonaria.lang";
+
+function detect(): Lang {
+  try {
+    const saved = localStorage.getItem(langKey);
+    if (saved === "pt" || saved === "en") return saved;
+  } catch {
+    // sem armazenamento
+  }
+  return navigator.language.toLowerCase().startsWith("pt") ? "pt" : "en";
+}
+
+let current: Lang = detect();
+
+export function getLang() {
+  return current;
+}
+
+/** Locale para datas e números. */
+export function locale() {
+  return current === "pt" ? "pt-BR" : "en-US";
+}
+
+export function setLang(lang: Lang) {
+  current = lang;
+  document.documentElement.lang = locale();
+  try {
+    localStorage.setItem(langKey, lang);
+  } catch {
+    // vale só até fechar
+  }
+}
+document.documentElement.lang = locale();
+
+/** Conteúdo do catálogo no idioma atual: a versão em inglês quando existir. */
+export function pick<T extends string | null>(pt: T, en: string | null | undefined): T | string {
+  return current === "en" && en ? en : pt;
+}
+
+const people = (count: number, lang: Lang) =>
+  lang === "pt"
+    ? `${count} ${count === 1 ? "pessoa favoritou" : "pessoas favoritaram"}`
+    : `${count} ${count === 1 ? "person favorited" : "people favorited"}`;
+
+const pt = {
+  close: "Fechar",
+  goHome: "Ir para o inventory",
+  openMenu: "Abrir menu",
+  themeTo: (light: boolean): string => (light ? "Mudar para a interface clara" : "Mudar para a interface escura"),
+  themeTitle: (light: boolean): string => (light ? "Interface clara" : "Interface escura"),
+
+  // telas iniciais
+  login: "Entrar com Discord",
+  loginText: "Entre com sua conta do Discord para ver seu inventory e abrir o pacote do dia.",
+  loginTextDiscord: "Abra o inventory pelo Discord com o comando /inventory.",
+  loading: "Carregando o inventory…",
+  loadError: "Não consegui abrir o inventory",
+  checkConnection: "Verifique sua conexão e tente novamente.",
+  retry: "Tentar de novo",
+
+  // menu
+  menuInventory: "🎒 Inventory",
+  menuProfile: "👤 Perfil",
+  menuAlbums: "📒 Álbuns",
+  menuSearch: "🔎 Procurar pessoas",
+  menuSettings: "⚙️ Configurações",
+  signOut: "Sair",
+
+  // procurar pessoas
+  searchTitle: "Procurar pessoas",
+  searchPlaceholder: "Nome ou @usuário…",
+  searchMin: "Digite pelo menos 2 letras.",
+  searching: "Procurando…",
+  nobody: "Ninguém encontrado.",
+  searchError: "Não consegui procurar.",
+
+  // perfil (carregamento)
+  profileError: "Não consegui abrir o perfil.",
+  backToInventory: "Voltar ao inventory",
+  loadingProfile: "Carregando perfil…",
+
+  // pacote
+  dailyPack: "Pacote do dia",
+  openDaily: "Abrir pacote do dia",
+  packOpened: "Pacote aberto",
+  cardsWaiting: (count: number) => `${count} cartas esperando por você.`,
+  nextPackIn: "Próximo pacote em ",
+  tapToOpen: "Toque no pacote para abrir",
+  openPack: "Abrir pacote",
+  opening: "Abrindo…",
+  packError: "Não consegui abrir o pacote.",
+  tapEach: "Toque em cada carta para virar",
+  seeInInventory: "Ver no inventory",
+  reveal: (n: number) => `Revelar carta ${n}`,
+  newCard: "Nova!",
+  repeated: (quantity: number) => `Repetida · ×${quantity}`,
+  addedToInventory: "Cartas adicionadas ao seu inventory!",
+
+  // filtros e grade
+  filters: "Filtros",
+  all: "Todas",
+  favoritesFilter: (count: number) => `★ Favoritas (${count})`,
+  ownedFilter: "Tenho",
+  missingFilter: "Faltam",
+  noFavorites: "Você ainda não favoritou nenhuma carta. Abra uma carta e toque na ☆.",
+  emptyFilter: "Nenhuma carta neste filtro.",
+  missingCard: (n: number) => `Carta ${n} não obtida`,
+  youHave: (quantity: number) => `Você tem ${quantity}`,
+  favorite: "Favorita",
+  notObtained: "Carta ainda não obtida",
+
+  // detalhe
+  addFavorite: "Favoritar",
+  removeFavorite: "Tirar dos favoritos",
+  favPeople: (count: number) => people(count, "pt"),
+  onlyOwnedFavorite: "Você só pode favoritar cartas que tem",
+  addedFavorite: "Adicionada aos favoritos.",
+  removedFavorite: "Removida dos favoritos.",
+  favoriteError: "Não consegui atualizar os favoritos.",
+  seeAlbum: (name: string) => `Ver álbum: ${name}`,
+  unknownCard: "Carta desconhecida",
+  collection: (name: string) => `Coleção: ${name}`,
+  holographic: "✨ Holográfica",
+  artist: (name: string) => `Artista: ${name}`,
+  copies: (quantity: number, date: string) => `Você tem ${quantity} cópias. Primeira obtida em ${date}.`,
+  obtained: (date: string) => `Obtida em ${date}.`,
+  notOwned: "Você ainda não tem esta carta. Abra pacotes para encontrá-la!",
+  holoHint: "Mova o mouse ou o celular sobre a carta para ver o brilho.",
+
+  // álbuns
+  albumSlots: (title: string) => `Vagas do álbum ${title}`,
+  slotMissing: (n: string) => `Vaga ${n}: carta não obtida`,
+  slotSoon: (n: string) => `Vaga ${n}: em breve`,
+  comingSoon: "Em breve",
+  arrange: "✏️ Arrumar",
+  background: "🎨 Fundo",
+  autoArrange: "Organizar automaticamente",
+  cancel: "Cancelar",
+  save: "Salvar",
+  arrangeHint:
+    "Arraste as cartas para mudar de lugar e puxe o canto ↘ para mudar o tamanho. No teclado: setas movem, + e − mudam o tamanho.",
+  saving: "Salvando…",
+  arrangementSaved: "Arrumação salva!",
+  saveError: "Não consegui salvar.",
+  backToAlbums: "← Álbuns",
+  albumLabel: "Álbum",
+  albumProgress: (have: number, size: number) => `${have} de ${size} cartas`,
+  noAlbums: "Ainda não há álbuns. Eles aparecem aqui quando forem adicionados ao catálogo.",
+
+  // perfil
+  bannerTitle: "Banner do perfil",
+  photoTitle: "Foto do perfil",
+  defaultOption: "Padrão",
+  discordPhoto: "Foto do Discord",
+  bannerButton: "🎨 Banner",
+  photoButton: "🖼️ Foto",
+  cardsCount: (owned: number, total: number) => `📖 ${owned}/${total} cartas`,
+  display: "Display",
+  albumsSection: "Álbuns",
+  albumBackground: (title: string) => `Fundo do álbum ${title}`,
+  showcaseEmptyMe: "Escolha uma carta para mostrar no seu perfil.",
+  showcaseEmptyOther: "Nenhuma carta em exibição.",
+  chooseCard: "🃏 Escolher carta",
+  changeCard: "🃏 Trocar carta",
+  showcaseBackground: "Fundo do mostruário",
+  removeCard: "Tirar carta",
+  viewCard: (name: string) => `Ver ${name}`,
+  pickCardTitle: "Carta do mostruário",
+  searchCard: "Procurar carta…",
+  noCardWithName: "Nenhuma carta com esse nome.",
+  noCardsYet: "Você ainda não tem cartas. Abra um pacote!",
+
+  // configurações
+  settings: "Configurações",
+  language: "Idioma",
+  languageHint: "Idioma de toda a interface. Fica salvo neste aparelho.",
+  langPt: "Português (Brasil)",
+  langEn: "English",
+
+  // fundos
+  readyBackgrounds: "Fundos prontos",
+  customColor: "Cor personalizada",
+  chooseColor: "Escolher cor",
+  hexColor: "Cor em hexadecimal (#rrggbb)",
+  useColor: "Usar esta cor",
+  colorFormat: "Use uma cor no formato #rrggbb.",
+};
+
+type Messages = typeof pt;
+
+const en: Messages = {
+  close: "Close",
+  goHome: "Go to inventory",
+  openMenu: "Open menu",
+  themeTo: (light) => (light ? "Switch to light interface" : "Switch to dark interface"),
+  themeTitle: (light) => (light ? "Light interface" : "Dark interface"),
+
+  login: "Sign in with Discord",
+  loginText: "Sign in with your Discord account to see your inventory and open today's pack.",
+  loginTextDiscord: "Open the inventory in Discord with the /inventory command.",
+  loading: "Loading inventory…",
+  loadError: "Couldn't open the inventory",
+  checkConnection: "Check your connection and try again.",
+  retry: "Try again",
+
+  menuInventory: "🎒 Inventory",
+  menuProfile: "👤 Profile",
+  menuAlbums: "📒 Albums",
+  menuSearch: "🔎 Find people",
+  menuSettings: "⚙️ Settings",
+  signOut: "Sign out",
+
+  searchTitle: "Find people",
+  searchPlaceholder: "Name or @username…",
+  searchMin: "Type at least 2 letters.",
+  searching: "Searching…",
+  nobody: "No one found.",
+  searchError: "Couldn't search.",
+
+  profileError: "Couldn't open the profile.",
+  backToInventory: "Back to inventory",
+  loadingProfile: "Loading profile…",
+
+  dailyPack: "Daily pack",
+  openDaily: "Open today's pack",
+  packOpened: "Pack opened",
+  cardsWaiting: (count) => `${count} cards waiting for you.`,
+  nextPackIn: "Next pack in ",
+  tapToOpen: "Tap the pack to open it",
+  openPack: "Open pack",
+  opening: "Opening…",
+  packError: "Couldn't open the pack.",
+  tapEach: "Tap each card to flip it",
+  seeInInventory: "See in inventory",
+  reveal: (n) => `Reveal card ${n}`,
+  newCard: "New!",
+  repeated: (quantity) => `Duplicate · ×${quantity}`,
+  addedToInventory: "Cards added to your inventory!",
+
+  filters: "Filters",
+  all: "All",
+  favoritesFilter: (count) => `★ Favorites (${count})`,
+  ownedFilter: "Owned",
+  missingFilter: "Missing",
+  noFavorites: "You haven't favorited any card yet. Open a card and tap the ☆.",
+  emptyFilter: "No cards in this filter.",
+  missingCard: (n) => `Card ${n} not obtained`,
+  youHave: (quantity) => `You have ${quantity}`,
+  favorite: "Favorite",
+  notObtained: "Card not obtained yet",
+
+  addFavorite: "Favorite",
+  removeFavorite: "Remove from favorites",
+  favPeople: (count) => people(count, "en"),
+  onlyOwnedFavorite: "You can only favorite cards you own",
+  addedFavorite: "Added to favorites.",
+  removedFavorite: "Removed from favorites.",
+  favoriteError: "Couldn't update your favorites.",
+  seeAlbum: (name) => `See album: ${name}`,
+  unknownCard: "Unknown card",
+  collection: (name) => `Collection: ${name}`,
+  holographic: "✨ Holographic",
+  artist: (name) => `Artist: ${name}`,
+  copies: (quantity, date) => `You have ${quantity} copies. First obtained on ${date}.`,
+  obtained: (date) => `Obtained on ${date}.`,
+  notOwned: "You don't have this card yet. Open packs to find it!",
+  holoHint: "Move the mouse or your phone over the card to see it shine.",
+
+  albumSlots: (title) => `Slots of album ${title}`,
+  slotMissing: (n) => `Slot ${n}: card not obtained`,
+  slotSoon: (n) => `Slot ${n}: coming soon`,
+  comingSoon: "Coming soon",
+  arrange: "✏️ Arrange",
+  background: "🎨 Background",
+  autoArrange: "Arrange automatically",
+  cancel: "Cancel",
+  save: "Save",
+  arrangeHint: "Drag the cards to move them and pull the ↘ corner to resize. Keyboard: arrows move, + and − resize.",
+  saving: "Saving…",
+  arrangementSaved: "Arrangement saved!",
+  saveError: "Couldn't save.",
+  backToAlbums: "← Albums",
+  albumLabel: "Album",
+  albumProgress: (have, size) => `${have} of ${size} cards`,
+  noAlbums: "There are no albums yet. They show up here when added to the catalog.",
+
+  bannerTitle: "Profile banner",
+  photoTitle: "Profile picture",
+  defaultOption: "Default",
+  discordPhoto: "Discord picture",
+  bannerButton: "🎨 Banner",
+  photoButton: "🖼️ Picture",
+  cardsCount: (owned, total) => `📖 ${owned}/${total} cards`,
+  display: "Display",
+  albumsSection: "Albums",
+  albumBackground: (title) => `Background of album ${title}`,
+  showcaseEmptyMe: "Choose a card to show on your profile.",
+  showcaseEmptyOther: "No card on display.",
+  chooseCard: "🃏 Choose card",
+  changeCard: "🃏 Change card",
+  showcaseBackground: "Showcase background",
+  removeCard: "Remove card",
+  viewCard: (name) => `View ${name}`,
+  pickCardTitle: "Showcase card",
+  searchCard: "Search card…",
+  noCardWithName: "No card with that name.",
+  noCardsYet: "You don't have any cards yet. Open a pack!",
+
+  settings: "Settings",
+  language: "Language",
+  languageHint: "Language of the whole interface. Saved on this device.",
+  langPt: "Português (Brasil)",
+  langEn: "English",
+
+  readyBackgrounds: "Ready-made backgrounds",
+  customColor: "Custom color",
+  chooseColor: "Choose color",
+  hexColor: "Hex color (#rrggbb)",
+  useColor: "Use this color",
+  colorFormat: "Use a color in the #rrggbb format.",
+};
+
+const messages: Record<Lang, Messages> = { pt, en };
+
+/** Textos no idioma atual. */
+export function t(): Messages {
+  return messages[current];
+}

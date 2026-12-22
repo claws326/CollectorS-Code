@@ -1,0 +1,161 @@
+// Textos do bot em português (pt-BR) e inglês.
+// O idioma segue o Discord de quem usou o comando (interaction.locale):
+// português → pt-BR; qualquer outro idioma → inglês.
+// Para adicionar um texto: crie a chave nos DOIS idiomas (o TypeScript avisa se faltar).
+
+export type Lang = "pt" | "en";
+
+export function langOf(interaction: { locale?: string | null }): Lang {
+  return interaction.locale?.toLowerCase().startsWith("pt") ? "pt" : "en";
+}
+
+/** Conteúdo do catálogo no idioma: a versão em inglês (campos "-en") quando existir. */
+export function pick(lang: Lang, pt: string, en: string | undefined | null): string;
+export function pick(lang: Lang, pt: string | undefined, en: string | undefined | null): string | undefined;
+export function pick(lang: Lang, pt: string | undefined, en: string | undefined | null) {
+  return lang === "en" && en ? en : pt;
+}
+
+/** Tradução de nome/descrição de comando para quem usa o Discord em inglês. */
+export function english(text: string) {
+  return { "en-US": text, "en-GB": text };
+}
+
+const pt = {
+  // cartas
+  newInPack: "🆕 Nova!",
+  repeatedInPack: (quantity: number) => `🔁 Repetida · agora você tem ×${quantity}`,
+  youHave: (quantity: number) => `Você tem ×${quantity}`,
+  holographic: "✨ Holográfica",
+  collection: (name: string) => `*Coleção: ${name}*`,
+  artist: (name: string) => `🎨 Artista: ${name}`,
+  cardOf: (position: number, total: number) => `Carta ${position} de ${total}`,
+  faceDown: "Carta virada para baixo…",
+
+  // botões e menus
+  openInventory: "Abrir inventory",
+  albumButton: (title: string) => `Álbum: ${title}`,
+  favoritePlaceholder: "⭐ Favoritar ou desfavoritar uma carta",
+  albumPlaceholder: "📒 Ver o álbum de uma carta",
+  slots: (count: number) => `${count} vagas`,
+
+  // álbum
+  comingSoon: "*Em breve*",
+  moreSlots: (count: number) => `… e mais ${count} vagas. Veja tudo no inventory.`,
+  albumCards: (have: number, size: number) => `**${have}/${size}** cartas`,
+  albumFooter: "Arrume as cartas do seu jeito no seu perfil: Display → Álbuns, no inventory.",
+  albumGone: "Esse álbum não existe mais.",
+  albumError: "Não consegui abrir o álbum. Tente de novo em instantes.",
+
+  // favoritos
+  cardGone: "Essa carta não existe mais no catálogo.",
+  onlyOwnedFavorite: (name: string) => `Você só pode favoritar cartas que tem. Abra pacotes para encontrar **${name}**!`,
+  favoriteError: "Não consegui atualizar seus favoritos. Tente de novo em instantes.",
+  people: (count: number) => (count === 1 ? "1 pessoa favoritou" : `${count} pessoas favoritaram`),
+  favoriteAdded: (name: string, people: string) => `⭐ **${name}** entrou nos seus favoritos. (${people})`,
+  favoriteRemoved: (name: string, people: string) => `☆ **${name}** saiu dos seus favoritos. (${people})`,
+
+  // erros gerais
+  launchError:
+    "Não consegui abrir o inventory. Confira se as Activities estão ativadas no Developer Portal (Activities → Settings) e se o URL Mapping aponta para o servidor do bot.",
+  genericError: "Tive um problema ao acessar a coleção. Tente de novo em instantes.",
+  packAlreadyOpened: (when: string) => `Você já abriu seu pacote de hoje. O próximo fica disponível ${when}.`,
+  notEnoughCards: (count: number) => `O catálogo ainda não tem ${count} cartas ativas. O pacote não foi consumido.`,
+
+  // /pacote
+  packOpening: (user: string) => `${user} está abrindo o pacote do dia…`,
+  packShakes: "O pacote treme… e se abre!",
+  packOpened: (user: string, when: string) => `${user}, seu pacote foi aberto! Próximo pacote ${when}.`,
+
+  // /colecao
+  noCards: (user: string) => `${user} ainda não tem cartas. Use /pacote para abrir o primeiro!`,
+  pageRange: (count: number) =>
+    `Essa coleção tem ${count} página${count === 1 ? "" : "s"}. Escolha uma página entre 1 e ${count}.`,
+  collectionHeader: (user: string, have: number, total: number, percent: number) =>
+    `📖 Coleção de ${user} · **${have}/${total}** cartas (${percent}%)`,
+  withDuplicates: (copies: number) => ` · ${copies} no total, contando repetidas`,
+  page: (page: number, count: number) => `Página ${page} de ${count}`,
+  seeFullInventory: "Veja o inventory completo, com as cartas que faltam, os álbuns e o efeito holográfico, no botão abaixo.",
+
+  // /perfil
+  profileOf: (name: string) => `Perfil de ${name}`,
+  inCollection: (have: number, total: number) => `📖 **${have}/${total}** cartas na coleção`,
+  featured: (card: string) => `🖼️ Em destaque: **${card}**`,
+  profileFooter: "Veja o perfil completo, com o mostruário e os álbuns, no inventory.",
+
+  // /figurinha
+  stickerNotFound: "Não encontrei uma carta com esse nome. Confira /colecao e tente novamente.",
+  stickerLocked: "Você ainda não desbloqueou essa carta.",
+  stickerMissing: "Essa carta ainda não tem uma figurinha vinculada.",
+  stickerChannel: "Não consigo enviar a figurinha neste canal.",
+  stickerUnlocked: (user: string, card: string) => `${user} desbloqueou a figurinha **${card}**!`,
+  stickerSent: (card: string) => `Figurinha **${card}** enviada no canal.`,
+};
+
+type Messages = typeof pt;
+
+const en: Messages = {
+  newInPack: "🆕 New!",
+  repeatedInPack: (quantity) => `🔁 Duplicate · you now have ×${quantity}`,
+  youHave: (quantity) => `You have ×${quantity}`,
+  holographic: "✨ Holographic",
+  collection: (name) => `*Collection: ${name}*`,
+  artist: (name) => `🎨 Artist: ${name}`,
+  cardOf: (position, total) => `Card ${position} of ${total}`,
+  faceDown: "Face-down card…",
+
+  openInventory: "Open inventory",
+  albumButton: (title) => `Album: ${title}`,
+  favoritePlaceholder: "⭐ Favorite or unfavorite a card",
+  albumPlaceholder: "📒 See a card's album",
+  slots: (count) => `${count} slots`,
+
+  comingSoon: "*Coming soon*",
+  moreSlots: (count) => `… and ${count} more slots. See everything in the inventory.`,
+  albumCards: (have, size) => `**${have}/${size}** cards`,
+  albumFooter: "Arrange the cards your way on your profile: Display → Albums, in the inventory.",
+  albumGone: "This album no longer exists.",
+  albumError: "Couldn't open the album. Please try again shortly.",
+
+  cardGone: "This card is no longer in the catalog.",
+  onlyOwnedFavorite: (name) => `You can only favorite cards you own. Open packs to find **${name}**!`,
+  favoriteError: "Couldn't update your favorites. Please try again shortly.",
+  people: (count) => (count === 1 ? "1 person favorited" : `${count} people favorited`),
+  favoriteAdded: (name, people) => `⭐ **${name}** was added to your favorites. (${people})`,
+  favoriteRemoved: (name, people) => `☆ **${name}** was removed from your favorites. (${people})`,
+
+  launchError:
+    "Couldn't open the inventory. Check that Activities are enabled in the Developer Portal (Activities → Settings) and that the URL Mapping points to the bot's server.",
+  genericError: "I had a problem accessing the collection. Please try again shortly.",
+  packAlreadyOpened: (when) => `You've already opened today's pack. The next one is available ${when}.`,
+  notEnoughCards: (count) => `The catalog doesn't have ${count} active cards yet. The pack was not used.`,
+
+  packOpening: (user) => `${user} is opening today's pack…`,
+  packShakes: "The pack shakes… and opens!",
+  packOpened: (user, when) => `${user}, your pack is open! Next pack ${when}.`,
+
+  noCards: (user) => `${user} doesn't have any cards yet. Use /pack to open the first one!`,
+  pageRange: (count) => `This collection has ${count} page${count === 1 ? "" : "s"}. Choose a page between 1 and ${count}.`,
+  collectionHeader: (user, have, total, percent) => `📖 ${user}'s collection · **${have}/${total}** cards (${percent}%)`,
+  withDuplicates: (copies) => ` · ${copies} in total, counting duplicates`,
+  page: (page, count) => `Page ${page} of ${count}`,
+  seeFullInventory: "See the full inventory, with missing cards, albums and the holographic effect, using the button below.",
+
+  profileOf: (name) => `${name}'s profile`,
+  inCollection: (have, total) => `📖 **${have}/${total}** cards in the collection`,
+  featured: (card) => `🖼️ Featured: **${card}**`,
+  profileFooter: "See the full profile, with the showcase and albums, in the inventory.",
+
+  stickerNotFound: "I couldn't find a card with that name. Check /collection and try again.",
+  stickerLocked: "You haven't unlocked this card yet.",
+  stickerMissing: "This card doesn't have a sticker yet.",
+  stickerChannel: "I can't send the sticker in this channel.",
+  stickerUnlocked: (user, card) => `${user} unlocked the **${card}** sticker!`,
+  stickerSent: (card) => `Sticker **${card}** sent to the channel.`,
+};
+
+const messages: Record<Lang, Messages> = { pt, en };
+
+export function texts(lang: Lang): Messages {
+  return messages[lang];
+}

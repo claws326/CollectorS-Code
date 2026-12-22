@@ -1,0 +1,146 @@
+import { getLang } from "./i18n";
+
+// Dentro do Discord a página roda num iframe em <app_id>.discordsays.com,
+// e o Discord passa frame_id na URL. As chamadas vão pelo proxy (/.proxy).
+export const inDiscord = new URLSearchParams(location.search).has("frame_id");
+const base = inDiscord ? "/.proxy" : "";
+
+export function resolveUrl(path: string) {
+  return path.startsWith("/") ? base + path : path;
+}
+
+export type Rarity = { id: string; name: string; nameEn: string | null; symbol: string; color: string; holo: boolean };
+
+export type Card = {
+  id: string;
+  /** Vazio nas cartas que a pessoa ainda não tem (o servidor não envia nome nem imagem). */
+  name: string;
+  rarity: string;
+  description: string | null;
+  descriptionEn: string | null;
+  collection: string | null;
+  artist: string | null;
+  /** Álbum do qual a carta faz parte. */
+  album: string | null;
+  holo: boolean;
+  /** Efeitos (classes .holo--<efeito> de holo.css), já sem combinações nem modificadores. */
+  holoEffects: string[];
+  /** Força do holo (modificadores suave/intenso). */
+  holoStrength: number;
+  /** Modificador "pulso". */
+  holoPulse: boolean;
+  /** Link temporário da imagem; null se a pessoa não pode ver a carta. */
+  image: string | null;
+  mask: string | null;
+};
+
+/** Carta recebida no pacote; quantity = quantas a pessoa tem agora (1 = nova). */
+export type OpenedCard = { id: string; quantity: number; card: Card };
+
+/** Álbum: coleção menor com um número fixo de vagas (definido no cards.json). */
+export type Album = {
+  id: string;
+  title: string;
+  titleEn: string | null;
+  description: string | null;
+  descriptionEn: string | null;
+  size: number;
+  /** Cartas do álbum, na ordem das vagas. Vagas além delas ficam "Em breve". */
+  cards: string[];
+};
+
+/** Posição e tamanho de uma carta no álbum, em % da largura da página (página 4:5, y até 125). */
+export type SlotLayout = { x: number; y: number; w: number; z: number };
+export type AlbumLayout = Record<string, SlotLayout>;
+
+export type BackgroundOption = { id: string; name: string; nameEn: string };
+
+export type Catalog = {
+  cardsPerPack: number;
+  rarities: Rarity[];
+  cards: Card[];
+  albums: Album[];
+  /** Fundos prontos da plataforma (banner, foto, mostruário, álbuns). */
+  backgrounds: BackgroundOption[];
+};
+
+/** Personalização do perfil. Fundos: "#rrggbb", "preset:<id>" ou null (padrão / foto do Discord). */
+export type ProfileSettings = {
+  banner: string | null;
+  avatar: string | null;
+  showcase: { cardId: string | null; background: string | null };
+};
+
+export type PublicUser = { id: string; name: string; username: string | null; avatar: string };
+
+/** Perfil de alguém (o próprio ou de outra pessoa). */
+export type ProfileData = {
+  user: PublicUser;
+  isMe: boolean;
+  profile: ProfileSettings;
+  collection: { id: string; quantity: number }[];
+  /** Cartas (completas) que essa pessoa tem. */
+  cards: Card[];
+  /** Arrumação e fundo salvos, por álbum. */
+  albums: Record<string, { layout: AlbumLayout; background: string | null }>;
+};
+
+export type PackStatus = { available: boolean; claimDay: string; nextResetAt: string; timeZone: string };
+
+export type Me = {
+  user: { id: string; name: string; username: string; avatar: string };
+  collection: { id: string; quantity: number; obtainedAt: string }[];
+  pack: PackStatus;
+  /** Cartas favoritas da pessoa. */
+  favorites: string[];
+  /** Quantas pessoas favoritaram cada carta. */
+  favoriteCounts: Record<string, number>;
+  /** Banner, foto e mostruário. */
+  profile: ProfileSettings;
+};
+
+export type Config = { name: string; clientId: string; webLogin: boolean };
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const tokenKey = "sonaria.token";
+let token: string | null = null;
+
+export function setToken(value: string | null, persist = false) {
+  token = value;
+  if (!persist) return;
+  if (value) sessionStorage.setItem(tokenKey, value);
+  else sessionStorage.removeItem(tokenKey);
+}
+
+export function storedToken() {
+  return sessionStorage.getItem(tokenKey);
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  // Idioma das mensagens do servidor (erros etc.).
+  headers.set("X-Sonaria-Lang", getLang());
+  if (init.body) headers.set("Content-Type", "application/json");
+
+  const response = await fetch(resolveUrl(path), { ...init, headers });
+  const body = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new ApiError(
+      response.status,
+      body.error ?? `HTTP_${response.status}`,
+      body.message ?? "Algo deu errado. Tente novamente.",
+    );
+  }
+  return body as T;
+}

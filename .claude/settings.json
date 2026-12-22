@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./catalog/images/**)",
+      "Read(./catalog/previews/**)",
+      "Read(./.cache/**)",
+      "Read(**/*.png)",
+      "Read(**/*.jpg)",
+      "Read(**/*.jpeg)",
+      "Read(**/*.webp)",
+      "Read(**/*.gif)",
+      "Read(**/*.avif)",
+      "Read(**/*.bmp)",
+      "Read(**/*.tif)",
+      "Read(**/*.tiff)"
+    ]
+  }
+}

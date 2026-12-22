@@ -1,0 +1,230 @@
+import { z } from "zod";
+import {
+  defaultHoloType,
+  holoKeywords,
+  isHoloKeyword,
+  normalizeHoloWord,
+  onlyModifiers,
+  type HoloKeyword,
+} from "../holo/efeitos.js";
+
+// Validação do catalog/cards.json, sem depender do .env: usada pelo bot e pelos scripts.
+
+const idPattern = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const storagePathPattern = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9/_.-]{0,199}$/;
+
+export function isValidStoragePath(path: string) {
+  return storagePathPattern.test(path);
+}
+
+const storagePath = z
+  .string()
+  .refine(isValidStoragePath, "Caminho de arquivo inválido no bucket.");
+
+export const frameStyles = ["borda", "classica", "arte-inteira", "nenhuma"] as const;
+export const focusOptions = ["auto", "topo", "centro", "base"] as const;
+
+export type FrameStyle = (typeof frameStyles)[number];
+export type Focus = (typeof focusOptions)[number];
+
+/**
+ * "holo-type": palavras dos efeitos de src/holo/efeitos.ts, como classes de CSS.
+ * Aceita "ouro purpurina", "ouro, purpurina" ou ["ouro", "purpurina"].
+ */
+const holoTypeSchema = z
+  .union([z.string(), z.array(z.string())])
+  .transform((value, ctx) => {
+    const words = (Array.isArray(value) ? value : [value])
+      .flatMap((entry) => entry.split(/[\s,]+/))
+      .map(normalizeHoloWord)
+      .filter(Boolean);
+    const unknown = words.filter((word) => !isHoloKeyword(word));
+    if (unknown.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Efeito holográfico desconhecido: ${unknown.join(", ")}. Disponíveis: ${holoKeywords.join(", ")}.`,
+      });
+      return z.NEVER;
+    }
+    return [...new Set(words)] as HoloKeyword[];
+  });
+
+/** Texto opcional: "" conta como não preenchido. */
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .transform((value) => value || undefined);
+
+const raritySchema = z.object({
+  id: z.string().regex(idPattern),
+  name: z.string().min(1),
+  /** Nome em inglês (opcional; sem ele, usa "name"). */
+  "name-en": optionalText(40),
+  symbol: z.string().min(1),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  holo: z.boolean().default(false),
+  /** Efeito padrão das cartas desta raridade (cada carta pode trocar o seu). */
+  "holo-type": holoTypeSchema.optional(),
+});
+
+const cardSchema = z.object({
+  id: z.string().regex(idPattern, "IDs usam letras minúsculas, números, - e _."),
+  name: z.string().min(1).max(80),
+  rarity: z.string(),
+  /** Arte original (catalog/images). Com moldura, o upload monta a carta final. */
+  image: storagePath,
+  mask: storagePath.optional(),
+  holo: z.boolean().optional(),
+  /** Efeito(s) holográfico(s) desta carta. Ignorado se o holo estiver desligado. */
+  "holo-type": holoTypeSchema.optional(),
+  description: z.string().max(300).optional(),
+  /** Descrição em inglês (opcional; sem ela, usa "description"). */
+  "description-en": optionalText(300),
+  /** Coleção da carta (aparece embaixo do nome). */
+  collection: optionalText(60),
+  /** Quem desenhou a carta (aparece embaixo da descrição). */
+  artist: optionalText(60),
+  sticker: z.string().regex(/^\d{1,20}$/).optional(),
+  active: z.boolean().default(true),
+  /**
+   * borda (padrão: só a borda + a arte preenchendo a carta, sem textos), classica (com nome e
+   * descrição), arte-inteira (textos sobre a arte) ou nenhuma (a imagem já é a carta pronta).
+   */
+  frame: z.enum(frameStyles).default("borda"),
+  /** Qual parte da arte manter ao recortar: centro (padrão), topo, base ou auto (o sharp escolhe). */
+  focus: z.enum(focusOptions).default("centro"),
+});
+
+/**
+ * Álbum: uma coleção menor, com um número fixo de vagas. As cartas dele são as
+ * cartas ativas cujo "collection" é igual ao do álbum, na ordem do catálogo.
+ */
+const albumSchema = z.object({
+  id: z.string().regex(idPattern, "IDs usam letras minúsculas, números, - e _."),
+  /** Nome mostrado (ex.: "Doces de Sonaria"). */
+  title: z.string().trim().min(1).max(80),
+  /** Nome em inglês (opcional; sem ele, usa "title"). */
+  "title-en": optionalText(80),
+  /** Valor do campo "collection" das cartas que entram neste álbum. */
+  collection: z.string().trim().min(1).max(60),
+  /** Número de vagas. Vagas sem carta aparecem como "Em breve". */
+  size: z.number().int().min(1).max(200),
+  description: optionalText(200),
+  /** Descrição em inglês (opcional; sem ela, usa "description"). */
+  "description-en": optionalText(200),
+});
+
+const catalogSchema = z
+  .object({
+    rarities: z.array(raritySchema).min(1),
+    cards: z.array(cardSchema),
+    albums: z.array(albumSchema).default([]),
+  })
+  .superRefine((catalog, ctx) => {
+    const albumIds = new Set<string>();
+    catalog.albums.forEach((album, index) => {
+      if (albumIds.has(album.id)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["albums", index, "id"], message: `ID de álbum repetido: ${album.id}` });
+      }
+      albumIds.add(album.id);
+      const count = catalog.cards.filter((card) => card.active && card.collection === album.collection).length;
+      if (count > album.size) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["albums", index, "size"],
+          message: `O álbum "${album.title}" tem ${album.size} vagas, mas a coleção "${album.collection}" tem ${count} cartas ativas. Aumente "size".`,
+        });
+      }
+    });
+
+    const rarityIds = new Set(catalog.rarities.map((rarity) => rarity.id));
+    const ids = new Set<string>();
+    const names = new Set<string>();
+
+    catalog.cards.forEach((card, index) => {
+      if (!rarityIds.has(card.rarity)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["cards", index, "rarity"],
+          message: `Raridade "${card.rarity}" não existe em "rarities".`,
+        });
+      }
+      if (ids.has(card.id)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cards", index, "id"], message: `ID repetido: ${card.id}` });
+      }
+      if (names.has(card.name.toLowerCase())) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cards", index, "name"], message: `Nome repetido: ${card.name}` });
+      }
+      ids.add(card.id);
+      names.add(card.name.toLowerCase());
+    });
+  });
+
+export type Rarity = z.infer<typeof raritySchema>;
+
+export type Album = z.infer<typeof albumSchema> & {
+  /** Cartas do álbum, na ordem das vagas (ativas, na ordem do catálogo). */
+  cardIds: string[];
+};
+export type RawCard = z.infer<typeof cardSchema>;
+
+export type ParsedCard = Omit<RawCard, "holo" | "holo-type"> & {
+  holo: boolean;
+  /** Palavras do holo-type valendo para a carta. Vazio quando o holo está desligado. */
+  holoType: HoloKeyword[];
+  rarityInfo: Rarity;
+  rarityRank: number;
+  /** Posição no catálogo (#001, #002…). */
+  number: number;
+};
+
+/** Valida o JSON do catálogo e completa cada carta com a raridade e o número. */
+export function parseCatalog(raw: unknown) {
+  const parsed = catalogSchema.safeParse(raw);
+  if (!parsed.success) {
+    const issues = parsed.error.issues
+      .map((issue) => `  • ${issue.path.join(".")}: ${issue.message}`)
+      .join("\n");
+    throw new Error(`catalog/cards.json é inválido:\n${issues}`);
+  }
+
+  const rarities = parsed.data.rarities;
+  const rarityById = new Map(rarities.map((rarity, rank) => [rarity.id, { rarity, rank }]));
+
+  const cards: ParsedCard[] = parsed.data.cards.map(({ "holo-type": cardHoloType, ...card }, index) => {
+    const { rarity, rank } = rarityById.get(card.rarity)!;
+    // "holo": false (na carta, ou na raridade sem a carta dizer o contrário) desliga
+    // o holo inteiro: qualquer "holo-type" é ignorado.
+    const holo = card.holo ?? rarity.holo;
+    const inherited = rarity["holo-type"] ?? defaultHoloType;
+    let holoType: HoloKeyword[] = [];
+    if (holo) {
+      holoType = cardHoloType ?? inherited;
+      // Só modificadores na carta ("intenso"): vale o efeito da raridade, modificado.
+      if (cardHoloType && onlyModifiers(cardHoloType)) holoType = [...new Set([...inherited, ...cardHoloType])];
+    }
+    return {
+      ...card,
+      holo,
+      holoType,
+      rarityInfo: rarity,
+      rarityRank: rank,
+      number: index + 1,
+    };
+  });
+
+  const albums: Album[] = parsed.data.albums.map((album) => ({
+    ...album,
+    cardIds: cards.filter((card) => card.active && card.collection === album.collection).map((card) => card.id),
+  }));
+
+  return { rarities, cards, albums };
+}
+
+/** Arquivo gerado pelo upload: caminhos das cartas montadas (com moldura) no bucket. */
+export type RenderManifest = {
+  cards: Record<string, { image: string; mask: string; hash: string }>;
+};

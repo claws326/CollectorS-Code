@@ -1,0 +1,552 @@
+/* =============================================================================
+   EFEITOS HOLOGRÁFICOS · álbum e Activity
+   =============================================================================
+
+   Cada palavra do "holo-type" (catalog/cards.json) vira uma camada dentro da carta:
+
+       <div class="holo holo--ouro"></div>
+
+   Os nomes são os mesmos de src/holo/efeitos.ts (que gera o GIF do Discord).
+   Ao criar um efeito novo, crie os dois: a entrada em efeitos.ts e a classe aqui.
+
+   Cada efeito tem até duas camadas, ::before e ::after. As duas já recebem a
+   máscara da carta (só brilham onde ela é clara) e se misturam com a arte pelo
+   mix-blend-mode de cada uma.
+
+   Variáveis que você pode usar (mudam com mouse, toque e giroscópio):
+     --px, --py    posição do ponteiro na carta (0% a 100%)
+     --rx, --ry    inclinação da carta (graus)
+     --hyp         distância do ponteiro ao centro (0 no meio, 1 nas bordas)
+
+   Variáveis que cada camada define:
+     --o           opacidade com a carta parada
+     --o-hover     opacidade extra conforme o ponteiro vai para as bordas
+
+   A opacidade final já considera os modificadores (suave, intenso, pulso)
+   e cartas sem máscara (mais fracas).
+   Depois de mudar: npm run build:web e recarregue a página.
+   ========================================================================== */
+
+@property --holo-pulse {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+/* Usada para piscar camadas (purpurina, raios...). */
+@property --tw {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+.card {
+  --holo-strength: 1;
+  --holo-nomask: 1;
+}
+.card.no-mask {
+  --holo-nomask: 0.45;
+}
+
+.holo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.holo::before,
+.holo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  --o: 0;
+  --o-hover: 0;
+  mask-image: var(--mask, linear-gradient(#fff, #fff));
+  mask-mode: luminance;
+  /* Igual ao object-fit: cover da arte, para a máscara cortar no mesmo lugar. */
+  mask-size: cover;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  opacity: calc(
+    (var(--o) + var(--hyp) * var(--o-hover)) * var(--holo-strength) * var(--holo-pulse) * var(--holo-nomask)
+  );
+}
+
+/* Parada, a carta "respira": o ponteiro imaginário passeia sozinho. */
+.card.is-holo:not(.is-active) .holo {
+  animation: holo-drift 7s ease-in-out infinite alternate;
+}
+
+/* ---------------------------------------------------------------- clássicos */
+
+.holo--arco-iris::before {
+  --o: 0.32;
+  --o-hover: 0.38;
+  background: repeating-linear-gradient(
+    115deg,
+    #ff7a7a 0%,
+    #ffd66b 5%,
+    #74ffa6 10%,
+    #6fd6ff 15%,
+    #b07aff 20%,
+    #ff7a7a 25%
+  );
+  background-size: 420% 420%;
+  background-position: var(--px) var(--py);
+  mix-blend-mode: color-dodge;
+  filter: saturate(1.15) brightness(0.78) contrast(1.35);
+}
+.holo--arco-iris::after {
+  --o: 0.35;
+  --o-hover: 0.5;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.7) 49%, transparent 60%);
+  background-size: 260% 260%;
+  background-position: var(--px) var(--py);
+  mix-blend-mode: overlay;
+}
+
+.holo--prisma::before {
+  --o: 0.3;
+  --o-hover: 0.4;
+  background: repeating-conic-gradient(
+    from calc(var(--ry) * 8 + var(--rx) * 4) at var(--px) var(--py),
+    #ff6b6b 0deg,
+    #ffd36b 30deg,
+    #6bff9e 60deg,
+    #6bd8ff 90deg,
+    #a46bff 120deg,
+    #ff6bd5 150deg,
+    #ff6b6b 180deg
+  );
+  mix-blend-mode: color-dodge;
+  filter: brightness(0.72) contrast(1.35) saturate(1.1);
+}
+.holo--prisma::after {
+  --o: 0.3;
+  --o-hover: 0.3;
+  background: repeating-radial-gradient(
+    circle at var(--px) var(--py),
+    transparent 0 7px,
+    rgba(255, 255, 255, 0.45) 8.5px,
+    transparent 11px
+  );
+  mix-blend-mode: overlay;
+}
+
+.holo--purpurina::before {
+  --o: 0.5;
+  --o-hover: 0.4;
+  background:
+    radial-gradient(circle, #fff 0 0.7px, transparent 1.5px),
+    radial-gradient(circle, #fff3c4 0 0.7px, transparent 1.5px),
+    radial-gradient(circle, #d6f0ff 0 0.8px, transparent 1.7px);
+  background-size:
+    11px 13px,
+    17px 19px,
+    23px 29px;
+  background-position:
+    calc(var(--px) * 0.3) calc(var(--py) * 0.3),
+    calc(var(--px) * -0.5) calc(var(--py) * 0.4),
+    calc(var(--px) * 0.6) calc(var(--py) * -0.3);
+  mix-blend-mode: color-dodge;
+}
+.holo--purpurina::after {
+  --o: calc(0.8 * var(--tw));
+  --o-hover: 0.2;
+  background:
+    radial-gradient(circle, #fff 0 1px, rgba(255, 255, 255, 0.4) 1.6px, transparent 3px),
+    radial-gradient(circle, #fff6d6 0 1px, rgba(255, 246, 214, 0.35) 1.8px, transparent 3.2px);
+  background-size:
+    37px 41px,
+    53px 47px;
+  background-position:
+    7px 11px,
+    29px 3px;
+  mix-blend-mode: screen;
+  animation: holo-twinkle 1.6s ease-in-out infinite;
+}
+
+.holo--cristal::before {
+  --o: 0.24;
+  --o-hover: 0.35;
+  background:
+    repeating-conic-gradient(
+      from calc(var(--ry) * 6) at 30% 28%,
+      transparent 0deg 11deg,
+      rgba(190, 235, 255, 0.85) 11deg 12deg,
+      rgba(255, 205, 250, 0.45) 12deg 24deg
+    ),
+    repeating-conic-gradient(
+      from calc(var(--rx) * -6) at 72% 70%,
+      transparent 0deg 13deg,
+      rgba(255, 250, 210, 0.8) 13deg 14deg,
+      rgba(185, 255, 230, 0.4) 14deg 27deg
+    );
+  mix-blend-mode: color-dodge;
+  filter: brightness(0.85);
+}
+.holo--cristal::after {
+  --o: 0.3;
+  --o-hover: 0.35;
+  background:
+    repeating-linear-gradient(60deg, transparent 0 34px, rgba(255, 255, 255, 0.55) 34px 35px),
+    repeating-linear-gradient(-60deg, transparent 0 34px, rgba(255, 255, 255, 0.55) 34px 35px),
+    radial-gradient(farthest-corner circle at var(--px) var(--py), rgba(255, 255, 255, 0.6), transparent 55%);
+  mix-blend-mode: overlay;
+}
+
+/* ---------------------------------------------------------------- metálicos */
+/* ::before pinta a cor do metal (mantendo a luz e a sombra da arte); ::after é o reflexo. */
+
+.holo--ouro::before {
+  --o: 0.55;
+  --o-hover: 0.15;
+  background: linear-gradient(
+    115deg,
+    #8a5a12 0%,
+    #e8b84a 20%,
+    #fff0b8 28%,
+    #c08a24 40%,
+    #f5cf6a 55%,
+    #9a6a18 72%,
+    #e9b949 88%,
+    #8a5a12 100%
+  );
+  background-size: 300% 300%;
+  background-position: var(--px) var(--py);
+  mix-blend-mode: color;
+}
+.holo--ouro::after {
+  --o: 0.4;
+  --o-hover: 0.45;
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(255, 238, 180, 0.95) 49%,
+    rgba(255, 250, 230, 1) 50%,
+    rgba(255, 238, 180, 0.95) 51%,
+    transparent 62%
+  );
+  background-size: 250% 250%;
+  background-position: var(--px) var(--py);
+  mix-blend-mode: overlay;
+}
+
+.holo--prata::before {
+  --o: 0.6;
+  --o-hover: 0.15;
+  background: linear-gradient(115deg, #c9d2e0, #f4f7fb 30%, #8f99aa 50%, #eef2f8 70%, #a3adbd);
+  background-size: 300% 300%;
+  background-position: var(--px) var(--py);
+  mix-blend-mode: color;
+}
+.holo--prata::after {
+  --o: 0.4;
+  --o-hover: 0.45;
+  background:
+    linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 1) 50%, transparent 58%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.1) 0 1px, transparent 1px 3px);
+  background-size:
+    250% 250%,
+    auto;
+  background-position:
+    var(--px) var(--py),
+    0 0;
+  mix-blend-mode: overlay;
+}
+
+.holo--ouro-rose::before {
+  --o: 0.5;
+  --o-hover: 0.15;
+  background: linear-gradient(115deg, #a0565c, #f2b8b0 25%, #fff0ea 32%, #c97f7a 48%, #f5c9c0 65%, #a0565c);
+  background-size: 300% 300%;
+  background-position: var(--px) var(--py);
+  mix-blend-mode: color;
+}
+.holo--ouro-rose::after {
+  --o: 0.35;
+  --o-hover: 0.45;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 227, 220, 0.95) 50%, transparent 62%);
+  background-size: 250% 250%;
+  background-position: var(--px) var(--py);
+  mix-blend-mode: overlay;
+}
+
+/* ---------------------------------------------------------------- temáticos */
+
+.holo--galaxia::before {
+  --o: 0.5;
+  --o-hover: 0.25;
+  background:
+    radial-gradient(ellipse 45% 35% at 28% 30%, rgba(124, 58, 255, 0.95), transparent 70%),
+    radial-gradient(ellipse 40% 30% at 72% 62%, rgba(255, 80, 200, 0.8), transparent 70%),
+    radial-gradient(ellipse 50% 35% at 45% 85%, rgba(70, 190, 255, 0.75), transparent 70%),
+    linear-gradient(160deg, #140a35, #2a0f5c);
+  background-size: 170% 170%;
+  background-position: var(--px) var(--py);
+  mix-blend-mode: hard-light;
+}
+.holo--brasa::before {
+  --o: 0.55;
+  --o-hover: 0.25;
+  background:
+    radial-gradient(circle at var(--px) var(--py), rgba(255, 170, 60, 0.7), transparent 50%),
+    linear-gradient(0deg, rgba(255, 70, 20, 0.9) 0%, rgba(255, 140, 30, 0.55) 35%, rgba(255, 200, 80, 0.15) 65%, transparent 85%);
+  mix-blend-mode: overlay;
+}
+.holo--brasa::after {
+  --o: 0.85;
+  --o-hover: 0.1;
+  background:
+    radial-gradient(circle, #ffd27a 0 1px, rgba(255, 120, 40, 0.6) 1.8px, transparent 3px),
+    radial-gradient(circle, #ff9a4a 0 0.8px, rgba(255, 90, 30, 0.5) 1.5px, transparent 2.6px);
+  background-size:
+    23px 40px,
+    31px 60px;
+  mix-blend-mode: screen;
+  animation: holo-rise 3.2s linear infinite;
+}
+
+.holo--gelo::before {
+  --o: 0.32;
+  --o-hover: 0.25;
+  background: linear-gradient(
+    160deg,
+    rgba(225, 250, 255, 0.95),
+    rgba(120, 205, 255, 0.6) 35%,
+    rgba(255, 255, 255, 0.9) 55%,
+    rgba(110, 180, 255, 0.55) 80%
+  );
+  background-size: 250% 250%;
+  background-position: var(--px) var(--py);
+  mix-blend-mode: screen;
+}
+.holo--gelo::after {
+  --o: 0.4;
+  --o-hover: 0.3;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 18px, rgba(255, 255, 255, 0.5) 18px 19px),
+    repeating-linear-gradient(60deg, transparent 0 18px, rgba(255, 255, 255, 0.5) 18px 19px),
+    repeating-linear-gradient(-60deg, transparent 0 18px, rgba(255, 255, 255, 0.5) 18px 19px);
+  mix-blend-mode: overlay;
+}
+
+.holo--agua::before {
+  --o: 0.38;
+  --o-hover: 0.3;
+  background:
+    repeating-radial-gradient(
+      ellipse 120% 80% at var(--px) var(--py),
+      transparent 0 9px,
+      rgba(170, 250, 255, 0.65) 11px,
+      transparent 14px
+    ),
+    repeating-radial-gradient(
+      ellipse 90% 120% at calc(100% - var(--px)) calc(100% - var(--py)),
+      transparent 0 12px,
+      rgba(120, 225, 255, 0.55) 14px,
+      transparent 18px
+    );
+  mix-blend-mode: screen;
+  filter: blur(0.6px);
+}
+.holo--agua::after {
+  --o: 0.4;
+  --o-hover: 0.1;
+  background: linear-gradient(180deg, rgba(0, 190, 210, 0.75), rgba(0, 90, 170, 0.75));
+  mix-blend-mode: soft-light;
+}
+
+.holo--eletrico::before {
+  --o: 0.28;
+  --o-hover: 0.35;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 240, 80, 0.85) 40%,
+    rgba(90, 230, 255, 0.85) 55%,
+    transparent 75%
+  );
+  background-size: 260% 260%;
+  background-position: var(--px) var(--py);
+  mix-blend-mode: color-dodge;
+}
+.holo--eletrico::after {
+  --o: calc(0.95 * var(--tw));
+  --o-hover: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='g'%3E%3CfeGaussianBlur stdDeviation='1.6'/%3E%3C/filter%3E%3C/defs%3E%3Cg fill='none' stroke-linejoin='round' stroke-linecap='round'%3E%3Cg stroke='%235fe0ff' stroke-width='3' filter='url(%23g)'%3E%3Cpath d='M28 0 L22 18 L31 24 L19 46 L27 51 L15 78'/%3E%3Cpath d='M76 34 L69 50 L78 55 L65 79 L73 84 L61 112'/%3E%3C/g%3E%3Cg stroke='%23fffbd0' stroke-width='0.9'%3E%3Cpath d='M28 0 L22 18 L31 24 L19 46 L27 51 L15 78'/%3E%3Cpath d='M76 34 L69 50 L78 55 L65 79 L73 84 L61 112'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+  mix-blend-mode: screen;
+  animation: holo-flash 3.2s linear infinite;
+}
+
+.holo--natureza::before {
+  --o: 0.45;
+  --o-hover: 0.15;
+  background: linear-gradient(170deg, rgba(150, 230, 110, 0.85), rgba(40, 140, 70, 0.85));
+  mix-blend-mode: soft-light;
+}
+.holo--natureza::after {
+  --o: 0.4;
+  --o-hover: 0.25;
+  background:
+    radial-gradient(circle at 20% 25%, rgba(230, 255, 170, 0.9), transparent 9%),
+    radial-gradient(circle at 65% 18%, rgba(230, 255, 170, 0.8), transparent 7%),
+    radial-gradient(circle at 40% 55%, rgba(220, 255, 160, 0.85), transparent 10%),
+    radial-gradient(circle at 80% 60%, rgba(230, 255, 170, 0.7), transparent 8%),
+    radial-gradient(circle at 30% 85%, rgba(220, 255, 160, 0.8), transparent 9%);
+  background-size: 130% 130%;
+  background-position: var(--px) var(--py);
+  mix-blend-mode: screen;
+  filter: blur(2px);
+}
+
+.holo--sombra::before {
+  --o: 0.55;
+  --o-hover: 0.1;
+  background: radial-gradient(circle at var(--px) var(--py), transparent 0 18%, rgba(25, 5, 45, 0.95) 70%);
+  mix-blend-mode: multiply;
+}
+.holo--sombra::after {
+  --o: 0.38;
+  --o-hover: 0.2;
+  background:
+    radial-gradient(ellipse 50% 30% at 30% 70%, rgba(140, 60, 220, 0.8), transparent 70%),
+    radial-gradient(ellipse 40% 30% at 75% 35%, rgba(190, 110, 255, 0.6), transparent 70%);
+  background-size: 160% 160%;
+  background-position: var(--px) var(--py);
+  mix-blend-mode: screen;
+}
+
+/* ---------------------------------------------------------------- estilizados */
+
+.holo--glitch::before {
+  --o: 0.55;
+  --o-hover: 0.1;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.55) 0 1px, transparent 1px 3px),
+    linear-gradient(90deg, rgba(255, 0, 90, 0.35), transparent 12% 88%, rgba(0, 255, 230, 0.35));
+  mix-blend-mode: multiply;
+}
+.holo--glitch::after {
+  --o: calc(0.9 * var(--tw));
+  --o-hover: 0;
+  background: linear-gradient(
+    transparent 0 22%,
+    rgba(255, 0, 110, 0.75) 22% 23.5%,
+    transparent 23.5% 57%,
+    rgba(0, 255, 230, 0.7) 57% 58%,
+    transparent 58% 81%,
+    rgba(255, 255, 255, 0.6) 81% 81.6%,
+    transparent 81.6%
+  );
+  mix-blend-mode: screen;
+  animation: holo-glitch 2.4s steps(1, end) infinite;
+}
+
+.holo--aquarela::before {
+  --o: 0.35;
+  --o-hover: 0.15;
+  background:
+    radial-gradient(ellipse 40% 30% at 25% 30%, #ff8fb1, transparent 70%),
+    radial-gradient(ellipse 35% 35% at 70% 25%, #8fd3ff, transparent 70%),
+    radial-gradient(ellipse 45% 30% at 60% 65%, #b6ff8f, transparent 70%),
+    radial-gradient(ellipse 40% 35% at 25% 80%, #ffd88f, transparent 70%),
+    radial-gradient(ellipse 30% 30% at 85% 85%, #c79bff, transparent 70%);
+  background-size: 140% 140%;
+  background-position: var(--px) var(--py);
+  mix-blend-mode: color;
+  animation: holo-hue 14s linear infinite;
+}
+
+/* ---------------------------------------------------------------- modificadores */
+/* suave e intenso chegam prontos em --holo-strength (calculado no servidor). */
+
+.card.holo-mod--pulso {
+  animation: holo-pulse 2.6s ease-in-out infinite alternate;
+}
+
+/* ---------------------------------------------------------------- animações */
+
+@keyframes holo-drift {
+  from {
+    --px: 15%;
+    --py: 20%;
+  }
+  to {
+    --px: 85%;
+    --py: 80%;
+  }
+}
+@keyframes holo-pulse {
+  from {
+    --holo-pulse: 0.3;
+  }
+  to {
+    --holo-pulse: 1;
+  }
+}
+@keyframes holo-twinkle {
+  0%,
+  100% {
+    --tw: 0.15;
+  }
+  50% {
+    --tw: 1;
+  }
+}
+@keyframes holo-flash {
+  0%,
+  14%,
+  100% {
+    --tw: 0;
+  }
+  3% {
+    --tw: 1;
+  }
+  6% {
+    --tw: 0.25;
+  }
+  9% {
+    --tw: 0.85;
+  }
+}
+@keyframes holo-rise {
+  from {
+    background-position:
+      0 0,
+      13px 0;
+  }
+  to {
+    background-position:
+      0 -120px,
+      13px -180px;
+  }
+}
+@keyframes holo-glitch {
+  0%,
+  12%,
+  60%,
+  100% {
+    --tw: 0;
+    transform: none;
+  }
+  8% {
+    --tw: 1;
+    transform: translateX(3px);
+    background-position: 0 0;
+  }
+  10% {
+    --tw: 1;
+    transform: translateX(-4px);
+    background-position: 0 37px;
+  }
+  57% {
+    --tw: 0.8;
+    transform: translateX(2px);
+    background-position: 0 -61px;
+  }
+}
+@keyframes holo-hue {
+  to {
+    filter: hue-rotate(360deg);
+  }
+}

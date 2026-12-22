@@ -1,0 +1,613 @@
+import { randomBytes } from "node:crypto";
+import { readFile, stat } from "node:fs/promises";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { extname, join, normalize, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Client } from "discord.js";
+import { env } from "../env.js";
+import { resolveHolo } from "../holo/efeitos.js";
+import { AlbumError, getSavedAlbums, saveAlbum } from "../services/albums.js";
+import { backgroundPresets } from "../services/backgrounds.js";
+import { albumOfCard, catalog } from "../services/catalog.js";
+import {
+  cardsPerPack,
+  getCollection,
+  getPackStatus,
+  openDailyPack,
+  PackError,
+  type PackOwner,
+} from "../services/collection.js";
+import { FavoriteError, getFavoriteCounts, getUserFavorites, toggleFavorite } from "../services/favorites.js";
+import { getProfileSettings, getStoredName, ProfileError, searchPlayers, updateProfile } from "../services/profile.js";
+import { fetchStorageFile } from "../services/supabase.js";
+import { avatarUrl, discordAvatarSource, exchangeCode, userFromToken, type DiscordUser } from "./auth.js";
+import { isValidMediaLink, signedMediaUrl } from "./links.js";
+import { isAiBot, protectionHeaders, robotsTxt, tdmRep } from "./protecao.js";
+
+export const botName = "Sonaria Collector";
+
+const webDist = fileURLToPath(new URL("../../web/dist/", import.meta.url));
+
+const mimeTypes: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+// Só arquivos citados no catálogo podem ser servidos pelo proxy de imagens.
+const allowedMedia = new Set(
+  catalog.cards.flatMap((card) => [card.imagePath, card.maskPath].filter((path): path is string => Boolean(path))),
+);
+
+/** Texto nos dois idiomas; a resposta usa o idioma pedido pela página (cabeçalho X-Sonaria-Lang). */
+type Text = { pt: string; en: string };
+const tx = (pt: string, en: string): Text => ({ pt, en });
+type Lang = keyof Text;
+
+function langOf(req: IncomingMessage): Lang {
+  const header = req.headers["x-sonaria-lang"] ?? req.headers["accept-language"];
+  const value = (Array.isArray(header) ? header[0] : header) ?? "";
+  return value.toLowerCase().startsWith("en") ? "en" : "pt";
+}
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly text: Text,
+  ) {
+    super(text.pt);
+  }
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  });
+  res.end(JSON.stringify(body));
+}
+
+async function readJson(req: IncomingMessage, limit = 8 * 1024): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > limit) throw new HttpError(413, tx("Corpo da requisição muito grande.", "Request body too large."));
+    chunks.push(chunk as Buffer);
+  }
+  if (!size) return {};
+  try {
+    const parsed = JSON.parse(Buffer.concat(chunks).toString("utf-8"));
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    throw new HttpError(400, tx("JSON inválido.", "Invalid JSON."));
+  }
+}
+
+// Limite simples por IP/usuário para rotas sensíveis.
+const hits = new Map<string, { count: number; resetAt: number }>();
+function rateLimit(key: string, max: number, windowMs = 60_000) {
+  const now = Date.now();
+  const entry = hits.get(key);
+  if (!entry || entry.resetAt < now) {
+    if (hits.size > 10_000) hits.clear();
+    hits.set(key, { count: 1, resetAt: now + windowMs });
+    return;
+  }
+  entry.count++;
+  if (entry.count > max) throw new HttpError(429, tx("Muitas requisições. Aguarde um pouco.", "Too many requests. Please wait a moment."));
+}
+
+function clientIp(req: IncomingMessage) {
+  const forwarded = req.headers["x-forwarded-for"];
+  const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(",")[0]?.trim();
+  return first || req.socket.remoteAddress || "desconhecido";
+}
+
+async function requireUser(req: IncomingMessage): Promise<DiscordUser> {
+  const header = req.headers.authorization ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  const user = token ? await userFromToken(token) : null;
+  if (!user) throw new HttpError(401, tx("Sessão expirada. Entre novamente.", "Session expired. Please sign in again."));
+  return user;
+}
+
+function parseCookies(req: IncomingMessage) {
+  return Object.fromEntries(
+    (req.headers.cookie ?? "")
+      .split(";")
+      .map((part) => part.trim().split("="))
+      .filter(([key, value]) => key && value)
+      .map(([key, value]) => [key!, decodeURIComponent(value!)]),
+  );
+}
+
+/** Efeitos holográficos já resolvidos: a página só adiciona as classes .holo--<efeito>. */
+function holoFields(card: (typeof catalog.cards)[number]) {
+  if (!card.holo) return { holoEffects: [], holoStrength: 1, holoPulse: false };
+  const holo = resolveHolo(card.holoType);
+  return {
+    holoEffects: holo.effects,
+    holoStrength: holo.strength,
+    holoPulse: holo.pulse !== null,
+  };
+}
+
+/** Carta completa, com links temporários das imagens. Só para quem pode ver a carta. */
+function publicCard(card: (typeof catalog.cards)[number]) {
+  return {
+    id: card.id,
+    name: card.name,
+    rarity: card.rarity,
+    description: card.description ?? null,
+    descriptionEn: card["description-en"] ?? null,
+    collection: card.collection ?? null,
+    artist: card.artist ?? null,
+    /** Álbum do qual a carta faz parte (botão "Ver álbum"). */
+    album: albumOfCard(card.id)?.id ?? null,
+    holo: card.holo,
+    ...holoFields(card),
+    image: signedMediaUrl(card.imagePath),
+    mask: card.maskPath ? signedMediaUrl(card.maskPath) : null,
+  };
+}
+
+/** Carta que a pessoa ainda não tem: só o necessário para mostrar a vaga, sem nome, textos nem imagem. */
+function lockedCard(card: (typeof catalog.cards)[number]) {
+  return {
+    id: card.id,
+    name: "",
+    rarity: card.rarity,
+    description: null,
+    descriptionEn: null,
+    collection: card.collection ?? null,
+    artist: null,
+    album: albumOfCard(card.id)?.id ?? null,
+    holo: false,
+    holoEffects: [],
+    holoStrength: 1,
+    holoPulse: false,
+    image: null,
+    mask: null,
+  };
+}
+
+let discordClient: Client | null = null;
+
+/**
+ * Dono do pacote aberto pelo inventory. Na Activity, a página manda o guildId; o servidor só
+ * aceita se o bot estiver nesse servidor e a pessoa for membro dele (e pega o apelido lá).
+ */
+async function packOwnerFrom(user: DiscordUser, guildId: unknown): Promise<PackOwner> {
+  const owner: PackOwner = {
+    id: user.id,
+    userName: user.username,
+    displayName: user.global_name ?? user.username,
+    guildId: null,
+    guildName: null,
+  };
+  if (typeof guildId !== "string" || !/^\d{1,20}$/.test(guildId)) return owner;
+
+  const guild = discordClient?.guilds.cache.get(guildId);
+  const member = await guild?.members.fetch(user.id).catch(() => null);
+  if (!guild || !member) return owner;
+  return { ...owner, displayName: member.displayName, guildId: guild.id, guildName: guild.name };
+}
+
+/** Foto do Discord de qualquer pessoa (pelo bot), como caminho do proxy /avatar/. */
+async function avatarOf(userId: string) {
+  const fetched = await discordClient?.users.fetch(userId).catch(() => null);
+  return avatarUrl({
+    id: userId,
+    username: fetched?.username ?? "",
+    global_name: fetched?.globalName ?? null,
+    avatar: fetched?.avatar ?? null,
+  });
+}
+
+/** Perfil de alguém, como os outros veem. */
+async function publicProfile(userId: string, viewer: DiscordUser) {
+  const isMe = userId === viewer.id;
+  const [stored, collection, profile, albums] = await Promise.all([
+    isMe ? null : getStoredName(userId),
+    getCollection(userId),
+    getProfileSettings(userId),
+    getSavedAlbums(userId),
+  ]);
+  if (!isMe && !stored && !collection.length) throw new HttpError(404, tx("Essa pessoa ainda não tem perfil.", "This person doesn't have a profile yet."));
+
+  return {
+    user: isMe
+      ? { id: viewer.id, name: viewer.global_name ?? viewer.username, username: viewer.username, avatar: avatarUrl(viewer) }
+      : {
+          id: userId,
+          name: stored?.display_name ?? stored?.user_name ?? "Jogador",
+          username: stored?.user_name ?? null,
+          avatar: await avatarOf(userId),
+        },
+    isMe,
+    profile,
+    collection: collection.map((entry) => ({ id: entry.card.id, quantity: entry.quantity })),
+    // As cartas dessa pessoa, para o mostruário e os álbuns dela aparecerem para quem visita.
+    cards: collection.filter((entry) => entry.card.active).map((entry) => publicCard(entry.card)),
+    albums,
+  };
+}
+
+function packErrorMessage(error: PackError): Text {
+  switch (error.code) {
+    case "PACK_ALREADY_OPENED":
+      return tx("Você já abriu o pacote de hoje.", "You've already opened today's pack.");
+    case "NOT_ENOUGH_NEW_CARDS":
+      return tx(
+        `O catálogo ainda não tem ${cardsPerPack} cartas ativas. O pacote não foi consumido.`,
+        `The catalog doesn't have ${cardsPerPack} active cards yet. The pack was not used.`,
+      );
+    default:
+      return tx("Não consegui abrir o pacote.", "Couldn't open the pack.");
+  }
+}
+
+async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
+  const route = `${req.method} ${url.pathname}`;
+  const lang = langOf(req);
+
+  switch (route) {
+    case "GET /api/health":
+      return sendJson(res, 200, { ok: true });
+
+    case "GET /api/config":
+      return sendJson(res, 200, {
+        name: botName,
+        clientId: env.DISCORD_CLIENT_ID,
+        webLogin: Boolean(env.PUBLIC_URL),
+      });
+
+    case "GET /api/catalog": {
+      // Exige login: cada pessoa só recebe nome e imagem das cartas que tem.
+      const user = await requireUser(req);
+      const owned = new Set((await getCollection(user.id)).map((entry) => entry.card.id));
+      return sendJson(res, 200, {
+        cardsPerPack,
+        rarities: catalog.rarities.map(({ id, name, "name-en": nameEn, symbol, color, holo }) => ({ id, name, nameEn: nameEn ?? null, symbol, color, holo })),
+        cards: catalog.cards.filter((card) => card.active).map((card) => (owned.has(card.id) ? publicCard(card) : lockedCard(card))),
+        albums: catalog.albums.map(({ id, title, description, size, cardIds, ...album }) => ({
+          id,
+          title,
+          titleEn: album["title-en"] ?? null,
+          description: description ?? null,
+          descriptionEn: album["description-en"] ?? null,
+          size,
+          cards: cardIds,
+        })),
+        backgrounds: backgroundPresets.map(({ id, name, nameEn }) => ({ id, name, nameEn })),
+      });
+    }
+
+    case "POST /api/token": {
+      // Usado pela Activity: o SDK do Discord entrega um "code" e o servidor troca pelo token.
+      rateLimit(`token:${clientIp(req)}`, 20);
+      const { code } = await readJson(req);
+      if (typeof code !== "string" || !code || code.length > 200) {
+        throw new HttpError(400, tx("Código ausente.", "Missing code."));
+      }
+      const token = await exchangeCode(code);
+      return sendJson(res, 200, { access_token: token.access_token, expires_in: token.expires_in });
+    }
+
+    case "GET /api/me": {
+      const user = await requireUser(req);
+      const [collection, pack, favorites, favoriteCounts, profile] = await Promise.all([
+        getCollection(user.id),
+        getPackStatus(user.id),
+        getUserFavorites(user.id),
+        getFavoriteCounts(),
+        getProfileSettings(user.id),
+      ]);
+      return sendJson(res, 200, {
+        user: {
+          id: user.id,
+          name: user.global_name ?? user.username,
+          username: user.username,
+          avatar: avatarUrl(user),
+        },
+        collection: collection.map((entry) => ({ id: entry.card.id, quantity: entry.quantity, obtainedAt: entry.obtainedAt })),
+        pack,
+        favorites,
+        favoriteCounts: Object.fromEntries(favoriteCounts),
+        profile,
+      });
+    }
+
+    case "PUT /api/profile": {
+      // Banner, foto e mostruário de quem está logado (só os campos enviados).
+      const user = await requireUser(req);
+      rateLimit(`profile:${user.id}`, 30);
+      const body = await readJson(req);
+      try {
+        return sendJson(res, 200, { profile: await updateProfile(user.id, body) });
+      } catch (error) {
+        if (error instanceof ProfileError) {
+          const message = (
+            error.code === "CARD_NOT_OWNED"
+              ? tx("Você só pode mostrar cartas que tem.", "You can only show cards you own.")
+              : tx("Escolha inválida.", "Invalid choice.")
+          )[lang];
+          return sendJson(res, 400, { error: error.code, message });
+        }
+        throw error;
+      }
+    }
+
+    case "GET /api/players": {
+      // Busca de pessoas pelo nome, para ver o perfil delas.
+      const user = await requireUser(req);
+      rateLimit(`players:${user.id}`, 40);
+      const players = await searchPlayers(url.searchParams.get("q") ?? "");
+      return sendJson(res, 200, {
+        players: await Promise.all(players.map(async (player) => ({ ...player, avatar: await avatarOf(player.id) }))),
+      });
+    }
+
+    case "POST /api/favorites": {
+      // Marca/desmarca uma carta nos favoritos de quem está logado.
+      const user = await requireUser(req);
+      rateLimit(`favorite:${user.id}`, 60);
+      const { cardId } = await readJson(req);
+      if (typeof cardId !== "string") throw new HttpError(400, tx("Carta inválida.", "Invalid card."));
+      try {
+        return sendJson(res, 200, await toggleFavorite(user.id, cardId));
+      } catch (error) {
+        if (error instanceof FavoriteError) {
+          const message = (
+            error.code === "CARD_NOT_OWNED"
+              ? tx("Você só pode favoritar cartas que tem.", "You can only favorite cards you own.")
+              : tx("Carta inválida.", "Invalid card.")
+          )[lang];
+          return sendJson(res, 409, { error: error.code, message });
+        }
+        throw error;
+      }
+    }
+
+    case "POST /api/pack": {
+      const user = await requireUser(req);
+      rateLimit(`pack:${user.id}`, 6);
+      const { guildId } = await readJson(req);
+      try {
+        const opened = await openDailyPack(await packOwnerFrom(user, guildId));
+        const pack = await getPackStatus(user.id);
+        return sendJson(res, 200, {
+          cards: opened.map((entry) => ({ id: entry.card.id, quantity: entry.quantity, card: publicCard(entry.card) })),
+          pack,
+        });
+      } catch (error) {
+        if (error instanceof PackError) {
+          return sendJson(res, 409, { error: error.code, message: packErrorMessage(error)[lang] });
+        }
+        throw error;
+      }
+    }
+  }
+
+  // GET /api/profile/<id ou "me">: perfil público (banner, foto, mostruário e álbuns).
+  const profileRoute = /^\/api\/profile\/(me|\d{1,20})$/.exec(url.pathname);
+  if (profileRoute && req.method === "GET") {
+    const viewer = await requireUser(req);
+    rateLimit(`profile-view:${viewer.id}`, 60);
+    const userId = profileRoute[1] === "me" ? viewer.id : profileRoute[1]!;
+    return sendJson(res, 200, await publicProfile(userId, viewer));
+  }
+
+  // PUT /api/albums/<id>: salva a arrumação ({ layout }, null = automática) e/ou o fundo ({ background }).
+  const albumRoute = /^\/api\/albums\/([a-z0-9][a-z0-9_-]{0,63})$/.exec(url.pathname);
+  if (albumRoute && req.method === "PUT") {
+    const user = await requireUser(req);
+    rateLimit(`album:${user.id}`, 30);
+    const body = await readJson(req, 64 * 1024);
+    try {
+      return sendJson(res, 200, await saveAlbum(user.id, albumRoute[1]!, body));
+    } catch (error) {
+      if (error instanceof AlbumError) {
+        const message = (
+          error.code === "ALBUM_NOT_FOUND"
+            ? tx("Álbum não encontrado.", "Album not found.")
+            : tx("Arrumação ou fundo inválido.", "Invalid arrangement or background.")
+        )[lang];
+        return sendJson(res, error.code === "ALBUM_NOT_FOUND" ? 404 : 400, { error: error.code, message });
+      }
+      throw error;
+    }
+  }
+
+  throw new HttpError(404, tx("Rota não encontrada.", "Route not found."));
+}
+
+async function handleMedia(res: ServerResponse, url: URL) {
+  const path = decodeURIComponent(url.pathname.slice("/media/".length));
+  // Sem um link temporário válido, a resposta é a mesma para qualquer caminho.
+  if (!isValidMediaLink(path, url.searchParams)) {
+    throw new HttpError(403, tx("Link da imagem inválido ou vencido.", "Invalid or expired image link."));
+  }
+  if (!allowedMedia.has(path)) throw new HttpError(404, tx("Imagem não encontrada.", "Image not found."));
+
+  const file = await fetchStorageFile(path);
+  res.writeHead(200, {
+    "Content-Type": file.contentType,
+    // "private": só o navegador de quem está vendo guarda a imagem; o Cloudflare e outros
+    // intermediários não guardam cópia das artes.
+    "Cache-Control": "private, max-age=3600",
+  });
+  res.end(file.body);
+}
+
+async function handleAvatar(res: ServerResponse, url: URL) {
+  const source = discordAvatarSource(url.pathname);
+  if (!source) throw new HttpError(404, tx("Avatar não encontrado.", "Avatar not found."));
+
+  const response = await fetch(source);
+  if (!response.ok) throw new HttpError(404, tx("Avatar não encontrado.", "Avatar not found."));
+  res.writeHead(200, {
+    "Content-Type": response.headers.get("content-type") ?? "image/png",
+    "Cache-Control": "public, max-age=86400",
+  });
+  res.end(Buffer.from(await response.arrayBuffer()));
+}
+
+// Login fora do Discord (navegador comum). Só funciona com PUBLIC_URL definido
+// e com {PUBLIC_URL}/auth/callback cadastrado nos Redirects do OAuth2.
+function redirectUri() {
+  return `${env.PUBLIC_URL!.replace(/\/+$/, "")}/auth/callback`;
+}
+
+async function handleAuth(req: IncomingMessage, res: ServerResponse, url: URL) {
+  if (!env.PUBLIC_URL) throw new HttpError(404, tx("Login web desativado: defina PUBLIC_URL.", "Web login disabled: set PUBLIC_URL."));
+  const secure = env.PUBLIC_URL.startsWith("https://") ? "; Secure" : "";
+
+  if (url.pathname === "/auth/login") {
+    rateLimit(`login:${clientIp(req)}`, 20);
+    const state = randomBytes(16).toString("hex");
+    const authorize = new URL("https://discord.com/oauth2/authorize");
+    authorize.search = new URLSearchParams({
+      client_id: env.DISCORD_CLIENT_ID,
+      response_type: "code",
+      redirect_uri: redirectUri(),
+      scope: "identify",
+      state,
+      prompt: "none",
+    }).toString();
+
+    res.writeHead(302, {
+      Location: authorize.toString(),
+      "Set-Cookie": `sc_state=${state}; HttpOnly; SameSite=Lax; Path=/auth; Max-Age=600${secure}`,
+    });
+    return res.end();
+  }
+
+  if (url.pathname === "/auth/callback") {
+    const code = url.searchParams.get("code");
+    const state = url.searchParams.get("state");
+    const expected = parseCookies(req).sc_state;
+    if (!code || !state || !expected || state !== expected) {
+      throw new HttpError(400, tx("Login inválido ou expirado. Tente entrar de novo.", "Invalid or expired sign-in. Please try again."));
+    }
+
+    const token = await exchangeCode(code, redirectUri());
+    const fragment = new URLSearchParams({
+      access_token: token.access_token,
+      expires_in: String(token.expires_in),
+    });
+    res.writeHead(302, {
+      Location: `/#${fragment}`,
+      "Set-Cookie": `sc_state=; HttpOnly; SameSite=Lax; Path=/auth; Max-Age=0${secure}`,
+    });
+    return res.end();
+  }
+
+  throw new HttpError(404, tx("Rota não encontrada.", "Route not found."));
+}
+
+async function serveStatic(res: ServerResponse, url: URL) {
+  const relative = normalize(decodeURIComponent(url.pathname)).replace(/^[/\\]+/, "");
+  let file = join(webDist, relative);
+  if (!file.startsWith(webDist.endsWith(sep) ? webDist : webDist + sep) && file !== webDist) {
+    throw new HttpError(404, tx("Arquivo não encontrado.", "File not found."));
+  }
+
+  let info = await stat(file).catch(() => null);
+  if (!info?.isFile()) {
+    // SPA: qualquer rota sem extensão cai no index.html.
+    if (extname(relative)) throw new HttpError(404, tx("Arquivo não encontrado.", "File not found."));
+    file = join(webDist, "index.html");
+    info = await stat(file).catch(() => null);
+    if (!info?.isFile()) {
+      throw new HttpError(503, tx("A página ainda não foi gerada. Rode: npm run build:web", "The page hasn't been built yet. Run: npm run build:web"));
+    }
+  }
+
+  const isAsset = relative.startsWith("assets" + sep) || relative.startsWith("assets/");
+  res.writeHead(200, {
+    "Content-Type": mimeTypes[extname(file).toLowerCase()] ?? "application/octet-stream",
+    "Cache-Control": isAsset ? "public, max-age=31536000, immutable" : "no-cache",
+  });
+  res.end(await readFile(file));
+}
+
+async function handle(req: IncomingMessage, res: ServerResponse) {
+  const url = new URL(req.url ?? "/", "http://localhost");
+
+  // Dentro do Discord, as requisições podem chegar com o prefixo /.proxy.
+  if (url.pathname.startsWith("/.proxy/")) {
+    url.pathname = url.pathname.slice("/.proxy".length);
+  }
+
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  // Proteção das artes (src/web/protecao.ts): "não use para IA" em todas as respostas.
+  for (const [name, value] of Object.entries(protectionHeaders)) res.setHeader(name, value);
+
+  // Os avisos ficam abertos a todos, inclusive aos robôs de IA, para eles lerem a proibição.
+  if (url.pathname === "/robots.txt") {
+    res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" });
+    return res.end(robotsTxt);
+  }
+  if (url.pathname === "/.well-known/tdmrep.json") {
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=3600" });
+    return res.end(tdmRep);
+  }
+
+  // Robôs de IA conhecidos não acessam nada: nem a página, nem a API, nem as imagens.
+  if (isAiBot(req.headers["user-agent"])) {
+    res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+    return res.end("Acesso negado: robôs de inteligência artificial não podem acessar este site.");
+  }
+
+  try {
+    if (url.pathname.startsWith("/api/")) return await handleApi(req, res, url);
+    if (url.pathname.startsWith("/media/")) return await handleMedia(res, url);
+    if (url.pathname.startsWith("/avatar/")) return await handleAvatar(res, url);
+    if (url.pathname.startsWith("/auth/")) return await handleAuth(req, res, url);
+    if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, tx("Método não permitido.", "Method not allowed."));
+    return await serveStatic(res, url);
+  } catch (error) {
+    const status = error instanceof HttpError ? error.status : 500;
+    if (status >= 500) console.error(`Erro em ${req.method} ${url.pathname}:`, error);
+    if (res.headersSent) return res.end();
+    const message = (error instanceof HttpError ? error.text : tx("Erro interno.", "Internal error."))[langOf(req)];
+    if (url.pathname.startsWith("/api/")) return sendJson(res, status, { error: "HTTP_" + status, message });
+    res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end(message);
+  }
+}
+
+/** client: o bot do Discord, usado para conferir o servidor e o apelido de quem abre o pacote. */
+export function startWebServer(client: Client) {
+  discordClient = client;
+  const server = createServer((req, res) => void handle(req, res));
+  server.on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code === "EADDRINUSE") {
+      console.error(
+        `\n✖ A porta ${env.PORT} já está em uso: provavelmente outro "npm start" ainda está aberto.\n` +
+          `  Feche o outro terminal (Ctrl+C) ou mude PORT no .env, e rode de novo.\n`,
+      );
+    } else {
+      console.error("✖ Não consegui iniciar a página web:", error);
+    }
+    // Sem a página, a Activity não funciona: melhor encerrar do que ficar pela metade.
+    process.exit(1);
+  });
+  server.listen(env.PORT, () => {
+    console.log(`🌐 Página web / Activity em http://localhost:${env.PORT}`);
+  });
+  return server;
+}

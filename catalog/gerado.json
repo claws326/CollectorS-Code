@@ -1,0 +1,30 @@
+{
+  "_aviso": "Gerado por npm run catalog:upload. Não edite à mão.",
+  "cards": {
+    "carta-001": {
+      "image": "cartas/exemplo-brasa-3142d4b1aa.png",
+      "mask": "cartas/exemplo-brasa-3142d4b1aa.mask.png",
+      "hash": "3142d4b1aa"
+    },
+    "carta-002": {
+      "image": "cartas/exemplo-mare-6fccdade2f.png",
+      "mask": "cartas/exemplo-mare-6fccdade2f.mask.png",
+      "hash": "6fccdade2f"
+    },
+    "carta-003": {
+      "image": "cartas/exemplo-folha-cba14a7cde.png",
+      "mask": "cartas/exemplo-folha-cba14a7cde.mask.png",
+      "hash": "cba14a7cde"
+    },
+    "carta-004": {
+      "image": "cartas/exemplo-trovao-33a55efe17.png",
+      "mask": "cartas/exemplo-trovao-33a55efe17.mask.png",
+      "hash": "33a55efe17"
+    },
+    "carta-005": {
+      "image": "cartas/exemplo-eclipse-1426e104e1.png",
+      "mask": "cartas/exemplo-eclipse-1426e104e1.mask.png",
+      "hash": "1426e104e1"
+    }
+  }
+}

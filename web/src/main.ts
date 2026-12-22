@@ -1,0 +1,726 @@
+import "./style.css";
+import "./holo.css";
+import { api, ApiError, inDiscord, resolveUrl, type Album, type Card, type Catalog, type Config, type Me, type ProfileData, type PublicUser, type Rarity } from "./api";
+import { setBackgroundPresets } from "./backgrounds";
+import { attachGyro, cardElement, el, logoSvg } from "./card";
+import { openPackOverlay } from "./pack";
+import { getLang, locale, pick, setLang, t, type Lang } from "./i18n";
+import { avatarElement, profilePage } from "./profile";
+import { signIn, signOut } from "./session";
+
+const app = document.querySelector<HTMLDivElement>("#app")!;
+
+// ---------------------------------------------------------------- tema
+// Escuro (#101820) ou claro (#F0FFFF). A escolha fica salva neste aparelho.
+type Theme = "dark" | "light";
+const themeKey = "sonaria.theme";
+
+function storedTheme(): Theme {
+  try {
+    return localStorage.getItem(themeKey) === "light" ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+}
+
+const themeButton = el("button", { class: "corner-button", type: "button" });
+
+function applyTheme(theme: Theme) {
+  document.documentElement.dataset.theme = theme;
+  const toLight = theme === "dark";
+  themeButton.replaceChildren(el("span", { ariaHidden: "true" }, toLight ? "☀️" : "🌙"));
+  themeButton.setAttribute("aria-label", t().themeTo(toLight));
+  themeButton.title = t().themeTitle(toLight);
+}
+
+// ---------------------------------------------------------------- idioma
+// Português ou inglês, escolhido em Configurações (menu da foto).
+
+/** Desenha de novo a tela atual (usado ao trocar o idioma). */
+let redraw: () => void = () => undefined;
+
+function changeLanguage(lang: Lang) {
+  setLang(lang);
+  applyTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+  dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "long" });
+  redraw();
+}
+
+themeButton.addEventListener("click", () => {
+  const theme: Theme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  applyTheme(theme);
+  try {
+    localStorage.setItem(themeKey, theme);
+  } catch {
+    // Sem armazenamento (ex.: janela privada): vale só até fechar.
+  }
+});
+applyTheme(storedTheme());
+document.body.append(el("div", { class: "corner-tools" }, themeButton));
+
+type Filter = { rarity: string; onlyOwned: boolean; onlyMissing: boolean; onlyFavorites: boolean };
+/** Tela atual: o inventory, um perfil (o seu = "me") ou as configurações. */
+type View =
+  | { name: "inventory" }
+  | { name: "settings" }
+  | {
+      name: "profile";
+      userId: string;
+      /** Álbum aberto na seção Álbuns do perfil. */
+      albumId?: string;
+      highlight?: string;
+      /** Rolar até a seção Álbuns ao abrir. */
+      focusAlbums?: boolean;
+    };
+
+const state = {
+  config: null as Config | null,
+  catalog: null as Catalog | null,
+  /** Quando o catálogo foi carregado (os links das imagens vencem). */
+  catalogAt: 0,
+  me: null as Me | null,
+  filter: { rarity: "all", onlyOwned: false, onlyMissing: false, onlyFavorites: false } as Filter,
+  view: { name: "inventory" } as View,
+  /** Cartas favoritas de quem está logado. */
+  favorites: new Set<string>(),
+  /** Quantas pessoas favoritaram cada carta. */
+  favoriteCounts: new Map<string, number>(),
+  /** Perfis já carregados, por id de usuário. */
+  profiles: new Map<string, ProfileData>(),
+  loadingProfiles: new Set<string>(),
+  profileErrors: new Map<string, string>(),
+  albumsById: new Map<string, Album>(),
+  cardsById: new Map<string, Card>(),
+  raritiesById: new Map<string, Rarity>(),
+  /** Cartas que a pessoa tem: id → quantidade e data da primeira. */
+  owned: new Map<string, { quantity: number; obtainedAt: string }>(),
+  countdown: 0,
+};
+
+let dateFormat = new Intl.DateTimeFormat(locale(), { dateStyle: "long" });
+
+function screenMessage(title: string, text: string, ...actions: HTMLElement[]) {
+  app.replaceChildren(
+    el(
+      "main",
+      { class: "splash" },
+      el("div", { class: "splash__logo" }, logoSvg()),
+      el("h1", {}, title),
+      el("p", {}, text),
+      actions.length ? el("div", { class: "splash__actions" }, ...actions) : null,
+    ),
+  );
+}
+
+function loginScreen() {
+  redraw = loginScreen;
+  const actions: HTMLElement[] = [];
+  if (state.config?.webLogin) {
+    actions.push(el("a", { class: "button button--primary", href: resolveUrl("/auth/login") }, t().login));
+  }
+  screenMessage("Sonaria Collector", state.config?.webLogin ? t().loginText : t().loginTextDiscord, ...actions);
+}
+
+function errorScreen(message: string | null) {
+  redraw = () => errorScreen(message);
+  screenMessage(
+    t().loadError,
+    message ?? t().checkConnection,
+    el("button", { class: "button", type: "button", onclick: () => location.reload() }, t().retry),
+  );
+}
+
+async function boot() {
+  redraw = () => screenMessage("Sonaria Collector", t().loading);
+  redraw();
+
+  try {
+    state.config = await api<Config>("/api/config");
+    // O catálogo só é entregue depois do login (cada pessoa recebe só as cartas que tem).
+    const session = await signIn(state.config);
+    if (session.status === "login-required") return loginScreen();
+    await Promise.all([loadCatalog(), loadMe()]);
+    render();
+  } catch (error) {
+    console.error(error);
+    if (error instanceof ApiError && error.status === 401 && !inDiscord) {
+      signOut();
+      return loginScreen();
+    }
+    errorScreen(error instanceof ApiError ? error.message : null);
+  }
+}
+
+async function loadCatalog() {
+  const catalog = await api<Catalog>("/api/catalog");
+  state.catalog = catalog;
+  state.catalogAt = Date.now();
+  state.cardsById = new Map(catalog.cards.map((card) => [card.id, card]));
+  state.raritiesById = new Map(catalog.rarities.map((rarity) => [rarity.id, rarity]));
+  state.albumsById = new Map(catalog.albums.map((album) => [album.id, album]));
+  setBackgroundPresets(catalog.backgrounds);
+}
+
+/** Cartas que acabaram de sair no pacote: troca a versão bloqueada pela completa. */
+function unlockCards(cards: Card[]) {
+  for (const card of cards) state.cardsById.set(card.id, card);
+  state.catalog!.cards = state.catalog!.cards.map((card) => state.cardsById.get(card.id) ?? card);
+}
+
+// Os links das imagens valem no mínimo 6 horas (src/web/links.ts). Se a página ficou aberta
+// por mais de 5, pega links novos quando a pessoa volta para ela.
+const linksMaxAge = 5 * 60 * 60 * 1000;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !state.me || Date.now() - state.catalogAt < linksMaxAge) return;
+  state.profiles.clear();
+  loadCatalog().then(render).catch(console.error);
+});
+
+async function loadMe() {
+  state.me = await api<Me>("/api/me");
+  state.owned = new Map(
+    state.me.collection.map((entry) => [entry.id, { quantity: entry.quantity, obtainedAt: entry.obtainedAt }]),
+  );
+  state.favorites = new Set(state.me.favorites);
+  state.favoriteCounts = new Map(Object.entries(state.me.favoriteCounts));
+  // O perfil próprio é carregado de novo (a coleção pode ter mudado).
+  state.profiles.delete(state.me.user.id);
+}
+
+function render() {
+  const { catalog, me } = state;
+  if (!catalog || !me) return;
+  redraw = render;
+
+  const view = state.view;
+  const onProfile = view.name === "profile";
+  const content =
+    view.name === "profile"
+      ? [profileView(view)]
+      : view.name === "settings"
+        ? [settingsView()]
+        : [packPanel(), filters(catalog), grid(catalog)];
+  // No perfil, o banner começa no topo da interface e o menu flutua sobre ele.
+  app.replaceChildren(el("div", { class: `shell ${onProfile ? "shell--profile" : ""}` }, header(me), ...content));
+}
+
+function goTo(view: View) {
+  state.view = view;
+  render();
+  const albums = view.name === "profile" && (view.focusAlbums || view.albumId) ? document.getElementById("albuns") : null;
+  if (albums) albums.scrollIntoView({ block: "start" });
+  else window.scrollTo({ top: 0 });
+}
+
+/** Configurações: idioma da interface. */
+function settingsView() {
+  const option = (lang: Lang, label: string) => {
+    const input = el("input", { type: "radio", name: "lang", value: lang, checked: getLang() === lang });
+    input.addEventListener("change", () => changeLanguage(lang));
+    return el("label", { class: `setting-option ${getLang() === lang ? "is-active" : ""}` }, input, el("span", {}, label));
+  };
+  return el(
+    "section",
+    { class: "settings" },
+    el("h1", {}, t().settings),
+    el(
+      "fieldset",
+      { class: "setting" },
+      el("legend", {}, t().language),
+      el("p", { class: "muted" }, t().languageHint),
+      el("div", { class: "setting-options" }, option("pt", t().langPt), option("en", t().langEn)),
+    ),
+  );
+}
+
+function profileUserId(view: Extract<View, { name: "profile" }>) {
+  return view.userId === "me" ? state.me!.user.id : view.userId;
+}
+
+async function loadProfile(userId: string) {
+  if (state.loadingProfiles.has(userId)) return;
+  state.loadingProfiles.add(userId);
+  state.profileErrors.delete(userId);
+  try {
+    const isMe = userId === state.me!.user.id;
+    const data = await api<ProfileData>(`/api/profile/${isMe ? "me" : userId}`);
+    state.profiles.set(userId, data);
+  } catch (error) {
+    state.profileErrors.set(userId, error instanceof ApiError ? error.message : t().profileError);
+  } finally {
+    state.loadingProfiles.delete(userId);
+    render();
+  }
+}
+
+function profileView(view: Extract<View, { name: "profile" }>) {
+  const userId = profileUserId(view);
+  const data = state.profiles.get(userId);
+  if (!data) {
+    const message = state.profileErrors.get(userId);
+    if (message) {
+      return el(
+        "div",
+        { class: "empty" },
+        el("p", {}, message),
+        el("button", { class: "button", type: "button", onclick: () => goTo({ name: "inventory" }) }, t().backToInventory),
+      );
+    }
+    void loadProfile(userId);
+    return el("p", { class: "empty" }, t().loadingProfile);
+  }
+
+  return profilePage({
+    data,
+    albums: state.catalog!.albums,
+    // Inclui as cartas de quem é o perfil: dá para vê-las aqui mesmo sem ter.
+    cardsById: new Map([...state.cardsById, ...data.cards.map((card) => [card.id, card] as const)]),
+    raritiesById: state.raritiesById,
+    albumId: view.albumId,
+    highlight: view.highlight,
+    onOpenAlbum: (albumId) => goTo({ name: "profile", userId: view.userId, albumId, focusAlbums: true }),
+    onOpenCard: (card) => showDetail(card, state.catalog!.cards.findIndex((entry) => entry.id === card.id) + 1, true),
+    onChange: (next) => {
+      state.profiles.set(userId, next);
+      if (next.isMe) state.me!.profile = next.profile;
+      render();
+    },
+  });
+}
+
+/** Marca/desmarca a carta nos favoritos e atualiza a tela. */
+async function toggleFavorite(card: Card) {
+  const result = await api<{ favorited: boolean; favorites: number }>("/api/favorites", {
+    method: "POST",
+    body: JSON.stringify({ cardId: card.id }),
+  });
+  if (result.favorited) state.favorites.add(card.id);
+  else state.favorites.delete(card.id);
+  state.favoriteCounts.set(card.id, result.favorites);
+  render();
+  return result;
+}
+
+function header(me: Me) {
+  return el(
+    "header",
+    { class: "topbar" },
+    el(
+      "button",
+      { class: "brand", type: "button", ariaLabel: t().goHome, onclick: () => goTo({ name: "inventory" }) },
+      logoSvg(),
+      el("div", {}, el("strong", {}, "Sonaria"), el("span", {}, "Collector")),
+    ),
+    userMenu(me),
+  );
+}
+
+/** Bolinha com a foto: abre o menu (Inventory, Perfil, Álbuns, Procurar pessoas, Sair). */
+function userMenu(me: Me) {
+  const button = el(
+    "button",
+    { class: "user", type: "button", ariaLabel: t().openMenu, ariaHasPopup: "menu", ariaExpanded: "false" },
+    avatarElement(me.user, me.profile.avatar),
+    el("span", { class: "user__name" }, me.user.name),
+    el("span", { class: "user__caret", ariaHidden: "true" }, "▾"),
+  );
+
+  const item = (label: string, action: () => void, active = false) =>
+    el(
+      "button",
+      {
+        class: `menu__item ${active ? "is-active" : ""}`,
+        type: "button",
+        role: "menuitem",
+        onclick: () => {
+          close();
+          action();
+        },
+      },
+      label,
+    );
+
+  const view = state.view;
+  const onMyProfile = view.name === "profile" && profileUserId(view) === me.user.id;
+  const menu = el(
+    "div",
+    { class: "menu", role: "menu", hidden: true },
+    item(t().menuInventory, () => goTo({ name: "inventory" }), view.name === "inventory"),
+    item(t().menuProfile, () => goTo({ name: "profile", userId: "me" }), onMyProfile),
+    item(t().menuAlbums, () => goTo({ name: "profile", userId: "me", focusAlbums: true })),
+    item(t().menuSearch, openPlayerSearch),
+    item(t().menuSettings, () => goTo({ name: "settings" }), view.name === "settings"),
+    inDiscord ? null : item(t().signOut, () => (signOut(), loginScreen())),
+  );
+
+  const onOutside = (event: MouseEvent) => {
+    if (!wrapper.contains(event.target as Node)) close();
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      close();
+      button.focus();
+    }
+  };
+  const open = () => {
+    menu.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    document.addEventListener("click", onOutside);
+    document.addEventListener("keydown", onKey);
+    menu.querySelector<HTMLButtonElement>(".menu__item")?.focus();
+  };
+  function close() {
+    menu.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    document.removeEventListener("click", onOutside);
+    document.removeEventListener("keydown", onKey);
+  }
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    if (menu.hidden) open();
+    else close();
+  });
+
+  const wrapper = el("div", { class: "user-menu" }, button, menu);
+  return wrapper;
+}
+
+/** Janela para procurar pessoas pelo nome e abrir o perfil delas. */
+function openPlayerSearch() {
+  const input = el("input", { type: "search", class: "picker__search", placeholder: t().searchPlaceholder, ariaLabel: t().searchTitle });
+  const results = el("div", { class: "players", role: "list" });
+  const hint = el("p", { class: "muted picker__status", role: "status" }, t().searchMin);
+  const closeButton = el("button", { class: "icon-button overlay__close", type: "button", ariaLabel: t().close }, "✕");
+
+  let timer = 0;
+  let request = 0;
+  input.addEventListener("input", () => {
+    window.clearTimeout(timer);
+    const query = input.value.trim();
+    if (query.length < 2) {
+      results.replaceChildren();
+      hint.textContent = t().searchMin;
+      return;
+    }
+    hint.textContent = t().searching;
+    timer = window.setTimeout(async () => {
+      const current = ++request;
+      try {
+        const { players } = await api<{ players: (PublicUser & { username: string | null })[] }>(
+          `/api/players?q=${encodeURIComponent(query)}`,
+        );
+        if (current !== request) return;
+        hint.textContent = players.length ? "" : t().nobody;
+        results.replaceChildren(
+          ...players.map((player) =>
+            el(
+              "button",
+              {
+                class: "player",
+                type: "button",
+                role: "listitem",
+                onclick: () => {
+                  close();
+                  goTo({ name: "profile", userId: player.id === state.me!.user.id ? "me" : player.id });
+                },
+              },
+              avatarElement(player, null),
+              el("span", {}, el("strong", {}, player.name), player.username ? el("small", { class: "muted" }, `@${player.username}`) : null),
+            ),
+          ),
+        );
+      } catch (error) {
+        if (current === request) hint.textContent = error instanceof ApiError ? error.message : t().searchError;
+      }
+    }, 300);
+  });
+
+  const overlay = el(
+    "div",
+    { class: "overlay", role: "dialog", ariaModal: "true", ariaLabel: t().searchTitle },
+    closeButton,
+    el("div", { class: "picker" }, el("h2", {}, t().searchTitle), input, hint, results),
+  );
+  const close = () => {
+    document.removeEventListener("keydown", onKey);
+    overlay.classList.add("is-leaving");
+    setTimeout(() => overlay.remove(), 220);
+  };
+  const onKey = (event: KeyboardEvent) => event.key === "Escape" && close();
+  closeButton.addEventListener("click", close);
+  overlay.addEventListener("click", (event) => event.target === overlay && close());
+  document.addEventListener("keydown", onKey);
+  document.body.append(overlay);
+  requestAnimationFrame(() => overlay.classList.add("is-open"));
+  input.focus();
+}
+
+function formatCountdown(ms: number) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const hours = String(Math.floor(total / 3600)).padStart(2, "0");
+  const minutes = String(Math.floor((total % 3600) / 60)).padStart(2, "0");
+  const seconds = String(total % 60).padStart(2, "0");
+  return `${hours}:${minutes}:${seconds}`;
+}
+
+function packPanel() {
+  const pack = state.me!.pack;
+
+  window.clearInterval(state.countdown);
+
+  const timer = el("strong", { class: "pack-panel__timer" });
+  const button = el(
+    "button",
+    { class: "button button--primary button--glow", type: "button", disabled: !pack.available },
+    pack.available ? t().openDaily : t().packOpened,
+  );
+
+  button.addEventListener("click", () =>
+    openPackOverlay({
+      raritiesById: state.raritiesById,
+      onOpened: (opened, status) => {
+        unlockCards(opened.map((entry) => entry.card));
+        const now = new Date().toISOString();
+        opened.forEach(({ id, quantity }) =>
+          state.owned.set(id, { quantity, obtainedAt: state.owned.get(id)?.obtainedAt ?? now }),
+        );
+        state.me!.pack = status;
+        state.profiles.delete(state.me!.user.id);
+        state.filter = { ...state.filter, onlyOwned: false, onlyMissing: false, onlyFavorites: false };
+        render();
+      },
+    }),
+  );
+
+  let text: HTMLElement;
+  if (pack.available) {
+    text = el("p", {}, t().cardsWaiting(state.catalog!.cardsPerPack));
+  } else {
+    text = el("p", {}, t().nextPackIn, timer);
+    const tick = () => {
+      const left = new Date(pack.nextResetAt).getTime() - Date.now();
+      timer.textContent = formatCountdown(left);
+      if (left <= 0) {
+        window.clearInterval(state.countdown);
+        loadMe().then(render).catch(console.error);
+      }
+    };
+    tick();
+    state.countdown = window.setInterval(tick, 1000);
+  }
+
+  return el(
+    "section",
+    { class: `pack-panel ${pack.available ? "is-ready" : ""}` },
+    el("div", { class: "pack-panel__art" }, el("span", { class: "mini-pack" }, logoSvg())),
+    el("div", { class: "pack-panel__text" }, el("h2", {}, t().dailyPack), text),
+    button,
+  );
+}
+
+function filters(catalog: Catalog) {
+  const chip = (id: string, label: string, color?: string) => {
+    const active = state.filter.rarity === id;
+    return el(
+      "button",
+      {
+        class: `chip ${active ? "is-active" : ""}`,
+        type: "button",
+        style: color ? `--chip:${color}` : "",
+        onclick: () => {
+          state.filter.rarity = id;
+          render();
+        },
+      },
+      label,
+    );
+  };
+
+  const toggle = (key: "onlyOwned" | "onlyMissing" | "onlyFavorites", label: string) =>
+    el(
+      "button",
+      {
+        class: `chip chip--toggle ${state.filter[key] ? "is-active" : ""}`,
+        type: "button",
+        onclick: () => {
+          const next = !state.filter[key];
+          state.filter.onlyOwned = false;
+          state.filter.onlyMissing = false;
+          state.filter.onlyFavorites = false;
+          state.filter[key] = next;
+          render();
+        },
+      },
+      label,
+    );
+
+  return el(
+    "nav",
+    { class: "filters", ariaLabel: t().filters },
+    el(
+      "div",
+      { class: "filters__group" },
+      chip("all", t().all),
+      ...catalog.rarities.map((rarity) => chip(rarity.id, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}`, rarity.color)),
+    ),
+    el("div", { class: "filters__group" }, toggle("onlyFavorites", t().favoritesFilter(state.favorites.size)), toggle("onlyOwned", t().ownedFilter), toggle("onlyMissing", t().missingFilter)),
+  );
+}
+
+function grid(catalog: Catalog) {
+  const rarityOrder = new Map(catalog.rarities.map((rarity, index) => [rarity.id, index]));
+  const cards = catalog.cards
+    .map((card, index) => ({ card, number: index + 1 }))
+    .filter(({ card }) => state.filter.rarity === "all" || card.rarity === state.filter.rarity)
+    .filter(({ card }) => !state.filter.onlyOwned || state.owned.has(card.id))
+    .filter(({ card }) => !state.filter.onlyMissing || !state.owned.has(card.id))
+    .filter(({ card }) => !state.filter.onlyFavorites || state.favorites.has(card.id))
+    .sort((a, b) => (rarityOrder.get(a.card.rarity)! - rarityOrder.get(b.card.rarity)!) || a.number - b.number);
+
+  if (!cards.length) {
+    return el(
+      "p",
+      { class: "empty" },
+      state.filter.onlyFavorites ? t().noFavorites : t().emptyFilter,
+    );
+  }
+
+  return el(
+    "section",
+    { class: "grid" },
+    ...cards.map(({ card, number }) => {
+      const rarity = state.raritiesById.get(card.rarity)!;
+      const quantity = state.owned.get(card.id)?.quantity ?? 0;
+      const owned = quantity > 0;
+      const tile = el(
+        "button",
+        { class: `tile ${owned ? "" : "tile--missing"}`, type: "button", ariaLabel: owned ? card.name : t().missingCard(number) },
+        cardElement(card, { rarity, owned, interactive: owned }),
+        quantity > 1 ? el("span", { class: "tile__count", title: t().youHave(quantity) }, `×${quantity}`) : null,
+        state.favorites.has(card.id) ? el("span", { class: "tile__fav", title: t().favorite }, "★") : null,
+        el(
+          "span",
+          { class: "tile__caption" },
+          el("span", { class: "tile__number" }, `#${String(number).padStart(3, "0")}`),
+          el("span", { class: "tile__name" }, owned ? card.name : "???"),
+          el("span", { class: "tile__rarity", style: `color:${rarity.color}` }, rarity.symbol),
+        ),
+      );
+      tile.addEventListener("click", () => showDetail(card, number));
+      return tile;
+    }),
+  );
+}
+
+/**
+ * Detalhe da carta. reveal = true mostra a carta mesmo que você não tenha
+ * (ex.: aberta no mostruário ou no álbum de outra pessoa).
+ */
+function showDetail(card: Card, number: number, reveal = false) {
+  const rarity = state.raritiesById.get(card.rarity)!;
+  const entry = state.owned.get(card.id);
+  const owned = Boolean(entry);
+  const visible = (owned || reveal) && Boolean(card.image);
+
+  const big = cardElement(card, { rarity, owned: visible, interactive: visible, size: "large" });
+  const stopGyro = visible ? attachGyro(big) : () => undefined;
+
+  // ⭐ Favoritar (toggle) com o total de pessoas ao lado.
+  const favStatus = el("span", { class: "detail__status muted", role: "status" });
+  const favButton = el("button", { class: "fav-button", type: "button" });
+  const paintFavorite = () => {
+    const mine = state.favorites.has(card.id);
+    const count = state.favoriteCounts.get(card.id) ?? 0;
+    favButton.replaceChildren(el("span", { class: "fav-button__star", ariaHidden: "true" }, mine ? "★" : "☆"), el("span", {}, String(count)));
+    favButton.classList.toggle("is-active", mine);
+    favButton.setAttribute("aria-pressed", String(mine));
+    favButton.setAttribute(
+      "aria-label",
+      `${mine ? t().removeFavorite : t().addFavorite} · ${t().favPeople(count)}`,
+    );
+    favButton.title = owned ? (mine ? t().removeFavorite : t().addFavorite) : t().onlyOwnedFavorite;
+    favButton.disabled = !owned;
+  };
+  paintFavorite();
+  favButton.addEventListener("click", async () => {
+    favButton.disabled = true;
+    favStatus.textContent = "";
+    try {
+      const result = await toggleFavorite(card);
+      favStatus.textContent = result.favorited ? t().addedFavorite : t().removedFavorite;
+    } catch (error) {
+      favStatus.textContent = error instanceof ApiError ? error.message : t().favoriteError;
+    }
+    paintFavorite();
+  });
+
+  // 📒 Ver o álbum do qual a carta faz parte.
+  const album = card.album ? state.albumsById.get(card.album) : undefined;
+  const albumName = card.collection ?? (album ? pick(album.title, album.titleEn) : "");
+  const albumButton = album
+    ? el(
+        "button",
+        {
+          class: "button detail__album",
+          type: "button",
+          ariaLabel: t().seeAlbum(albumName),
+          title: t().seeAlbum(albumName),
+          onclick: () => {
+            close();
+            goTo({ name: "profile", userId: "me", albumId: album.id, highlight: card.id, focusAlbums: true });
+          },
+        },
+        `📒 ${albumName}`,
+      )
+    : null;
+
+  const closeButton = el("button", { class: "icon-button overlay__close", type: "button", ariaLabel: t().close }, "✕");
+  const overlay = el(
+    "div",
+    { class: "overlay", role: "dialog", ariaModal: "true" },
+    closeButton,
+    el(
+      "div",
+      { class: "detail" },
+      el("div", { class: "detail__card" }, big),
+      el(
+        "div",
+        { class: "detail__info" },
+        el("span", { class: "detail__number" }, `#${String(number).padStart(3, "0")}`),
+        el("h2", {}, visible ? card.name : t().unknownCard),
+        visible && card.collection ? el("p", { class: "detail__collection" }, t().collection(card.collection)) : null,
+        el("p", { class: "detail__rarity", style: `color:${rarity.color}` }, `${rarity.symbol} ${pick(rarity.name, rarity.nameEn)}${visible && card.holo ? ` · ${t().holographic}` : ""}`),
+        visible && card.description ? el("p", {}, pick(card.description, card.descriptionEn)) : null,
+        visible && card.artist ? el("p", { class: "detail__artist" }, t().artist(card.artist)) : null,
+        el(
+          "p",
+          { class: "muted" },
+          owned
+            ? entry!.quantity > 1
+              ? t().copies(entry!.quantity, dateFormat.format(new Date(entry!.obtainedAt)))
+              : t().obtained(dateFormat.format(new Date(entry!.obtainedAt)))
+            : t().notOwned,
+        ),
+        el("div", { class: "detail__actions" }, favButton, albumButton, favStatus),
+        visible && card.holo ? el("p", { class: "muted hint" }, t().holoHint) : null,
+      ),
+    ),
+  );
+
+  const close = () => {
+    stopGyro();
+    document.removeEventListener("keydown", onKey);
+    overlay.classList.add("is-leaving");
+    setTimeout(() => overlay.remove(), 220);
+  };
+  const onKey = (event: KeyboardEvent) => event.key === "Escape" && close();
+
+  closeButton.addEventListener("click", close);
+  overlay.addEventListener("click", (event) => event.target === overlay && close());
+  document.addEventListener("keydown", onKey);
+  document.body.append(overlay);
+  requestAnimationFrame(() => overlay.classList.add("is-open"));
+  closeButton.focus();
+}
+
+void boot();
