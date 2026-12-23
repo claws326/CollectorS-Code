@@ -2,29 +2,29 @@
   "_aviso": "Gerado por npm run catalog:upload. Não edite à mão.",
   "cards": {
     "carta-001": {
-      "image": "cartas/carta-001-3142d4b1aa.png",
-      "mask": "cartas/carta-001-3142d4b1aa.mask.png",
-      "hash": "3142d4b1aa"
+      "image": "cartas/carta-001-a25817ba1b.png",
+      "mask": "cartas/carta-001-a25817ba1b.mask.png",
+      "hash": "a25817ba1b"
     },
     "carta-002": {
-      "image": "cartas/carta-002-6fccdade2f.png",
-      "mask": "cartas/carta-002-6fccdade2f.mask.png",
-      "hash": "6fccdade2f"
+      "image": "cartas/carta-002-ddb136de63.png",
+      "mask": "cartas/carta-002-ddb136de63.mask.png",
+      "hash": "ddb136de63"
     },
     "carta-003": {
-      "image": "cartas/carta-003-cba14a7cde.png",
-      "mask": "cartas/carta-003-cba14a7cde.mask.png",
-      "hash": "cba14a7cde"
+      "image": "cartas/carta-003-6fc423d1db.png",
+      "mask": "cartas/carta-003-6fc423d1db.mask.png",
+      "hash": "6fc423d1db"
     },
     "carta-004": {
-      "image": "cartas/carta-004-33a55efe17.png",
-      "mask": "cartas/carta-004-33a55efe17.mask.png",
-      "hash": "33a55efe17"
+      "image": "cartas/carta-004-90a91da67c.png",
+      "mask": "cartas/carta-004-90a91da67c.mask.png",
+      "hash": "90a91da67c"
     },
     "carta-005": {
-      "image": "cartas/carta-005-1426e104e1.png",
-      "mask": "cartas/carta-005-1426e104e1.mask.png",
-      "hash": "1426e104e1"
+      "image": "cartas/carta-005-d7fc20a2d1.png",
+      "mask": "cartas/carta-005-d7fc20a2d1.mask.png",
+      "hash": "d7fc20a2d1"
     }
   }
 }
