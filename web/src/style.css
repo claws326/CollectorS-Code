@@ -1677,6 +1677,42 @@ button.brand {
 .player span {
   display: grid;
 }
+/* Lista de perfis abertos embaixo da busca: depois do "ver mais", rola dentro da janela. */
+.players-lista {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+.players-lista[hidden] {
+  display: none;
+}
+.players-lista h3 {
+  margin: 0;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.players--lista {
+  max-height: min(46vh, 420px);
+  overflow-y: auto;
+}
+.players__mais {
+  justify-self: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px dashed var(--line);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.players__mais:hover {
+  color: var(--text);
+  border-color: rgba(162, 141, 255, 0.45);
+}
+.players__mais[hidden] {
+  display: none;
+}
 
 /* ---------- Telas pequenas (celular, Activity em janela) ---------- */
 
@@ -2106,12 +2142,6 @@ button.brand {
   width: 44px;
   height: 44px;
   border-radius: 10px;
-}
-.items__preview.is-moldura {
-  position: relative;
-}
-.items__preview .moldura {
-  inset: 2px;
 }
 .items p {
   margin: 0;

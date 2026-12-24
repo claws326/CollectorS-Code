@@ -1,5 +1,5 @@
 import type { Album, AlbumLayout, Card, Rarity, SlotLayout } from "./api";
-import { paintBackground } from "./backgrounds";
+import { openBackgroundPicker, paintBackground } from "./backgrounds";
 import { cardElement, el } from "./card";
 import { pick, t } from "./i18n";
 
@@ -73,18 +73,21 @@ type AlbumPageOptions = {
   saved: AlbumLayout | undefined;
   /** Fundo da página: "#rrggbb", "preset:<id>" ou null (padrão). */
   background: string | null;
-  /** false = álbum de outra pessoa (só visualização). */
-  editable: boolean;
   /** Carta para destacar (vinda do "Ver álbum" da carta). */
   highlight?: string;
   onBack: () => void;
   onOpenCard: (card: Card) => void;
-  /** Salva a arrumação (null = automática). */
-  onSave: (layout: AlbumLayout | null) => Promise<void>;
-  /** Abre a escolha de fundo. */
-  onEditBackground: () => void;
   /** Quadro do prêmio por completar o álbum. */
-  reward: HTMLElement;
+  reward?: HTMLElement;
+  /**
+   * Editor em tela cheia (Personalizar → Coleção → Álbuns): já abre arrumando, com o fundo.
+   * Nada é gravado até "Salvar". Sem editor, o álbum é só para ver.
+   */
+  editor?: {
+    /** Grava a arrumação (null = automática) e o fundo. */
+    onSave: (layout: AlbumLayout | null, background: string | null) => Promise<void>;
+    onCancel: () => void;
+  };
 };
 
 export function albumPage(options: AlbumPageOptions) {
@@ -92,7 +95,7 @@ export function albumPage(options: AlbumPageOptions) {
   const keys = slotKeys(album);
   let layout = mergeLayout(keys, options.saved);
   let editing = false;
-  let backup: AlbumLayout = layout;
+  let background = options.background;
 
   const have = album.cards.filter((id) => owned.has(id)).length;
   // Vaga "Em breve" não conta como falta.
@@ -225,61 +228,50 @@ export function albumPage(options: AlbumPageOptions) {
     });
   });
 
-  // ---------------------------------------------------------------- barra de ações
+  // ---------------------------------------------------------------- barra de ações (só no editor)
+  const editor = options.editor;
   const status = el("span", { class: "album-toolbar__status", role: "status" });
-  const editButton = el("button", { class: "button button--primary", type: "button", hidden: !options.editable }, t().arrange);
-  const backgroundButton = el(
-    "button",
-    { class: "button", type: "button", hidden: !options.editable, onclick: () => options.onEditBackground() },
-    t().background,
-  );
-  const autoButton = el("button", { class: "button", type: "button" }, t().autoArrange);
-  const cancelButton = el("button", { class: "button", type: "button" }, t().cancel);
-  const saveButton = el("button", { class: "button button--primary", type: "button" }, t().save);
-  const editTools = el("div", { class: "album-toolbar__edit", hidden: true }, autoButton, cancelButton, saveButton);
-  const hint = el(
-    "p",
-    { class: "album-hint muted", hidden: true },
-    t().arrangeHint,
-  );
-
-  const setEditing = (value: boolean) => {
-    editing = value;
-    page.classList.toggle("is-editing", value);
-    editButton.hidden = value;
-    backgroundButton.hidden = value;
-    editTools.hidden = !value;
-    hint.hidden = !value;
-    status.textContent = "";
-  };
-
-  editButton.addEventListener("click", () => {
-    backup = structuredClone(layout);
-    setEditing(true);
-  });
-  cancelButton.addEventListener("click", () => {
-    layout = backup;
-    keys.forEach(place);
-    setEditing(false);
-  });
-  autoButton.addEventListener("click", () => {
-    layout = defaultLayout(keys);
-    keys.forEach(place);
-  });
-  saveButton.addEventListener("click", async () => {
-    saveButton.disabled = true;
-    status.textContent = t().saving;
-    try {
-      const isDefault = JSON.stringify(layout) === JSON.stringify(defaultLayout(keys));
-      await options.onSave(isDefault ? null : layout);
-      setEditing(false);
-      status.textContent = t().arrangementSaved;
-    } catch (error) {
-      status.textContent = error instanceof Error ? error.message : t().saveError;
-    } finally {
-      saveButton.disabled = false;
-    }
-  });
+  let toolbar: HTMLElement | null = null;
+  let hint: HTMLElement | null = null;
+  if (editor) {
+    editing = true;
+    page.classList.add("is-editing");
+    const backgroundButton = el("button", { class: "button", type: "button" }, t().background);
+    // O fundo só vale na prévia até "Salvar".
+    backgroundButton.addEventListener("click", () =>
+      openBackgroundPicker({
+        title: t().albumBackground(pick(album.title, album.titleEn)),
+        value: background,
+        noneLabel: t().defaultOption,
+        onPick: async (value) => {
+          background = value;
+          paintBackground(page, value);
+        },
+      }),
+    );
+    const autoButton = el("button", { class: "button", type: "button" }, t().autoArrange);
+    const cancelButton = el("button", { class: "button", type: "button", onclick: () => editor.onCancel() }, t().cancel);
+    const saveButton = el("button", { class: "button button--primary", type: "button" }, t().save);
+    autoButton.addEventListener("click", () => {
+      layout = defaultLayout(keys);
+      keys.forEach(place);
+    });
+    saveButton.addEventListener("click", async () => {
+      saveButton.disabled = true;
+      cancelButton.disabled = true;
+      status.textContent = t().saving;
+      try {
+        const isDefault = JSON.stringify(layout) === JSON.stringify(defaultLayout(keys));
+        await editor.onSave(isDefault ? null : layout, background);
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : t().saveError;
+        saveButton.disabled = false;
+        cancelButton.disabled = false;
+      }
+    });
+    toolbar = el("div", { class: "album-toolbar" }, backgroundButton, autoButton, cancelButton, saveButton, status);
+    hint = el("p", { class: "album-hint muted" }, t().arrangeHint);
+  }
 
   const view = el(
     "section",
@@ -287,7 +279,7 @@ export function albumPage(options: AlbumPageOptions) {
     el(
       "div",
       { class: "album-head" },
-      el("button", { class: "text-button album-head__back", type: "button", onclick: options.onBack }, t().backToAlbums),
+      editor ? null : el("button", { class: "text-button album-head__back", type: "button", onclick: options.onBack }, t().backToAlbums),
       el("h2", {}, pick(album.title, album.titleEn)),
       album.description ? el("p", { class: "muted" }, pick(album.description, album.descriptionEn)) : null,
       el(
@@ -296,10 +288,10 @@ export function albumPage(options: AlbumPageOptions) {
         el("div", { class: "progress__label" }, el("span", {}, t().albumLabel), el("strong", {}, `${have}/${total}`), el("span", { class: "muted" }, soon ? t().soonCount(soon) : `${percent}%`)),
         el("div", { class: "progress__bar" }, el("span", { style: `width:${percent}%` })),
       ),
-      el("div", { class: "album-toolbar" }, editButton, backgroundButton, editTools, status),
+      toolbar,
       hint,
     ),
-    options.reward,
+    options.reward ?? null,
     el("div", { class: "album-page-wrap" }, page),
   );
 

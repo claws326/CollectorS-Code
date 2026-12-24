@@ -1,9 +1,11 @@
 import "./trocas.css";
-import { api, ApiError, type Card, type FoundOffer, type Progress, type Rarity, type TradePerson, type Trades } from "./api";
+import { api, ApiError, type Card, type FoundOffer, type Rarity, type TradePerson, type Trades } from "./api";
 import { cardBackElement, cardElement, el, rarityText } from "./card";
 import { locale, pick, t } from "./i18n";
 
-// Trocas entre pessoas: uma repetida por outra, com um código passado por fora do app.
+// Trocas entre pessoas: uma repetida por outra da mesma raridade, com um código passado por fora do app.
+// Confirmação em dois passos: cada pessoa confirma (o lado dela fica verde) e, com as duas confirmadas, a
+// troca acontece em 5 segundos, nos quais qualquer uma pode cancelar.
 // Quem confere tudo é o servidor (src/services/trocas.ts). Sem conversa, sem lista pública e sem notificação.
 
 type TradesOptions = {
@@ -19,7 +21,11 @@ type TradesOptions = {
 
 type Mode = "home" | "offer" | "code" | { code: string; found: FoundOffer };
 
+/** De quanto em quanto tempo a tela confere sozinha: devagar esperando alguém, rápido durante a confirmação. */
 const checkEvery = 15_000;
+const checkFastEvery = 2_000;
+
+type Sides = NonNullable<Extract<Trades, { on: true }>["offer"]>;
 
 export const personLabel = (person: TradePerson | null) => (person ? (person.username ? `${person.name} (@${person.username})` : person.name) : "");
 const messageOf = (error: unknown) => (error instanceof ApiError ? error.message : t().tradeError);
@@ -41,6 +47,8 @@ export function tradesPage(options: TradesOptions) {
   let gained: { card: Card; from: string } | null = null;
   let message = "";
   let busy = false;
+  /** Hora (relógio do aparelho) em que a troca acontece, depois que os dois confirmaram. */
+  let deadline: number | null = null;
 
   const post = <T = Trades>(path: string, body: object) => api<T>(`/api/trades/${path}`, { method: "POST", body: JSON.stringify(body) });
   const rarityName = (card: Card) => {
@@ -72,6 +80,8 @@ export function tradesPage(options: TradesOptions) {
 
   async function refresh() {
     trades = await api<Trades>("/api/trades");
+    const active = activeTrade();
+    deadline = active?.msLeft != null ? performance.now() + active.msLeft : null;
     if (trades.on && trades.results.length) {
       const done = trades.results.find((result) => result.done && result.get);
       if (done) {
@@ -94,25 +104,71 @@ export function tradesPage(options: TradesOptions) {
   const back = () => button(t().back, () => go("home"), "text-button");
   const warning = () => el("p", { class: "trades__warning" }, `⚠️ ${t().tradeWarning}`);
 
-  /** Carta de um lado da troca. Quem não tem a carta vê o verso neutro, o nome e a raridade. */
-  function side(title: string, card: Card | null, from?: string) {
+  /** A troca que está na fase de confirmar (oferta ou proposta da pessoa). */
+  const activeTrade = (): Sides | null => {
+    if (!trades?.on) return null;
+    return [trades.offer, trades.proposal].find((entry) => entry?.status === "proposta" && entry.get && entry.give) ?? null;
+  };
+
+  /** Carta de um lado da troca. Quem não tem a carta vê o verso neutro, o nome e a raridade. ok: o dono do lado confirmou. */
+  function side(title: string, card: Card | null, from?: string, ok?: boolean) {
     if (!card) return null;
     const rarity = raritiesById.get(card.rarity)!;
     return el(
       "div",
-      { class: "trades__side" },
+      { class: `trades__side ${ok ? "is-ok" : ""}` },
       el("h3", {}, title),
       el("div", { class: "trades__card" }, cardElement(card, { rarity, owned: Boolean(card.image), sharp: true })),
       el("strong", {}, card.name),
       el("span", { style: rarityText(rarity.color) }, `${rarity.symbol} ${rarityName(card)}`),
       card.collection ? el("small", { class: "muted" }, card.collection) : null,
       from ? el("small", { class: "muted" }, t().tradeFrom(from)) : null,
+      ok === undefined ? null : el("span", { class: "trades__ok" }, ok ? t().tradeSideOk : t().tradeSideWaiting),
     );
   }
-  const pair = (give: Card | null, get: Card | null, from: string) => [
-    el("div", { class: "trades__pair" }, side(t().youGive, give), el("span", { class: "trades__arrow", ariaHidden: "true" }, "⇄"), side(t().youGet, get, from)),
-    give && get && give.rarity !== get.rarity ? el("p", { class: "trades__note" }, t().rarityDiffers(rarityName(give), rarityName(get))) : null,
-  ];
+  const pair = (give: Card | null, get: Card | null, from: string, oks?: { mine: boolean; theirs: boolean }) =>
+    el(
+      "div",
+      { class: "trades__pair" },
+      side(t().youGive, give, undefined, oks?.mine),
+      el("span", { class: "trades__arrow", ariaHidden: "true" }, "⇄"),
+      side(t().youGet, get, from, oks?.theirs),
+    );
+
+  /** Segundos que faltam para a troca acontecer (os dois já confirmaram). */
+  const secondsLeft = () => (deadline === null ? 0 : Math.max(0, Math.ceil((deadline - performance.now()) / 1000)));
+
+  /**
+   * Fase de confirmar, igual para os dois lados: cada um confirma e o lado dele fica verde. Com os dois
+   * confirmados, a contagem de 5 segundos aparece, e qualquer um pode cancelar até ela acabar.
+   */
+  function confirmBox(trade: Sides, title: string | null, other: HTMLButtonElement) {
+    const name = personLabel(trade.other);
+    const setOk = (ok: boolean) => () => void run(async () => void (trades = await post("confirm", { id: trade.id, proposal: trade.proposal, ok })));
+    const counting = trade.msLeft !== null;
+    const status = counting
+      ? el("p", { class: "trades__countdown", role: "status" }, secondsLeft() > 0 ? t().tradeCountdown(secondsLeft()) : t().tradeFinishing)
+      : trade.myOk
+        ? el("p", { role: "status" }, t().tradeYouConfirmed(name))
+        : trade.theirOk
+          ? el("p", { role: "status" }, t().tradeTheyConfirmed(name))
+          : null;
+    const actions = counting
+      ? [button(t().cancelCountdown, setOk(false), "button")]
+      : trade.myOk
+        ? [button(t().undoConfirm, setOk(false))]
+        : [button(t().confirmTrade, setOk(true), "button button--primary"), other];
+    return el(
+      "div",
+      { class: `trades__box is-waiting ${counting ? "is-counting" : ""}` },
+      title ? el("h2", {}, title) : null,
+      pair(trade.give, trade.get, name, { mine: trade.myOk, theirs: trade.theirOk }),
+      status,
+      el("div", { class: "trades__actions" }, ...actions),
+      counting ? null : el("p", { class: "muted" }, t().tradeHowConfirm),
+      warning(),
+    );
+  }
 
   /** Grade para escolher uma repetida. */
   function picker(entries: { card: Card; quantity: number }[]) {
@@ -181,26 +237,9 @@ export function tradesPage(options: TradesOptions) {
     ];
   }
 
-  function offerView(offer: NonNullable<Extract<Trades, { on: true }>["offer"]>) {
+  function offerView(offer: Sides) {
     const close = (action: "cancelar" | "recusar") => () => void run(async () => void (trades = await post("close", { id: offer.id, action })));
-    if (offer.status === "proposta" && offer.get) {
-      const confirm = () =>
-        void run(async () => {
-          const { card } = await post<{ card: Card; after: { progress: Progress | null; rewards: string[] } | null }>("confirm", { id: offer.id, proposal: offer.proposal });
-          gained = { card, from: personLabel(offer.other) };
-          options.onChanged();
-          trades = await api<Trades>("/api/trades").catch(() => trades);
-        }, options.onChanged);
-      return el(
-        "div",
-        { class: "trades__box is-waiting" },
-        el("h2", {}, t().tradeProposal),
-        ...pair(offer.give, offer.get, personLabel(offer.other)),
-        warning(),
-        el("div", { class: "trades__actions" }, button(t().confirmTrade, confirm, "button button--primary"), button(t().declineTrade, close("recusar"))),
-        el("p", { class: "muted" }, t().tradeFinal),
-      );
-    }
+    if (offer.status === "proposta" && offer.get) return confirmBox(offer, t().tradeProposal, button(t().declineTrade, close("recusar")));
     const code = (offer.code ?? "").replace(/(.{4})(?=.)/g, "$1-");
     const copy = button(t().copyCode, () => {
       navigator.clipboard?.writeText(code).then(
@@ -222,7 +261,7 @@ export function tradesPage(options: TradesOptions) {
     );
   }
 
-  function proposalView(proposal: NonNullable<Extract<Trades, { on: true }>["proposal"]>) {
+  function proposalView(proposal: Sides) {
     const name = personLabel(proposal.other);
     const withdraw = button(t().withdraw, () => void run(async () => void (trades = await post("close", { id: proposal.id, action: "desistir" }))));
     if (proposal.status === "recusada") {
@@ -233,13 +272,7 @@ export function tradesPage(options: TradesOptions) {
         el("div", { class: "trades__actions" }, button(t().pickAnother, () => void find(proposal.code ?? ""), "button button--primary"), withdraw),
       );
     }
-    return el(
-      "div",
-      { class: "trades__box" },
-      ...pair(proposal.give, proposal.get, name),
-      el("p", { role: "status" }, t().waitingConfirm(name)),
-      el("div", { class: "trades__actions" }, withdraw),
-    );
+    return confirmBox(proposal, null, withdraw);
   }
 
   function pickOfferView() {
@@ -298,7 +331,7 @@ export function tradesPage(options: TradesOptions) {
     return [
       back(),
       el("h2", {}, t().offersYou(name, found.card.name)),
-      ...(give ? pair(give, found.card, name) : [el("div", { class: "trades__pair" }, side(t().youGet, found.card, name))]),
+      give ? pair(give, found.card, name) : el("div", { class: "trades__pair" }, side(t().youGet, found.card, name)),
       entries.length ? el("p", {}, t().pickToGive) : el("p", { class: "trades__note" }, t().nothingFits),
       entries.length ? picker(entries) : null,
       entries.length ? el("p", {}, t().proposeFinal(name)) : null,
@@ -351,18 +384,28 @@ export function tradesPage(options: TradesOptions) {
     document.documentElement.scrollTop = scrollTop;
   }
 
-  // Confere sozinha a cada 15 segundos, só com a tela aberta e quando espera a outra pessoa.
+  // Confere sozinha só com a tela aberta e quando espera a outra pessoa: a cada 15 segundos, ou a cada 2 durante
+  // a confirmação (para o lado da outra pessoa ficar verde logo). A contagem dos 5 segundos anda a cada segundo.
+  const state = () =>
+    trades?.on ? JSON.stringify([trades.offer, trades.proposal].map((entry) => entry && [entry.id, entry.status, entry.proposal, entry.myOk, entry.theirOk, entry.msLeft !== null])) : "";
+  let lastCheck = 0;
   const timer = window.setInterval(() => {
     if (!root.isConnected) return window.clearInterval(timer);
+    // Contagem: muda só o número, sem desenhar a tela de novo (o foco continua onde está).
+    const countdown = root.querySelector(".trades__countdown");
+    if (countdown && deadline !== null) countdown.textContent = secondsLeft() > 0 ? t().tradeCountdown(secondsLeft()) : t().tradeFinishing;
     if (document.hidden || busy || gained || mode !== "home" || !trades?.on || !(trades.offer || trades.proposal)) return;
-    const before = JSON.stringify([trades.offer?.proposal, trades.offer?.status, trades.proposal?.status]);
+    const fast = activeTrade() !== null;
+    const finished = deadline !== null && performance.now() >= deadline;
+    if (!finished && performance.now() - lastCheck < (fast ? checkFastEvery : checkEvery)) return;
+    lastCheck = performance.now();
+    const before = state();
     refresh()
       .then(() => {
-        const now = trades?.on ? JSON.stringify([trades.offer?.proposal, trades.offer?.status, trades.proposal?.status]) : "";
-        if (now !== before || gained) draw();
+        if (state() !== before || gained) draw();
       })
       .catch(console.error);
-  }, checkEvery);
+  }, 1000);
 
   draw();
   refresh()

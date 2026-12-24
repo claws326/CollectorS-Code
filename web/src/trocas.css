@@ -103,6 +103,33 @@
   overflow-wrap: anywhere;
   text-align: center;
 }
+/* Lado confirmado fica verde: a carta ganha uma borda e o selo "✓ Confirmou". */
+.trades__side {
+  padding: 8px;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.trades__side.is-ok {
+  border-color: var(--ok, #3fbf6f);
+  background: color-mix(in srgb, var(--ok, #3fbf6f) 14%, transparent);
+}
+.trades__ok {
+  font-size: 13px;
+  color: var(--muted);
+}
+.trades__side.is-ok .trades__ok {
+  color: var(--ok, #3fbf6f);
+  font-weight: 700;
+}
+.trades__box.is-counting {
+  border-color: var(--ok, #3fbf6f);
+}
+.trades__countdown {
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 .trades__side h3 {
   color: var(--muted);
   font-size: 13px;

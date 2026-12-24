@@ -114,12 +114,44 @@
   <table>
     <tr><th>Comando</th><th>O que faz</th></tr>
     <tr><td><code>/pacote</code></td><td>Abre um pacote (3 cartas), revelado em etapas, com um resumo de até 3 linhas no fim. Cada carta mostra se é <b>Nova!</b> ou <b>Repetida</b> (com a quantidade). Embaixo: botões <b>⭐ favoritar</b> (com o total de favoritos) e <b>📒 ver o álbum</b>, e o botão <b>Abrir inventory</b>.</td></tr>
-    <tr><td><code>/colecao [usuario] [pagina]</code></td><td>Mostra a coleção (10 cartas por página) com o progresso (ex.: <code>12/40 · 30%</code>) e o total contando repetidas. Menus para favoritar e ver o álbum de cada carta.</td></tr>
-    <tr><td><code>/perfil [usuario]</code></td><td>Perfil de alguém: carta em destaque, progresso da coleção e dos álbuns. A cor lateral segue o banner da pessoa.</td></tr>
+    <tr><td><code>/colecao [usuario] [pagina]</code></td><td>Mostra a coleção (10 cartas por página) com o progresso (ex.: <code>12/40 · 30%</code>) e o total contando repetidas. As holográficas chegam como <b>GIF animado</b>. Menus para favoritar e ver o álbum de cada carta.</td></tr>
+    <tr><td><code>/perfil [nome] [usuario]</code></td><td>Perfil de alguém: <b>imagem do Display</b> (as cartas em exibição), descrição, título, progresso da coleção e dos álbuns. A cor lateral segue a cor de destaque ou o banner da pessoa. Sem nada, mostra o seu. O banner não vem junto: ele fica no <code>/banner</code>.</td></tr>
+    <tr><td><code>/banner nome:&lt;pessoa&gt;</code></td><td>Só a imagem do banner de alguém.</td></tr>
+    <tr><td><code>/display nome:&lt;pessoa&gt;</code></td><td>Só a imagem do Display de alguém, com os nomes das cartas.</td></tr>
     <tr><td><code>/apagar-dados</code></td><td>Apaga tudo o que guardamos sobre a pessoa, depois de confirmar num botão. Só ela vê a mensagem.</td></tr>
     <tr><td><code>/inventory</code></td><td>Abre a Activity (o inventory dentro do Discord).</td></tr>
     <tr><td><code>/figurinha carta:&lt;nome&gt;</code></td><td>Envia a figurinha ligada a uma carta que a pessoa já tem (campo <code>sticker</code> no catálogo).</td></tr>
   </table>
+  <h3>Achar a pessoa pelo nome</h3>
+  <p><b>O que é:</b> no <code>/perfil</code>, <code>/banner</code> e <code>/display</code>, a pessoa pode ser escolhida de dois jeitos: pela menção, no campo <b>usuario</b>, ou escrevendo no campo <b>nome</b> o <b>nome de usuário</b>, o <b>@usuário</b> (a "tag") ou o apelido. <b>Por quê:</b> a menção só acha quem está no mesmo servidor; pelo nome dá para achar qualquer perfil aberto.</p>
+  <ul>
+    <li>Enquanto você digita (2 letras ou mais), o Discord sugere os perfis abertos com aquele nome.</li>
+    <li>Pelo nome só aparecem <b>perfis abertos</b>, como na busca do site. O seu sempre aparece para você.</li>
+    <li>Se nenhum perfil aberto tiver o nome, a resposta diz isso só para quem pediu.</li>
+    <li>Na busca do site (🔎 Procurar pessoas), escrever com <code>@</code> na frente também funciona.</li>
+  </ul>
+  <h3>Procurar pessoas no site e lista de perfis abertos</h3>
+  <p><b>O que é:</b> a janela <b>🔎 Procurar pessoas</b> (no menu da foto) tem a barra de busca e, embaixo dela, a <b>lista de perfis abertos</b>. <b>Por quê:</b> para achar alguém sem saber o nome exato, e para a busca do site funcionar como a do Discord.</p>
+  <ul>
+    <li><b>Busca pelo nome do Discord:</b> vale o nome de usuário, o <code>@usuário</code> ou o apelido, como no <code>/perfil</code>. Buscando o próprio nome, a pessoa sempre se acha, mesmo com o perfil fechado (os outros não a veem).</li>
+    <li><b>A lista:</b> aparece enquanto a barra está vazia, em ordem alfabética, com 8 nomes. O botão <b>"… ver mais"</b> mostra mais 20 de cada vez, e a lista passa a rolar dentro da janela. Ao digitar 2 letras, a lista some e aparecem os resultados da busca.</li>
+    <li><b>Quem aparece:</b> só quem <b>abriu o perfil</b> e já abriu pelo menos um pacote. Quem deixou fechado nunca entra na lista. Só quem está logado vê.</li>
+    <li><b>Por que em ordem alfabética:</b> se fosse por "quem jogou por último", a lista mostraria quem está ativo agora, o que ajudaria a vigiar alguém.</li>
+  </ul>
+  <p><b>O que fazer para ligar:</b></p>
+  <ol>
+    <li>No Supabase, abra o <b>SQL Editor</b>, cole o conteúdo de <code>supabase/migrations/012_lista_de_perfis.sql</code> e clique em <b>Run</b>. Não apaga nada e pode ser rodada de novo.</li>
+    <li>Rode <code>npm run build</code> e ligue a plataforma de novo.</li>
+    <li>Confira com <code>npm run conferir</code>: a linha "a 012 (lista de perfis) foi rodada" fica com ✓.</li>
+  </ol>
+  <p><b>Limites e riscos:</b> antes da 012 a lista aparece vazia ("Ainda ninguém abriu o perfil"), mas a busca funciona. Com menores no público, a lista facilita achar perfis sem saber o nome: por isso ela mostra só perfis abertos, e o perfil começa fechado. O nome mostrado é o último que a pessoa usou ao jogar (o apelido do servidor, se jogou por lá); quem trocou de nome no Discord só aparece com o nome novo depois de jogar de novo. Para quem mexe no código: <code>list_players</code> no banco, <code>listPlayers</code> em <code>src/services/profile.ts</code>, rota <code>/api/players/list</code> em <code>src/web/server.ts</code> e a janela em <code>openPlayerSearch</code> (<code>web/src/main.ts</code>).</p>
+  <h3>Imagens do banner e do Display no Discord</h3>
+  <p>O bot monta as imagens na hora, com o mesmo fundo, estampa e disposição escolhidos no site. Cada carta entra na imagem em <b>cópia pequena</b>, como em todo envio do bot.</p>
+  <ul>
+    <li><b>No canal, carta especial não aparece</b> no Display (nem desligada ou que ainda não estreou). Na resposta particular, a própria pessoa vê as dela.</li>
+    <li>Display sem cartas: o <code>/display</code> avisa e o <code>/perfil</code> vem sem imagem.</li>
+  </ul>
+  <div class="note warn"><b>Limites:</b> o visual é uma <b>cópia aproximada</b> do site (as cores e as luzes são as mesmas, mas não fica idêntico). O Display no Discord é uma imagem parada: a carta holográfica não brilha nele (no <code>/pacote</code> e no <code>/colecao</code> ela chega como GIF). O clima (chuva de doces) não aparece no Discord.</div>
   <h3>Embeds do mesmo tamanho</h3>
   <p>Toda carta aparece em uma embed com a mesma largura e a mesma altura. As linhas são sempre as mesmas: nome, raridade e coleção, descrição, artista, imagem e rodapé. A descrição ocupa <b>2 linhas</b>; se for maior, termina com "…" e o texto completo fica no inventory.</p>
   <h3>Botões e menus nas mensagens</h3>
@@ -128,7 +160,8 @@
     <li><b>📒 Ver álbum:</b> mostra (só para quem clicou) o álbum da carta, com as vagas: ✅ tem, ❔ falta, ⬜ em breve.</li>
     <li><b>🎒 Abrir inventory:</b> abre a Activity. Botões "Abrir álbum" de mensagens antigas continuam funcionando.</li>
   </ul>
-  <div class="note">Em inglês (Discord configurado em inglês): <code>/pack</code>, <code>/collection [user] [page]</code>, <code>/profile [user]</code>, <code>/inventory</code>, <code>/delete-data</code> e <code>/sticker card:&lt;name&gt;</code>. As respostas seguem o idioma do Discord de quem usou o comando.</div>
+  <div class="note">Em inglês (Discord configurado em inglês): <code>/pack</code>, <code>/collection [user] [page]</code>, <code>/profile [name] [user]</code>, <code>/banner name:</code>, <code>/display name:</code>, <code>/inventory</code>, <code>/delete-data</code> e <code>/sticker card:&lt;name&gt;</code>. As respostas seguem o idioma do Discord de quem usou o comando.</div>
+  <div class="note">GIF holográfico: o Discord aceita até cerca de 10 MB de anexos por mensagem. Se os GIFs de uma página do <code>/colecao</code> passarem de 8 MB, as cartas que sobrarem vão como imagem parada. O GIF fica guardado depois da primeira vez, então a primeira página com muitas holográficas pode demorar alguns segundos.</div>
   <div class="note">Com até 5 cartas na mensagem (ex.: <code>/pacote</code>), as opções são botões. Com mais (ex.: <code>/colecao</code>), viram menus de seleção, por causa do limite de botões do Discord.</div>
 </section>
 
@@ -156,7 +189,7 @@
   <h3>Resumo no fim do pacote</h3>
   <p>Quantas cartas novas, a barra das repetidas, a coleção mais perto de completar e, às vezes, uma estampa ou moldura que liberou. O mesmo aviso aparece quando a carta vem da barra ou de uma troca.</p>
   <h3>Com todas as cartas</h3>
-  <p>A barra cheia passa a liberar <b>itens de perfil</b>, um por vez, em ordem fixa e à vista: o fundo Lua Vermelha, a moldura Escamas e o fundo Maré Alta. A troca só acontece quando a pessoa toca em <b>Pegar item</b>: ela pode guardar as repetidas para as próximas cartas. Entrou carta nova no jogo, a barra volta a valer para cartas.</p>
+  <p>A barra cheia passa a liberar <b>itens de perfil</b>, um por vez, em ordem fixa e à vista: o fundo Lua Vermelha e o fundo Maré Alta. A troca só acontece quando a pessoa toca em <b>Pegar item</b>: ela pode guardar as repetidas para as próximas cartas. Entrou carta nova no jogo, a barra volta a valer para cartas.</p>
   <h3>Primeiros minutos e coleção completa</h3>
   <ul>
     <li>Quem entra pela primeira vez já vê o primeiro pacote, na tela toda. A barra das repetidas só aparece depois dele.</li>
@@ -165,18 +198,31 @@
   </ul>
   <h3>Cartas especiais</h3>
   <p>Carta com <code>"special": true</code> <b>não sai em pacote</b> nem na barra. Só o Pedro entrega, por comando (seção 11). Quem não tem não vê nada dela, a não ser que a dona a coloque no mostruário de um perfil aberto. Ela não conta para completar álbum. No inventory fica no grupo <b>Colaboradores</b>.</p>
-  <h3>Trocas entre pessoas (desligadas)</h3>
-  <p>Uma pessoa dá uma repetida e recebe de um amigo uma carta que não tem. <b>Nasce desligado</b>: com <code>"enabled": false</code>, nada aparece na tela e o servidor recusa tudo. Só ligue depois de decidir as regras para menores de idade com um advogado de verdade.</p>
+  <h3>Trocas entre pessoas (ligadas)</h3>
+  <p>Uma pessoa dá uma repetida e recebe de um amigo uma carta que não tem, <b>da mesma raridade</b>. <b>Ligadas desde 24/12/2026</b>, por decisão do Pedro (<code>"trades": { "enabled": true }</code> no <code>cards.json</code>). Com <code>false</code>, nada aparece na tela e o servidor recusa tudo.</p>
+  <p><b>Risco:</b> o público tem menores de idade, e trocas abrem espaço para golpes ("me dá sua carta que eu te dou outra depois", pedido de dinheiro ou de conta). As proteções abaixo diminuem o risco, mas não substituem uma conversa com um advogado sobre as regras para menores.</p>
   <ul>
-    <li><b>Como funciona:</b> quem oferece escolhe uma repetida e recebe um código de 12 letras e números, válido por 1 dia. O amigo digita o código, escolhe uma repetida dele e envia a proposta. Quem ofereceu vê as duas cartas e confirma ou recusa. As cartas só mudam na confirmação, e não dá para desfazer.</li>
+    <li><b>Onde fica:</b> menu da foto (canto superior direito) → <b>🔁 Trocas</b>, uma tela só para isso.</li>
+    <li><b>Como funciona:</b> quem oferece escolhe uma repetida e recebe um código de 12 letras e números, válido por 1 dia. O amigo digita o código, escolhe uma repetida dele <b>da mesma raridade</b> e envia a proposta.</li>
+    <li><b>Confirmação em dois passos:</b>
+      <ol>
+        <li><b>Cada um confirma.</b> As duas pessoas veem as duas cartas e apertam <b>Confirmar troca</b>. O lado de quem confirmou fica <b>verde</b>, com "✓ Confirmou", e a outra pessoa vê isso em até 2 segundos. Quem confirmou ainda pode <b>Desfazer confirmação</b>.</li>
+        <li><b>Espera de 5 segundos.</b> Quando os dois confirmaram, aparece a contagem "A troca acontece em 5…". Até ela acabar, qualquer um pode apertar <b>Cancelar</b>, e a troca volta para o passo 1. No fim da contagem, as duas cartas mudam de dono juntas, e não dá para desfazer.</li>
+      </ol>
+    </li>
+    <li><b>Se a proposta mudar</b> (o amigo escolheu outra carta), as duas confirmações voltam para "não confirmado".</li>
+    <li><b>Quem recebe pode já ter a carta:</b> ganha mais uma cópia (que conta como repetida). Por isso a tela não mostra mais quais cartas o amigo não tem.</li>
+    <li><b>Quem ofereceu também pode recusar</b> a carta proposta, e quem propôs pode desistir.</li>
     <li><b>Só com quem se conhece:</b> o código é passado por fora do app. Não há lista de ofertas, conversa nem aviso no Discord. O código fica com a primeira pessoa que propõe.</li>
     <li><b>Cada um liga na própria conta,</b> em Configurações ou na tela Trocas. Desligar cancela o que estiver aberto.</li>
-    <li><b>Proteções:</b> a última cópia nunca sai; carta especial não entra; quem recebe não pode ter a carta; as raridades precisam ser iguais ou vizinhas; 1 troca por dia; conta nova espera 3 pacotes e 3 dias.</li>
-    <li><b>Tudo ou nada:</b> as duas cartas mudam juntas no banco. Clique duplo, dois pedidos juntos ou falha no meio não duplicam nem perdem carta.</li>
+    <li><b>Proteções:</b> só entram cartas repetidas (quem tem só 1 cópia não pode trocar, e a última cópia nunca sai); só cartas da <b>mesma raridade</b>; carta especial não entra; não dá para trocar uma carta por ela mesma; 1 troca por dia; conta nova espera 3 pacotes e 3 dias.</li>
+    <li><b>Tudo ou nada:</b> as duas cartas mudam juntas no banco. Clique duplo, dois pedidos juntos ou falha no meio não duplicam nem perdem carta. Se, no fim da espera, uma das repetidas não estiver mais disponível, nada muda e as confirmações voltam.</li>
+    <li><b>Se o servidor reiniciar durante os 5 segundos,</b> a troca é concluída na próxima vez que alguém abrir a tela de trocas.</li>
     <li><b>Aviso sempre à vista:</b> "Troque só com quem você conhece. Nunca envolva dinheiro, Robux, Nitro ou contas."</li>
     <li>Uma carta recebida em troca conta para o álbum e para os prêmios.</li>
   </ul>
-  <p>Ainda não existe denunciar nem bloquear alguém. Onde fica: <code>src/services/trocas.ts</code> (regras), <code>web/src/trocas.ts</code> (telas) e a migração 011 (gravação).</p>
+  <p><b>Para ligar no banco:</b> no Supabase, abra o SQL Editor, cole o conteúdo de <code>supabase/migrations/013_trocas_dupla_confirmacao.sql</code> e clique em Run. Sem ela, ninguém consegue confirmar uma troca. Depois, <code>npm run build</code> e ligue o bot de novo.</p>
+  <p><b>Limites:</b> ainda não existe denunciar nem bloquear alguém. A carta que você vai receber aparece só com o verso, o nome e a raridade, porque você ainda não a tem (proteção das artes). Onde fica: <code>src/services/trocas.ts</code> (regras e espera de 5 segundos), <code>web/src/trocas.ts</code> (tela), a migração 011 (tabela) e a 013 (as duas confirmações: <code>set_trade_ok</code> e <code>finish_trade</code>).</p>
   <p>O banco guarda o nome de usuário e o apelido. O <b>servidor de onde a carta veio não é mais gravado</b>, nem o nome nem o número. Para apagar também os que ficaram de antes, existe um arquivo opcional: <code>supabase/opcional/apagar-servidores-antigos.sql</code>. Ele não tem volta. Na Activity, o servidor só é usado depois que o bot confere que a pessoa é membro dele.</p>
 </section>
 
@@ -208,8 +254,8 @@
     <tr><td>🎒 Inventory</td><td>A tela principal (o logo também volta para ela).</td></tr>
     <tr><td>👤 Perfil</td><td>Seu perfil (Mostruário e Álbuns).</td></tr>
     <tr><td>📒 Álbuns</td><td>Seu perfil, já na seção Álbuns.</td></tr>
-    <tr><td>🔎 Procurar pessoas</td><td>Busca por nome ou @usuário, só entre quem abriu o perfil.</td></tr>
-    <tr><td>🔁 Trocas</td><td>Só aparece se as trocas estiverem ligadas (seção 3).</td></tr>
+    <tr><td>🔎 Procurar pessoas</td><td>Busca por nome ou @usuário do Discord, só entre quem abriu o perfil (e você mesmo). Embaixo, a lista de perfis abertos.</td></tr>
+    <tr><td>🔁 Trocas</td><td>Tela das trocas entre pessoas (seção 3). Some se as trocas forem desligadas no <code>cards.json</code>.</td></tr>
     <tr><td>⚙️ Configurações</td><td>Idioma, quem vê o perfil e apagar os dados.</td></tr>
     <tr><td>Sair</td><td>Só na página web (fora do Discord).</td></tr>
   </table>
@@ -266,7 +312,7 @@
   <p>Todo mundo tem um perfil, e ele <b>começa fechado</b>: ninguém mais vê o perfil, os álbuns nem a coleção, e a pessoa não aparece na busca. Isso vale também para <code>/perfil @pessoa</code> e <code>/colecao @pessoa</code>. Quem quiser abre em <b>⚙️ Configurações → Quem vê meu perfil</b>. Só a dona edita.</p>
   <h3>Perfil fechado no Discord</h3>
   <ul>
-    <li>Com o perfil fechado, <code>/perfil</code>, <code>/colecao</code> e <code>/pacote</code> respondem <b>só para a própria pessoa</b>, com o botão <b>📣 Mostrar no canal</b>. O botão publica daquela vez e não abre o perfil.</li>
+    <li>Com o perfil fechado, <code>/perfil</code>, <code>/banner</code>, <code>/display</code>, <code>/colecao</code> e <code>/pacote</code> respondem <b>só para a própria pessoa</b>, com o botão <b>📣 Mostrar no canal</b>. O botão publica daquela vez e não abre o perfil.</li>
     <li>Pedir o perfil fechado de outra pessoa mostra o aviso só para quem pediu.</li>
     <li>Carta especial aparece na resposta particular da coleção, nunca na que vai para o canal.</li>
     <li>O <code>/pacote</code> segue a mesma regra. O botão <b>📣 Mostrar no canal</b> publica as três cartas daquele pacote, sem o seu progresso nem quantos pacotes você ainda tem.</li>
@@ -278,17 +324,34 @@
     <li>Quem ganhou não perde, mesmo se entrarem cartas novas. O servidor confere tudo.</li>
     <li>Quem está vendo pode <b>parar a chuva</b>, e o "reduzir movimento" do aparelho deixa os doces parados.</li>
   </ul>
+  <h3>Escolher as imagens que caem no clima</h3>
+  <p><b>O que é:</b> em vez dos emojis (🍬 🍭 🍡 🧁), o clima pode usar imagens escolhidas por você. <b>Por quê:</b> o emoji muda de desenho em cada aparelho (Windows, iPhone, Android); com imagem própria, todo mundo vê igual.</p>
+  <p><b>O que o programa faz sozinho:</b> encolhe cada imagem para caber inteira num quadrado pequeno (cerca de 22 a 35 pixels), sem esticar nem cortar, e faz ela cair girando como os emojis. O botão "Pausar efeito" e o "reduzir movimento" continuam valendo.</p>
+  <p><b>Como fazer:</b></p>
+  <ol>
+    <li>Coloque as imagens na pasta <code>web/public/clima/</code>. Use <b>PNG com fundo transparente</b>, WebP ou SVG, quadradas, de 64×64 a 128×128 pixels e, de preferência, com menos de 20 KB cada.</li>
+    <li>Use nomes simples, sem espaços nem acentos: letras, números, <code>-</code> ou <code>_</code> (ex.: <code>bala.png</code>, <code>pirulito-2.png</code>).</li>
+    <li>No <code>catalog/cards.json</code>, no álbum que já tem <code>"weather": "doces"</code>, acrescente a lista (de 1 a 8 imagens):<br><code>"weather-pieces": ["bala.png", "pirulito-2.png"]</code></li>
+    <li>Rode <code>npm run build</code> e depois <code>npm start</code>.</li>
+    <li>Abra o seu perfil, com a carta da coleção completa no meio do mostruário, e confira se ficou bonito.</li>
+  </ol>
+  <p><b>Para testar sem imagens suas:</b> a pasta já tem dois desenhos neutros, <code>exemplo-circulo.svg</code> e <code>exemplo-estrela.svg</code>. Coloque os dois na lista para ver como funciona e depois troque pelos seus.</p>
+  <p><b>Sem a lista, nada muda:</b> o clima continua com os emojis.</p>
+  <p><b>Avisos:</b> se um nome estiver errado, repetido ou houver mais de 8, o bot não liga e diz o que corrigir. Se faltar um arquivo na pasta, o terminal avisa ("Imagens do clima que não achei").</p>
+  <p><b>Limites:</b> as imagens do clima são enfeites públicos para quem estiver logado, sem as proteções das artes das cartas (sem cópia reduzida nem link temporário). <b>Não use arte de carta nem desenho de artista contratado</b> sem conferir antes no contrato se ele permite esse uso.</p>
+  <p><b>No código:</b> efeito em <code>web/src/clima.ts</code> e <code>web/src/clima.css</code>; regra dos nomes em <code>src/services/catalog-schema.ts</code>; aviso de arquivo faltando em <code>src/services/catalog.ts</code>; teste em <code>testes/clima.test.ts</code>.</p>
   <h3>Apagar meus dados</h3>
   <p>Em Configurações ou com <code>/apagar-dados</code>. Apaga cartas, pontos, favoritos, álbuns, prêmios, perfil e histórico da pessoa, de uma vez e sem volta. Limite conhecido: quem apaga pode começar de novo, como uma conta nova, com 1 pacote.</p>
   <h3>Cabeçalho</h3>
   <ul>
     <li><b>Banner deitado</b> que começa no topo da interface e ocupa toda a largura, sem bordas, indo de 100% a 0% de opacidade de cima para baixo. O logo e a bolinha da foto ficam por cima dele, sem empurrar a página.</li>
     <li><b>Foto:</b> no começo, a do Discord. Pode virar um fundo pronto ou uma cor (com a inicial do nome).</li>
-    <li>Nome, @usuário e número de cartas.</li>
+    <li>Nome, @usuário, <b>descrição</b> (se tiver) e número de cartas.</li>
     <li>Botão <b>🎨 Personalizar</b> (só no próprio perfil).</li>
+    <li><b>Fundo da página:</b> se a pessoa escolher, um fundo fica atrás de todo o perfil.</li>
   </ul>
   <div class="note warn">Não há envio de imagens. Banner, foto e fundos aceitam apenas <b>cores do seletor RGB</b> ou <b>fundos prontos da plataforma</b> (decisão para evitar moderação de imagens).</div>
-  <p>O perfil tem duas seções, uma embaixo da outra: <b>Mostruário</b> e <b>Álbuns</b>.</p>
+  <p>O perfil tem duas seções, uma embaixo da outra: <b>Mostruário</b> (o Display) e <b>Álbuns</b>. Ao lado do título Álbuns fica o botão <b>🎨 Personalizar álbum</b> (só no próprio perfil).</p>
   <h3>Mostruário</h3>
   <ul>
     <li>Até <b>3 cartas</b> entre as que a pessoa tem, sobre um fundo pronto ou uma cor.</li>
@@ -297,22 +360,47 @@
     <li>Colocar em um lugar uma carta que já está em outro troca as duas de lugar.</li>
   </ul>
   <h3>Tela "Personalizar"</h3>
-  <p>Um lugar só para tudo. O perfil de verdade aparece na tela e muda na hora. <b>Nada é salvo até tocar em Salvar</b>; fechar com mudança pergunta "Sair sem salvar?".</p>
+  <p>Um lugar só para tudo, numa aba lateral. O perfil de verdade aparece ao lado e muda na hora. <b>Nada é salvo até tocar em Salvar</b>; fechar com mudança pergunta "Sair sem salvar?".</p>
+  <p><b>Como abrir:</b> o botão <b>🎨 Personalizar</b> (no topo do perfil) abre em Coleção → Display; o botão <b>🎨 Personalizar álbum</b> (ao lado da seção Álbuns) abre direto em Coleção → Álbuns.</p>
+  <p><b>Menu em dois níveis:</b> no topo, <b>Coleção</b> e <b>Perfil</b>; embaixo, as abas de cada um.</p>
   <table>
-    <tr><th>Aba</th><th>O que muda</th></tr>
-    <tr><td>Mostruário</td><td>Disposição e as cartas de cada lugar, com busca por nome.</td></tr>
-    <tr><td>Fundo</td><td>Fundo do banner e do mostruário (12 prontos ou qualquer cor) e a <b>estampa</b>: Bolinhas, Listras, Ondas, Pegadas, Garras e Estrelas são livres; <b>Lascas</b> libera com 5 cartas diferentes e <b>Constelação</b> com 8.</td></tr>
-    <tr><td>Foto</td><td>Foto do Discord, fundo ou cor; forma (Círculo, Quadrado, Hexágono); moldura (Lisa, Dupla, Pontilhada, Tracejada, Degradê e Brilho são livres; Escamas é prêmio da barra, <b>Cinco Cores</b> libera com uma carta de cada raridade e <b>Primeiro Teste</b> é de quem participou do primeiro teste); e 8 cores de destaque, que pintam a moldura, a linha do nome e a barra lateral do <code>/perfil</code>.</td></tr>
+    <tr><th>Menu</th><th>Aba</th><th>O que muda</th></tr>
+    <tr><td rowspan="2">Coleção</td><td>Display</td><td>Disposição e as cartas de cada lugar (com busca por nome), o <b>fundo do Display</b> e a <b>estampa do Display</b>.</td></tr>
+    <tr><td>Álbuns</td><td>Escolha um álbum: ele abre em <b>tela cheia</b> para arrumar as cartas e mudar o fundo (veja a seção 7). <b>Salvar</b> grava e volta ao perfil; <b>Cancelar</b> volta a este menu.</td></tr>
+    <tr><td rowspan="5">Perfil</td><td>Fundo</td><td><b>Novo:</b> fundo atrás da página inteira do perfil (fundo pronto, cor ou Padrão = como sempre foi).</td></tr>
     <tr><td>Título</td><td>Os títulos ganhos. Os que faltam aparecem com o que fazer para ganhar.</td></tr>
+    <tr><td>Banner</td><td>O <b>fundo do banner</b> e a <b>estampa do banner</b>.</td></tr>
+    <tr><td>Descrição</td><td><b>Novo:</b> um texto curto, de até <b>100 caracteres</b>, que aparece embaixo do nome no site e no <code>/perfil</code>.</td></tr>
+    <tr><td>Foto</td><td>Forma, moldura, cor de destaque e a foto (do Discord, fundo pronto ou cor).</td></tr>
   </table>
-  <p><b>🎲 Me surpreenda</b> mistura fundos e peças que a pessoa já tem, quantas vezes quiser. Não mexe nas cartas, na foto nem no título, e só vale depois de Salvar.</p>
+  <h4>Estampas separadas para o banner e o Display</h4>
+  <p><b>O que mudou:</b> antes, uma estampa valia para os dois. Agora o banner e o Display têm cada um a sua (podem ser iguais ou diferentes). Estampas: Bolinhas, Listras, Ondas, Pegadas, Garras e Estrelas são livres; <b>Lascas</b> libera com 5 cartas diferentes. Quem já tinha uma estampa continua com ela nos dois lugares até mudar.</p>
+  <h4>Foto: forma em ícone</h4>
+  <p>As opções de forma (Círculo, Quadrado, Hexágono) viraram <b>ícones</b> que mostram a moldura escolhida naquela forma: trocou a moldura, os ícones mudam na hora. Do mesmo jeito, as opções de moldura mostram a forma escolhida. Molduras: Lisa, Dupla, Pontilhada, Tracejada, Degradê e Brilho são livres; <b>Primeiro Teste</b> é de quem participou do primeiro teste.</p>
+  <h4>Cor de destaque com controle RGB</h4>
+  <p>Embaixo das 8 cores prontas recomendadas há o controle <b>Outra cor</b>, com qualquer cor: <b>roda de cores</b> (tocar ou arrastar; no teclado, as setas), <b>brilho</b>, campo do <b>código</b> (<code>#rrggbb</code>) e campo dos <b>índices R, G, B</b> (ex.: <code>255, 136, 0</code>). Os quatro andam juntos. A cor pinta a moldura, a linha do nome e a barra lateral do <code>/perfil</code>.</p>
+  <div class="note warn"><b>Limite:</b> com a cor livre, a pessoa pode escolher uma cor muito parecida com o fundo (ex.: preto no tema escuro); a moldura e a linha do nome ficam pouco visíveis. O texto continua legível, porque a cor não pinta letras.</div>
+  <h4>Descrição do perfil</h4>
+  <ul>
+    <li>Uma linha só, até 100 caracteres. Quebras de linha viram espaço; caracteres invisíveis e os que invertem a direção do texto saem. Emojis valem.</li>
+    <li>Só aparece para outras pessoas com o <b>perfil aberto</b> (perfil fechado ninguém vê). No Discord, aparece sem formatação e sem marcar ninguém.</li>
+  </ul>
+  <div class="note warn"><b>Risco conhecido (decisão do dono):</b> a descrição é <b>texto livre, sem filtro de conteúdo</b>. Como o público tem menores de idade, alguém pode escrever contato (telefone, outra rede social), links ou xingamentos, e quem visita o perfil aberto vai ler. Hoje não há denúncia nem moderação automática; se aparecer algo, quem resolve é o dono, apagando os dados da pessoa ou pedindo que ela mude. Um filtro pode ser acrescentado depois em <code>src/services/perfil-dados.ts</code> (função <code>parseBio</code>).</div>
+  <p><b>🎲 Me surpreenda</b> mistura fundos (inclusive o da página), estampas e peças que a pessoa já tem, quantas vezes quiser. Não mexe nas cartas, na foto, no título nem na descrição, e só vale depois de Salvar.</p>
   <p>A moldura <b>Primeiro Teste</b> e o título <b>Do primeiro teste</b> (nomes provisórios) vão junto com a carta especial, iguais para todos que participaram. Quem não participou não vê a moldura.</p>
   <p>Item bloqueado aparece com o que falta e dá para ver na prévia, mas não para salvar: o servidor confere. A estampa fica sempre atrás das cartas, e nada nessas peças se mexe. Nada do que já era livre ficou bloqueado.</p>
-  <p>Onde fica: a lista das peças em <code>src/services/pecas.ts</code>, o visual em <code>web/src/pecas.css</code> e <code>web/src/pecas.ts</code>, e a tela em <code>web/src/personalizar.ts</code>.</p>
+  <h4>O que saiu</h4>
+  <ul>
+    <li>A moldura <b>Escamas</b>, que era o 2º prêmio da barra das repetidas. A barra agora tem dois prêmios: Lua Vermelha e Maré Alta.</li>
+    <li>A moldura <b>Cinco Cores</b> e o objetivo dela (ter uma carta de cada raridade).</li>
+    <li>A estampa <b>Constelação</b> e o objetivo dela (8 cartas diferentes).</li>
+    <li>Quem usava uma delas volta ao padrão (sem moldura ou sem estampa), sem erro. <b>Limite:</b> quem já tinha trocado pontos pela Escamas não recebe os pontos de volta.</li>
+  </ul>
+  <p>Onde fica: a lista das peças em <code>src/services/pecas.ts</code>; descrição, fundo da página e busca por @ em <code>src/services/perfil-dados.ts</code>; o visual em <code>web/src/pecas.css</code> e <code>web/src/pecas.ts</code>; o controle de cor em <code>web/src/cor.ts</code>; a tela em <code>web/src/personalizar.ts</code>; as imagens do Discord em <code>src/services/vitrine.ts</code> e <code>src/services/vitrine-desenho.ts</code>; os comandos em <code>src/discord/commands/perfil.ts</code> e a busca pelo nome em <code>src/discord/alvo.ts</code>. Testes: <code>testes/pecas.test.ts</code>, <code>testes/perfil.test.ts</code> e <code>testes/vitrine.test.ts</code>.</p>
   <h3>Álbuns</h3>
   <p>Seção logo abaixo do Mostruário: lista dos álbuns com a capa (no fundo escolhido) e o progresso. Ao abrir um álbum, ele aparece ali mesmo, com o botão "← Álbuns" para voltar à lista. Detalhes na próxima seção.</p>
   <h3>Escolha de fundo</h3>
-  <p>As mesmas opções servem para banner, foto e mostruário (na tela Personalizar) e para os álbuns (no botão 🎨 Fundo do álbum): fundos prontos, opção "Padrão" (ou "Foto do Discord", na foto) e cor personalizada (seletor RGB nativo + campo <code>#rrggbb</code>).</p>
+  <p>As mesmas opções servem para o fundo da página, o banner, a foto e o Display (na tela Personalizar) e para os álbuns (no editor de álbum): fundos prontos, opção "Padrão" (ou "Foto do Discord", na foto) e cor personalizada (seletor RGB nativo + campo <code>#rrggbb</code>).</p>
 </section>
 
 <!-- ================================================================ 7 -->
@@ -320,17 +408,19 @@
   <h2>7. Álbuns</h2>
   <p>Álbuns são <b>coleções menores</b>, com um <b>número fixo de vagas</b>, definidas na lista <code>albums</code> do <code>cards.json</code>. As cartas de um álbum são as cartas ativas com o mesmo <code>collection</code>, na ordem do catálogo. Vagas sem carta aparecem como <b>Em breve</b>.</p>
   <h3>Arrumação livre (por pessoa)</h3>
+  <p><b>O que mudou:</b> a arrumação e o fundo do álbum saíram da página do álbum e foram para a tela Personalizar (<b>🎨 Personalizar álbum</b>, ou Personalizar → Coleção → Álbuns). O álbum escolhido abre em <b>tela cheia</b>, já arrumando:</p>
   <ul>
-    <li><b>✏️ Arrumar:</b> arrastar as cartas para mudar de lugar e puxar o canto ↘ para mudar o tamanho (mouse ou toque).</li>
+    <li>Arrastar as cartas para mudar de lugar e puxar o canto ↘ para mudar o tamanho (mouse ou toque).</li>
     <li>Teclado: setas movem; <code>+</code> e <code>−</code> mudam o tamanho; Shift = passo maior.</li>
-    <li><b>Salvar</b>, <b>Cancelar</b> e <b>Organizar automaticamente</b> (volta à grade padrão).</li>
-    <li><b>🎨 Fundo:</b> fundo pronto ou cor para a página do álbum.</li>
+    <li><b>Fundo:</b> fundo pronto ou cor para a página do álbum (só vale depois de Salvar).</li>
+    <li><b>Organizar automaticamente</b> volta à grade padrão.</li>
+    <li><b>Salvar</b> grava e volta ao perfil (o que tiver sido mudado nas outras abas da tela Personalizar é salvo junto). <b>Cancelar</b> (ou Esc) volta ao menu de personalização, sem gravar o álbum.</li>
     <li>Cartas que faltam aparecem com um fundo neutro e "?". Nada fica por cima das cartas no álbum (a quantidade aparece só no inventory).</li>
   </ul>
   <h3>Responsivo</h3>
   <p>A página do álbum (com o fundo) ocupa toda a largura do perfil, com proporção fixa deitada (4:3), e as posições são guardadas em porcentagem da largura. A mesma arrumação aparece igual no PC e no celular, só em escala diferente. O servidor confere cada arrumação: só aceita vagas que existem e mantém as cartas dentro da página.</p>
   <h3>Álbum de outra pessoa</h3>
-  <p>Só visualização (sem Arrumar nem Fundo). Clicar numa carta mostra o detalhe dela.</p>
+  <p>Só visualização. Clicar numa carta mostra o detalhe dela. O seu próprio álbum, aberto no perfil, também é só para ver: para mudar, use o Personalizar álbum.</p>
 </section>
 
 <!-- ================================================================ 8 -->
@@ -401,14 +491,14 @@
     <tr><td><code>name</code></td><td>sim</td><td>Nome (único).</td></tr>
     <tr><td><code>rarity</code></td><td>sim</td><td>Um <code>id</code> de <code>rarities</code>.</td></tr>
     <tr><td><code>image</code></td><td>sim</td><td>Arte em <code>catalog/images/</code>.</td></tr>
-    <tr><td><code>mask</code></td><td>não</td><td>Máscara holográfica (onde o brilho aparece).</td></tr>
+    <tr><td><code>mask</code></td><td>não</td><td>Máscara holográfica: onde o brilho aparece <b>dentro da arte</b> (branco brilha, preto não). Sem ela, a arte inteira brilha. A borda e a faixa do nome nunca brilham.</td></tr>
     <tr><td><code>description</code></td><td>não</td><td>Texto da carta (até 300 caracteres).</td></tr>
     <tr><td><code>description-en</code></td><td>não</td><td>Texto da carta em inglês.</td></tr>
     <tr><td><code>collection</code></td><td>não</td><td>Coleção: aparece embaixo do nome e liga a carta a um álbum. <code>""</code> = vazio.</td></tr>
     <tr><td><code>artist</code></td><td>sim, menos nas de teste</td><td>Quem desenhou: aparece embaixo da descrição. Com o desenho neutro (<code>--neutras</code>) o nome não aparece, porque o desenho não é da pessoa. O contrato exige o crédito, então o envio das cartas é recusado se faltar.</td></tr>
     <tr><td><code>holo</code></td><td>não</td><td>Liga/desliga o holo (senão vale o da raridade).</td></tr>
     <tr><td><code>holo-type</code></td><td>não</td><td>Efeito(s) holográfico(s). Ignorado com holo desligado.</td></tr>
-    <tr><td><code>frame</code></td><td>não</td><td><code>borda</code> (padrão), <code>classica</code>, <code>arte-inteira</code> ou <code>nenhuma</code>. Toda carta montada (menos <code>nenhuma</code>) ganha uma faixa diagonal no canto superior esquerdo, na mesma cor da borda e com sombra (parece estar por cima da carta), com o <code>name</code> da carta escrito ao longo dela e centralizado. A faixa brilha como a borda; o texto não.</td></tr>
+    <tr><td><code>frame</code></td><td>não</td><td><code>borda</code> (padrão), <code>classica</code>, <code>arte-inteira</code> ou <code>nenhuma</code>. Toda carta montada (menos <code>nenhuma</code>) ganha uma faixa diagonal no canto superior esquerdo, na mesma cor da borda e com sombra (parece estar por cima da carta), com o <code>name</code> da carta escrito ao longo dela e centralizado. O efeito holográfico fica <b>só na arte</b>: a borda, a faixa e os textos não brilham.</td></tr>
     <tr><td><code>focus</code></td><td>não</td><td>Parte da arte mantida ao recortar: <code>centro</code> (padrão), <code>topo</code>, <code>base</code> ou <code>auto</code>.</td></tr>
     <tr><td><code>sticker</code></td><td>não</td><td>ID da figurinha do servidor (para <code>/figurinha</code>).</td></tr>
     <tr><td><code>test</code></td><td>não</td><td><code>true</code> = carta só de teste, com arte sem licença. Só aparece com <code>npm run start:teste</code>, <code>npm run start:colaboradores</code> ou <code>npm run dev</code>. Não precisa de artista.</td></tr>
@@ -427,17 +517,16 @@
     <tr><td><code>description</code></td><td>não</td><td>Texto embaixo do título (até 200).</td></tr>
     <tr><td><code>description-en</code></td><td>não</td><td>Texto em inglês.</td></tr>
   </table>
-  <p>Prêmio do álbum (opcionais): <code>reward-title</code> e <code>reward-title-en</code> (título do perfil, sem palavras com gênero) e <code>weather</code> (clima do mostruário; hoje só <code>doces</code>).</p>
+  <p>Prêmio do álbum (opcionais): <code>reward-title</code> e <code>reward-title-en</code> (título do perfil, sem palavras com gênero) e <code>weather</code> (clima do mostruário; hoje só <code>doces</code>). Com <code>weather</code>, dá para usar também <code>weather-pieces</code>: lista de 1 a 8 imagens da pasta <code>web/public/clima/</code> que caem no lugar dos emojis (veja "Escolher as imagens que caem no clima").</p>
   <h3>Trocas (<code>trades</code>)</h3>
   <table>
     <tr><th>Campo</th><th>Padrão</th><th>Descrição</th></tr>
-    <tr><td><code>enabled</code></td><td><code>false</code></td><td>Liga as trocas entre pessoas para todo mundo.</td></tr>
-    <tr><td><code>max-rarity-distance</code></td><td>1</td><td>Distância entre as raridades: <code>0</code> = só a mesma, <code>1</code> = a mesma ou a vizinha.</td></tr>
+    <tr><td><code>enabled</code></td><td><code>false</code></td><td>Liga as trocas entre pessoas para todo mundo (hoje: <code>true</code>).</td></tr>
     <tr><td><code>per-day</code></td><td>1</td><td>Trocas por pessoa por dia.</td></tr>
     <tr><td><code>min-packs</code></td><td>3</td><td>Pacotes que a conta precisa ter aberto.</td></tr>
     <tr><td><code>min-days</code></td><td>3</td><td>Dias desde a primeira entrada.</td></tr>
   </table>
-  <p>Sem o bloco <code>trades</code>, as trocas ficam desligadas. Depois de mudar, reinicie o bot.</p>
+  <p>Sem o bloco <code>trades</code>, as trocas ficam desligadas. A raridade não é mais configurável: só cartas da mesma raridade são trocadas (o campo antigo <code>max-rarity-distance</code> saiu). Depois de mudar, reinicie o bot.</p>
   <h3>Exemplo de álbum</h3>
   <pre>"albums": [
   { "id": "doces", "title": "Doces de Sonaria", "collection": "Doces", "size": 8,
@@ -463,7 +552,7 @@
     <div class="swatch"><span style="background:linear-gradient(135deg,#ffd1e8,#ff9ecf,#b388ff)"></span><div>Doce · <code>doce</code></div></div>
     <div class="swatch"><span style="background:linear-gradient(180deg,#37474f,#0d1418)"></span><div>Tempestade · <code>tempestade</code></div></div>
   </div>
-  <p>Para criar um fundo novo: adicione id, nome e cor principal em <code>backgrounds.ts</code> e a classe <code>.bg--&lt;id&gt;</code> em <code>backgrounds.css</code>.</p>
+  <p>Para criar um fundo novo: adicione id, nome e cor principal em <code>backgrounds.ts</code>, a classe <code>.bg--&lt;id&gt;</code> em <code>backgrounds.css</code> e o desenho para o Discord em <code>src/services/vitrine-desenho.ts</code> (sem ele, as imagens do <code>/perfil</code>, <code>/banner</code> e <code>/display</code> usam o fundo padrão; o <code>npm test</code> avisa). Estampa nova segue o mesmo caminho: <code>pecas.ts</code>, <code>pecas.css</code> e <code>vitrine-desenho.ts</code>.</p>
 </section>
 
 <!-- ================================================================ 11 -->
@@ -477,7 +566,7 @@
     <tr><td><code>user_favorites</code></td><td>Favoritos: uma linha por pessoa + carta.</td></tr>
     <tr><td><code>card_favorite_counts</code></td><td>View: quantas pessoas favoritaram cada carta.</td></tr>
     <tr><td><code>user_albums</code></td><td>Arrumação (<code>layout</code>) e fundo (<code>background</code>) de cada álbum, por pessoa.</td></tr>
-    <tr><td><code>user_profiles</code></td><td>Banner, foto, mostruário (3 cartas), título, peças escolhidas (<code>look</code>), se o perfil é aberto ou fechado e se a pessoa ligou as trocas.</td></tr>
+    <tr><td><code>user_profiles</code></td><td>Banner, foto, mostruário (3 cartas), título, peças escolhidas (<code>look</code>), se o perfil é aberto ou fechado e se a pessoa ligou as trocas. Dentro de <code>look</code> ficam também a estampa do Display, o fundo da página e a descrição: por isso essas novidades <b>não precisam de migração</b>, e o zerar e o restaurar do teste já cuidam delas (o fundo de prêmio usado na página sai ao zerar, como nos outros lugares).</td></tr>
     <tr><td><code>user_progress</code></td><td>Pontos das repetidas e a carta escolhida.</td></tr>
     <tr><td><code>user_rewards</code></td><td>Prêmios ganhos por completar álbuns e itens de perfil da barra.</td></tr>
     <tr><td><code>pack_log</code></td><td>Histórico só com ID, dia (sem hora) e ação. Some sozinho depois de 90 dias.</td></tr>
@@ -526,6 +615,8 @@
     <tr><td><code>009_bucket_privado</code></td><td>Fecha o bucket de imagens (proteção das artes). O <code>npm run catalog:upload</code> também faz isso sozinho.</td></tr>
     <tr><td><code>011_plataforma</code></td><td>Perfil fechado, apagar dados, histórico, pontos das repetidas, pacotes guardados, prêmios, peças do perfil, trocas (desligadas), medidas e os comandos do teste. Não apaga nenhuma carta e pode ser rodada de novo. Antes de rodá-la, o bot funciona como antes, só sem essas novidades.</td></tr>
     <tr><td><code>010_ids_das_cartas</code></td><td>Troca a identificação de teste das cartas reais (<code>exemplo-*</code>) por <code>carta-00N</code>, sem perder coleções, favoritos nem álbuns. Rode com o bot parado.</td></tr>
+    <tr><td><code>013_trocas_dupla_confirmacao</code></td><td>Trocas com confirmação dos dois lados e espera de 5 segundos. Rode depois da 011. Não apaga nada; sem ela, ninguém consegue confirmar uma troca.</td></tr>
+    <tr><td><code>012_lista_de_perfis</code></td><td>Lista de perfis abertos embaixo da busca do site (função <code>list_players</code>). Rode depois da 011. Não apaga nada; sem ela, a lista fica vazia.</td></tr>
   </table>
 </section>
 
@@ -601,6 +692,7 @@
     <tr><td>Salvar álbum (arrumação/fundo)</td><td>30</td></tr>
     <tr><td>Ver perfis</td><td>60</td></tr>
     <tr><td>Procurar pessoas</td><td>40</td></tr>
+    <tr><td>Lista de perfis abertos</td><td>30</td></tr>
     <tr><td>Trocas: ver / mudar / usar um código</td><td>60 / 20 / 10 (e 60 códigos por hora)</td></tr>
     <tr><td>Login (por IP)</td><td>20</td></tr>
   </table>
@@ -616,7 +708,7 @@
     <div class="card"><h4>🔒 Imagens guardadas a chave</h4><p>As imagens ficam num "cofre" no Supabase (bucket privado). Não existe link público para elas: só o próprio bot, com uma senha secreta, consegue abrir o cofre. O site mostra as imagens através do bot, e no Discord elas vão como anexo da mensagem.</p></div>
     <div class="card"><h4>🎟️ Só com login, e por tempo limitado</h4><p>As cartas só aparecem para quem entrou com o Discord, e cada pessoa recebe a arte só das cartas que tem ou que aparecem no perfil que ela visita. O link de cada imagem funciona como um ingresso com nome e validade: só serve para quem recebeu e vence em 6 a 12 horas.</p></div>
     <div class="card"><h4>🖼️ Só versões reduzidas no site</h4><p>O site mostra cópias menores das cartas. A carta em tamanho cheio e a arte original nunca saem do servidor. Botão direito, toque longo e arrastar ficam desligados em cima das cartas.</p></div>
-    <div class="card"><h4>💧 Marca-d'água no Discord</h4><p>No chat qualquer pessoa pode salvar imagens. Por isso o bot envia uma cópia pequena com o nome CollectorS uma vez, reto, perto da parte de baixo da carta (a 30% da altura), inclusive nos GIFs. A arte original não é alterada.</p></div>
+    <div class="card"><h4>📐 Cópia pequena no Discord</h4><p>No chat qualquer pessoa pode salvar imagens. Por isso o bot envia só uma cópia pequena da carta (240×336), inclusive nos GIFs. A arte original não é alterada. <b>Desde 23/12/2026 a cópia vai sem marca-d'água escrita</b>, por decisão do dono (o contrato não exige marca). Risco: quem salvar a imagem fica com uma cópia limpa, sem o nome CollectorS.</p></div>
     <div class="card"><h4>📁 Artes fora do histórico do código</h4><p>O Git guarda o histórico do código. As artes originais ficam de fora, para nunca irem parar num site de código. Por isso, guarde uma cópia de segurança delas com <code>npm run copia</code>.</p></div>
     <div class="card"><h4>🚫 Robôs de IA barrados</h4><p>Quando um robô de IA conhecido (do ChatGPT, Claude, Gemini, Meta, Perplexity e outros) tenta entrar no site, recebe "acesso negado" e não vê nada: nem a página, nem as imagens.</p></div>
     <div class="card"><h4>📜 Placa de "proibido" (robots.txt)</h4><p>Todo site pode ter uma "placa" no endereço <code>/robots.txt</code> dizendo o que os robôs podem fazer. A nossa diz: nenhum robô pode ler o site, e o uso para IA é proibido.</p></div>
@@ -637,7 +729,7 @@
   <ul>
     <li><b>Robôs disfarçados:</b> um robô que finge ser um navegador comum não é reconhecido pelo nome. As proteções do Cloudflare (abaixo) ajudam a pegar esses.</li>
     <li><b>Print ou cópia:</b> quem vê uma carta pode tirar um print, e alguém com conhecimento técnico consegue extrair a versão reduzida da página. Nenhum site consegue impedir isso; é coberto pelos termos e pelo contrato.</li>
-    <li><b>Chat do Discord:</b> qualquer pessoa pode salvar a cópia pequena com a marca-d'água.</li>
+    <li><b>Chat do Discord:</b> qualquer pessoa pode salvar a cópia pequena, que vai sem marca-d'água.</li>
     <li><b>Figurinhas:</b> as figurinhas do servidor são imagens enviadas ao Discord e ficam fora destas proteções.</li>
     <li><b>Mensagens antigas:</b> mensagens do Discord enviadas antes do cofre ficar privado podem ficar sem imagem.</li>
   </ul>
@@ -658,7 +750,7 @@
     <tr><td><code>src/web/links.ts</code></td><td>Links temporários das imagens (validade e assinatura).</td></tr>
     <tr><td><code>src/web/imagens.ts</code></td><td>Tamanho das cópias reduzidas que o site recebe.</td></tr>
     <tr><td><code>web/src/media.ts</code></td><td>Desenha as cartas na página e desliga botão direito e arrastar.</td></tr>
-    <tr><td><code>src/services/marca.ts</code></td><td>Tamanho e desenho da marca-d'água das imagens do Discord, e a largura das embeds (<code>embedImageWidth</code>).</td></tr>
+    <tr><td><code>src/services/marca.ts</code></td><td>Tamanho da cópia das cartas enviada ao Discord e a largura das embeds (<code>embedImageWidth</code>).</td></tr>
     <tr><td><code>src/discord/texto.ts</code></td><td>Quebra e corta os textos para as embeds das cartas terem sempre o mesmo tamanho.</td></tr>
     <tr><td><code>.gitignore</code></td><td>Mantém as artes originais fora do Git.</td></tr>
     <tr><td><code>src/services/supabase.ts</code></td><td>Leitura das imagens do cofre privado, com a chave secreta.</td></tr>

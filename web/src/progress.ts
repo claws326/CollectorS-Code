@@ -2,7 +2,6 @@ import { api, ApiError, isUncertain, type Card, type ProfileItem, type Progress,
 import { paintBackground } from "./backgrounds";
 import { cardElement, el, rarityText } from "./card";
 import { pick, t } from "./i18n";
-import { frameElement } from "./pecas";
 
 // Barra das repetidas: cada carta repetida vale 1 ponto. Barra cheia, a pessoa pega a carta
 // que escolheu entre as que faltam.
@@ -119,15 +118,13 @@ function itemView({ progress, items, rewards, onItem, wasSaved }: PanelOptions, 
       "ul",
       { class: "items__list" },
       ...items.map((item) => {
-        const preview = el("span", { class: `items__preview ${item.kind === "moldura" ? "is-moldura" : ""}`, ariaHidden: "true" });
-        if (item.kind === "fundo") paintBackground(preview, item.value);
-        else preview.replaceChildren(frameElement(item.value, null));
+        const preview = paintBackground(el("span", { class: "items__preview", ariaHidden: "true" }), item.value);
         const got = rewards.includes(item.id);
         return el(
           "li",
           { class: item.id === next.id ? "is-next" : got ? "is-got" : "" },
           preview,
-          el("span", {}, el("strong", {}, `${got ? "✓ " : ""}${pick(item.name, item.nameEn)}`), el("small", { class: "muted" }, t().itemKind(item.kind))),
+          el("span", {}, el("strong", {}, `${got ? "✓ " : ""}${pick(item.name, item.nameEn)}`), el("small", { class: "muted" }, t().itemKind)),
         );
       }),
     ),

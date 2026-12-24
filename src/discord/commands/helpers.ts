@@ -99,7 +99,7 @@ export function cardEmbed(lang: Lang, card: CatalogCard, options: CardEmbedOptio
 /**
  * Imagem da carta como anexo da mensagem. O bucket é privado (proteção das artes), então o
  * Discord não recebe um link do Supabase: o bot baixa a imagem e envia uma cópia pequena,
- * com marca-d'água (no chat, qualquer pessoa pode salvar).
+ * feita por marca.ts (no chat, qualquer pessoa pode salvar).
  */
 export async function cardImageAttachment(card: CatalogCard) {
   const file = await fetchStorageFile(card.imagePath);

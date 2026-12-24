@@ -44,7 +44,7 @@ Documentada no README ("Proteção das artes") e no PDF (seção 14). Não remov
 - **Bucket privado** no Supabase: `src/services/supabase.ts` baixa com a service_role; o site usa `/media`; o Discord recebe as imagens como anexo (`cardImageAttachment` em `src/discord/commands/helpers.ts`). Nunca volte a usar links públicos do Storage.
 - **Login e links temporários:** `/api/catalog` exige login e só envia a imagem e os textos das cartas que a pessoa tem; das que faltam vai só o nome (`lockedCard` em `src/web/server.ts`); `/media` exige login e um link assinado para aquela pessoa, dentro da validade (`src/web/links.ts`). Nunca envie ao navegador a imagem, a descrição ou o artista de carta bloqueada.
 - **Só versões reduzidas:** o site recebe as cópias de `src/web/imagens.ts` (nunca a carta em tamanho cheio) e as desenha em `<canvas>` por `web/src/media.ts`. Não volte a usar `<img>` nem link direto para cartas.
-- **Marca-d'água no Discord:** toda carta enviada pelo bot passa por `src/services/marca.ts`. Nunca anexe a imagem do bucket sem passar por lá.
+- **Cópia pequena no Discord:** toda carta enviada pelo bot passa por `src/services/marca.ts` (240×336). Nunca anexe a imagem do bucket sem passar por lá. A marca-d'água escrita foi tirada em 23/12/2026 por decisão do Pedro (o contrato não exige); não volte a pôr sem ele pedir.
 - **Artes fora do Git:** `catalog/images/` fica no `.gitignore`. Não tire de lá nem force a inclusão.
 - **Crédito do artista:** o `catalog:upload` recusa cartas ativas sem `artist` (contrato, cláusula 4.1), menos as de teste. Nunca invente um nome para passar.
 - **Cartas de teste:** as com `"test": true` usam arte sem licença e só aparecem no modo de teste (e, com imagem neutra, no de colaboradores). Nunca tire o `test` sem o Pedro confirmar que a arte foi trocada por uma licenciada.
@@ -113,14 +113,17 @@ npm run docs:pdf   # gera de novo o PDF a partir de docs/funcionalidades.html (u
 - A pasta `dados-do-teste/` tem IDs de pessoas: não abra, não copie e não tire do `.gitignore`.
 - Janela nova na página: use a classe `overlay` direto no `body`, com `role: "dialog"` e `ariaLabel`. O `web/src/foco.ts` cuida do Tab e de devolver o foco. Ela precisa fechar com Esc.
 - Animação que repete sem parar só pode mudar `transform` ou `opacity`: as outras gastam a bateria do celular. Holo novo não precisa de nada: `web/src/media.ts` para os que estão fora da tela.
-- Com o perfil fechado, `/perfil`, `/colecao` e `/pacote` respondem só para a própria pessoa (`src/discord/telas.ts`). Carta especial nunca vai para o canal por esses comandos.
+- Com o perfil fechado, `/perfil`, `/banner`, `/display`, `/colecao` e `/pacote` respondem só para a própria pessoa (`src/discord/telas.ts`). Carta especial nunca vai para o canal por esses comandos (no Display, `displayCards` em `src/services/vitrine.ts` cuida disso).
+- As imagens do banner e do Display no Discord passam cada carta por `watermarkedCard` (`src/services/vitrine.ts`). Fundo ou estampa nova precisa do desenho em `src/services/vitrine-desenho.ts` (o `npm test` confere).
+- Busca de perfil pelo nome (site e Discord) mostra só perfis abertos (`search_players`); a própria pessoa sempre se acha. A única lista de perfis é a do 🔎 Procurar pessoas (`list_players`, decisão do Pedro em 23/12/2026): só perfis abertos, só para quem está logado, em ordem alfabética (nunca por atividade recente). Não mostre perfil fechado nela nem crie outra lista.
+- A descrição do perfil, o fundo da página e a estampa do Display ficam dentro de `look` (`src/services/perfil-dados.ts`). A descrição é texto livre por decisão do Pedro: sempre mostre como texto (nunca HTML) e, no Discord, com `escapeMarkdown` e sem menções.
 - `start:colaboradores` só liga com imagem neutra nas cartas de teste: não tire essa trava (`src/services/catalog.ts`).
 - Se uma ação que gasta algo ficar sem resposta, a tela pergunta ao servidor antes de dizer que não deu certo (`isUncertain` em `web/src/api.ts`). Mantenha isso em toda ação nova desse tipo.
 - Carta com `release` no futuro não pode aparecer em nenhuma resposta do servidor. Use `isObtainable` e `activeCards`, nunca `card.active` direto.
-- A 011 está fechada: mudança nova de banco vai em um arquivo novo (012 em diante), e `scripts/conferir.ts` precisa reconhecê-lo.
-- As trocas entre pessoas ficam desligadas (`trades.enabled` no `cards.json`): não ligue sem o Pedro pedir. Sem conversa, lista pública nem notificação. Quem move as cartas é só a função `confirm_trade`, no banco.
+- A 011 está fechada: mudança nova de banco vai em um arquivo novo (a 012 é a `012_lista_de_perfis.sql`, a 013 é a `013_trocas_dupla_confirmacao.sql`; a próxima é 014), e `scripts/conferir.ts` e `scripts/passos.ts` precisam reconhecê-lo.
+- As trocas entre pessoas foram ligadas pelo Pedro em 24/12/2026 (`trades.enabled` no `cards.json`). Regras dele: só repetidas, só mesma raridade, quem recebe pode já ter a carta, tela própria no menu, confirmação dos dois lados (cada lado fica verde) e espera de 5 segundos antes de concluir, com cancelar no meio. Não afrouxe nenhuma dessas regras sem ele pedir. Sem conversa, lista pública nem notificação. Quem move as cartas é só a função `finish_trade`, no banco (013); `confirm_trade` (011) ficou sem uso.
 - Peça de perfil que é livre não passa a ser bloqueada. A lista fica em `src/services/pecas.ts`.
-- Nome, cores, cartas, títulos e climas das coleções vêm do `cards.json`; não fixe um tema no código.
+- Nome, cores, cartas, títulos e climas das coleções vêm do `cards.json`; não fixe um tema no código. As imagens do clima (`weather-pieces`) ficam em `web/public/clima/` e são públicas para quem está logado: nunca coloque arte de carta ou de artista lá. Não abra essas imagens; para testar, use só os exemplos neutros.
 
 ## Outros cuidados
 

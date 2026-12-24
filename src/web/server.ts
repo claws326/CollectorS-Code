@@ -25,14 +25,15 @@ import { getProgress, redeemTarget, setTarget, TargetError } from "../services/p
 import { ItemError, profileItems, redeemItem } from "../services/itens.js";
 import { pieces, testReward } from "../services/pecas.js";
 import {
-  closeTrade, confirmTrade, findOffer, getTrades, tradeNotice, markTradesSeen, offerTrade, proposeTrade, setTradesOn, TradeError, tradesEnabled,
+  closeTrade, findOffer, setTradeOk, getTrades, tradeNotice, markTradesSeen, offerTrade, proposeTrade, setTradesOn, TradeError, tradesEnabled,
   type TradeErrorCode,
 } from "../services/trocas.js";
 import { deleteUserData } from "../services/dados.js";
 import { count, logVisit } from "../services/historico.js";
 import { getSeen, markSeen } from "../services/vistos.js";
 import { NotReadyError } from "../services/banco.js";
-import { getProfileSettings, getStoredName, ProfileError, searchPlayers, updateProfile } from "../services/profile.js";
+import { getProfileSettings, getStoredName, listPlayers, ProfileError, searchPlayers, updateProfile } from "../services/profile.js";
+import { nameMatches } from "../services/perfil-dados.js";
 import { avatarUrl, discordAvatarSource, exchangeCode, userFromToken, type DiscordUser } from "./auth.js";
 import { compact, compactFile, encodingFor } from "./compactar.js";
 import { isMediaSize, reducedImage } from "./imagens.js";
@@ -318,6 +319,8 @@ async function tradesView(userId: string) {
     return card ? (owned.has(card.id) ? publicCard(card, userId) : lockedCard(card)) : null;
   };
   const { offer, proposal } = trades;
+  // Quanto falta da espera de 5 segundos, contado no servidor (o relógio do aparelho pode estar errado).
+  const left = (row: { ready_at: string | null }) => (row.ready_at ? Math.max(0, Date.parse(row.ready_at) - Date.now()) : null);
   return {
     ...base,
     on: true,
@@ -331,18 +334,29 @@ async function tradesView(userId: string) {
       give: view(offer.from_card),
       get: view(offer.to_card),
       other: await personName(offer.to_id),
+      myOk: offer.from_ok,
+      theirOk: offer.to_ok,
+      msLeft: left(offer),
     },
     proposal: proposal && {
       id: proposal.id,
       code: proposal.code,
       status: proposal.status,
       expiresAt: proposal.expires_at,
+      proposal: proposal.proposal,
       give: view(proposal.to_card),
       get: view(proposal.from_card),
       other: await personName(proposal.from_id),
+      myOk: proposal.to_ok,
+      theirOk: proposal.from_ok,
+      msLeft: left(proposal),
     },
     results: await Promise.all(
-      trades.results.map(async (row) => ({ done: row.status === "feita", get: view(row.from_card), other: await personName(row.from_id) })),
+      trades.results.map(async ({ row, side }) => ({
+        done: row.status === "feita",
+        get: view(side === "to" ? row.from_card : row.to_card),
+        other: await personName(side === "to" ? row.from_id : row.to_id),
+      })),
     ),
   };
 }
@@ -365,13 +379,8 @@ function tradeErrorMessage(code: TradeErrorCode): Text {
       return tx("Este código não vale. Confira ou peça outro.", "This code isn't valid. Check it or ask for a new one.");
     case "OWN_CODE":
       return tx("Este código é seu. Passe para um amigo.", "This is your own code. Give it to a friend.");
-    case "ALREADY_OWNED":
-      return tx("Você já tem esta carta. Peça outra ao seu amigo.", "You already have this card. Ask your friend for another one.");
-    case "ONE_OWNS":
-      return tx("Um de vocês já tem uma dessas cartas. Nada mudou.", "One of you already has one of these cards. Nothing changed.");
     case "OTHER_CANNOT":
       return tx("A outra pessoa não pode trocar agora.", "The other person can't trade right now.");
-    case "OTHER_OWNS":
     case "SAME_CARD":
       return tx("Essa carta não serve para esta troca.", "That card doesn't work for this trade.");
     case "RARITY":
@@ -443,7 +452,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
           descriptionEn: album["description-en"] ?? null,
           size: album.size,
           cards: album.cardIds,
-          reward: { id: rewardOf(album), ...rewardTitle(album), weather: album.weather ?? null },
+          reward: { id: rewardOf(album), ...rewardTitle(album), weather: album.weather ?? null, weatherPieces: album.weather ? (album["weather-pieces"] ?? []) : [] },
         })),
         backgrounds: backgroundPresets.map(({ id, name, nameEn }) => ({
           id,
@@ -522,7 +531,9 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
               ? tx("Você só pode mostrar cartas que tem.", "You can only show cards you own.")
               : error.code === "REWARD_NOT_EARNED"
                 ? tx("Você ainda não ganhou este prêmio.", "You haven't earned this reward yet.")
-                : tx("Escolha inválida.", "Invalid choice.")
+                : error.code === "INVALID_BIO"
+                  ? tx("A descrição pode ter até 100 caracteres.", "The description can have up to 100 characters.")
+                  : tx("Escolha inválida.", "Invalid choice.")
           )[lang];
           return sendJson(res, 400, { error: error.code, message });
         }
@@ -641,18 +652,13 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
     }
 
     case "POST /api/trades/confirm": {
+      // Confirma (ok: true, o lado da pessoa fica verde) ou desfaz a confirmação (ok: false). Com os dois
+      // confirmados, a troca acontece sozinha em 5 segundos (src/services/trocas.ts).
       const user = await requireUser(req);
       rateLimit(`trade-write:${user.id}`, 20);
-      const { id, proposal } = await readJson(req);
-      const card = await confirmTrade(user.id, id, proposal);
-      const after = await getCollection(user.id)
-        .then((entries) => new Set(entries.map((entry) => entry.card.id)))
-        .then((owned) => Promise.all([getProgress(user.id, owned), syncRewards(user.id, owned)]))
-        .catch(logAfterSave);
-      return sendJson(res, 200, {
-        card: publicCard(card, user.id),
-        after: after && { progress: after[0], rewards: [...after[1].earned] },
-      });
+      const { id, proposal, ok } = await readJson(req);
+      await setTradeOk(user.id, id, proposal, ok);
+      return sendJson(res, 200, await tradesView(user.id));
     }
 
     case "POST /api/trades/close": {
@@ -675,9 +681,29 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
       // Busca de pessoas pelo nome, para ver o perfil delas.
       const user = await requireUser(req);
       rateLimit(`players:${user.id}`, 40);
-      const players = await searchPlayers(url.searchParams.get("q") ?? "");
+      const query = url.searchParams.get("q") ?? "";
+      const players = await searchPlayers(query);
+      // A própria pessoa aparece quando busca pelo nome dela no Discord (@usuário, nome ou apelido), mesmo com
+      // o perfil fechado, como no /perfil do Discord. Os outros continuam só com perfil aberto.
+      if (!players.some((player) => player.id === user.id)) {
+        const stored = await getStoredName(user.id).catch(() => null);
+        if (nameMatches(query, [user.username, user.global_name, stored?.display_name, stored?.user_name])) {
+          players.unshift({ id: user.id, name: user.global_name ?? user.username, username: user.username });
+        }
+      }
       return sendJson(res, 200, {
         players: await Promise.all(players.map(async (player) => ({ ...player, avatar: await avatarOf(player.id) }))),
+      });
+    }
+
+    case "GET /api/players/list": {
+      // Lista de perfis abertos, embaixo da busca. Só para quem está logado; quem fechou o perfil não aparece.
+      const user = await requireUser(req);
+      rateLimit(`players-list:${user.id}`, 30);
+      const { players, more } = await listPlayers(Number(url.searchParams.get("from") ?? 0));
+      return sendJson(res, 200, {
+        players: await Promise.all(players.map(async (player) => ({ ...player, avatar: await avatarOf(player.id) }))),
+        more,
       });
     }
 

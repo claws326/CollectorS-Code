@@ -11,7 +11,7 @@ import { openCompletionScene } from "./cena";
 import { openTargetPicker, progressPanel, saveTarget } from "./progress";
 import { avatarElement } from "./avatar";
 import { forgetOpened, isNew, loadOpened, markOpened } from "./novas";
-import { newPieces, pieceNews, setPieces, setRarityColors } from "./pecas";
+import { newPieces, pieceNews, setPieces } from "./pecas";
 import { profilePage } from "./profile";
 import { saveTradesSetting, tradesPage } from "./trocas";
 import { signIn, signOut } from "./session";
@@ -201,8 +201,6 @@ async function loadCatalog() {
   state.albumsById = new Map(catalog.albums.map((album) => [album.id, album]));
   setBackgroundPresets(catalog.backgrounds);
   setPieces(catalog.pieces, catalog.testReward);
-  const used = new Set(catalog.cards.filter((card) => !card.special).map((card) => card.rarity));
-  setRarityColors(catalog.rarities.filter((rarity) => used.has(rarity.id)).map((rarity) => rarity.color));
 }
 
 /** Cartas que acabaram de sair no pacote: troca a versão bloqueada pela completa. */
@@ -628,50 +626,93 @@ function userMenu(me: Me) {
   return wrapper;
 }
 
-/** Janela para procurar pessoas pelo nome e abrir o perfil delas. */
+type FoundPlayer = PublicUser & { username: string | null };
+
+/** Quantos nomes da lista de perfis abertos aparecem antes do "… ver mais". */
+const listPreview = 8;
+
+/** Janela para procurar pessoas pelo nome e abrir o perfil delas, com a lista de perfis abertos embaixo. */
 function openPlayerSearch() {
   const input = el("input", { type: "search", class: "picker__search", placeholder: t().searchPlaceholder, ariaLabel: t().searchTitle });
   const results = el("div", { class: "players", role: "list" });
   const hint = el("p", { class: "muted picker__status", role: "status" }, t().searchMin);
   const closeButton = el("button", { class: "icon-button overlay__close", type: "button", ariaLabel: t().close }, "✕");
 
+  const playerButton = (player: FoundPlayer) =>
+    el(
+      "button",
+      {
+        class: "player",
+        type: "button",
+        role: "listitem",
+        onclick: () => {
+          close();
+          goTo({ name: "profile", userId: player.id === state.me!.user.id ? "me" : player.id });
+        },
+      },
+      avatarElement(player, null),
+      el("span", {}, el("strong", {}, player.name), player.username ? el("small", { class: "muted" }, `@${player.username}`) : null),
+    );
+
+  // Lista de perfis abertos: 8 nomes e, se tiver mais, o "… ver mais" (que busca mais no servidor).
+  const listItems = el("div", { class: "players players--lista", role: "list", ariaLabel: t().openProfiles });
+  const listStatus = el("p", { class: "muted picker__status", role: "status" }, t().loadingList);
+  const moreButton = el("button", { class: "players__mais", type: "button", hidden: true }, t().seeMore);
+  const list = el("section", { class: "players-lista" }, el("h3", {}, t().openProfiles), listStatus, listItems, moreButton);
+  const loaded: FoundPlayer[] = [];
+  let shown = 0;
+  let serverHasMore = true;
+  let loading = false;
+
+  const renderList = () => {
+    listItems.replaceChildren(...loaded.slice(0, shown).map(playerButton));
+    listStatus.textContent = loaded.length ? "" : t().noOpenProfiles;
+    moreButton.hidden = shown >= loaded.length && !serverHasMore;
+  };
+  const showMore = async (count: number) => {
+    if (loading) return;
+    loading = true;
+    moreButton.disabled = true;
+    try {
+      if (shown + count > loaded.length && serverHasMore) {
+        const page = await api<{ players: FoundPlayer[]; more: boolean }>(`/api/players/list?from=${loaded.length}`);
+        loaded.push(...page.players.filter((player) => !loaded.some((known) => known.id === player.id)));
+        serverHasMore = page.more && page.players.length > 0;
+      }
+      shown = Math.min(shown + count, loaded.length);
+      renderList();
+    } catch (error) {
+      listStatus.textContent = error instanceof ApiError ? error.message : t().searchError;
+    } finally {
+      loading = false;
+      moreButton.disabled = false;
+    }
+  };
+  moreButton.addEventListener("click", () => void showMore(20));
+  void showMore(listPreview);
+
   let timer = 0;
   let request = 0;
   input.addEventListener("input", () => {
     window.clearTimeout(timer);
-    const query = input.value.trim();
+    // Nome ou @usuário: o @ do começo não conta (o servidor também tira).
+    const query = input.value.trim().replace(/^@+/, "");
     if (query.length < 2) {
+      ++request;
       results.replaceChildren();
       hint.textContent = t().searchMin;
+      list.hidden = false;
       return;
     }
+    list.hidden = true;
     hint.textContent = t().searching;
     timer = window.setTimeout(async () => {
       const current = ++request;
       try {
-        const { players } = await api<{ players: (PublicUser & { username: string | null })[] }>(
-          `/api/players?q=${encodeURIComponent(query)}`,
-        );
+        const { players } = await api<{ players: FoundPlayer[] }>(`/api/players?q=${encodeURIComponent(query)}`);
         if (current !== request) return;
         hint.textContent = players.length ? "" : t().nobody;
-        results.replaceChildren(
-          ...players.map((player) =>
-            el(
-              "button",
-              {
-                class: "player",
-                type: "button",
-                role: "listitem",
-                onclick: () => {
-                  close();
-                  goTo({ name: "profile", userId: player.id === state.me!.user.id ? "me" : player.id });
-                },
-              },
-              avatarElement(player, null),
-              el("span", {}, el("strong", {}, player.name), player.username ? el("small", { class: "muted" }, `@${player.username}`) : null),
-            ),
-          ),
-        );
+        results.replaceChildren(...players.map(playerButton));
       } catch (error) {
         if (current === request) hint.textContent = error instanceof ApiError ? error.message : t().searchError;
       }
@@ -682,7 +723,7 @@ function openPlayerSearch() {
     "div",
     { class: "overlay", role: "dialog", ariaModal: "true", ariaLabel: t().searchTitle },
     closeButton,
-    el("div", { class: "picker" }, el("h2", {}, t().searchTitle), input, hint, results),
+    el("div", { class: "picker" }, el("h2", {}, t().searchTitle), input, hint, results, list),
   );
   const close = () => {
     document.removeEventListener("keydown", onKey);
@@ -728,7 +769,7 @@ const obtainedCards = () => state.catalog!.cards.filter((card) => !card.special 
 
 /** Avisa se as cartas novas liberaram alguma peça de perfil. */
 function tellNewPieces(before: Card[]) {
-  const fresh = newPieces(before, obtainedCards(), state.catalog!.cards);
+  const fresh = newPieces(before, obtainedCards());
   if (fresh.length) showTip(fresh.map(pieceNews).join(" · "));
 }
 
@@ -740,7 +781,7 @@ function openPack(first = false) {
     albumsById: state.albumsById,
     count: state.me!.pack.count,
     first,
-    unlocked: () => newPieces(before, obtainedCards(), state.catalog!.cards),
+    unlocked: () => newPieces(before, obtainedCards()),
     onStale: reloadMe,
     wasSaved: () => wasSaved(),
     onOpened: ({ cards: opened, after }) => {

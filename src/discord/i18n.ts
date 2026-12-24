@@ -87,6 +87,11 @@ const pt = {
 
   // /perfil
   profileOf: (name: string) => `Perfil de ${name}`,
+  bannerOf: (name: string) => `Banner de ${name}`,
+  displayOf: (name: string) => `Display de ${name}`,
+  displayEmpty: "Esse Display ainda não tem cartas para mostrar.",
+  profileNotFound: (name: string) => `Não achei um perfil aberto com o nome “${name}”. Confira o nome de usuário ou use a menção (@).`,
+  needsName: "Diga de quem: escolha a pessoa em “usuario” ou escreva o nome em “nome”.",
   title: (name: string) => `🏅 ${name}`,
   inCollection: (have: number, total: number) => `📖 **${have}/${total}** cartas na coleção`,
   featured: (card: string) => `🖼️ Em destaque: **${card}**`,
@@ -170,6 +175,11 @@ const en: Messages = {
   seeFullInventory: "See the full inventory, with missing cards, albums and the holographic effect, using the button below.",
 
   profileOf: (name) => `${name}'s profile`,
+  bannerOf: (name) => `${name}'s banner`,
+  displayOf: (name) => `${name}'s display`,
+  displayEmpty: "This display has no cards to show yet.",
+  profileNotFound: (name) => `I couldn't find an open profile named “${name}”. Check the username or use a mention (@).`,
+  needsName: "Say whose: pick the person in “user” or type the name in “name”.",
   title: (name) => `🏅 ${name}`,
   inCollection: (have, total) => `📖 **${have}/${total}** cards in the collection`,
   featured: (card) => `🖼️ Featured: **${card}**`,

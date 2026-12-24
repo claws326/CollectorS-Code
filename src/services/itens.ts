@@ -10,7 +10,6 @@ import { supabase } from "./supabase.js";
 
 export const profileItems = [
   { id: "item:lua-vermelha", kind: "fundo", value: "preset:premio-lua-vermelha", name: "Lua Vermelha", nameEn: "Red Moon" },
-  { id: "item:escamas", kind: "moldura", value: "escamas", name: "Escamas", nameEn: "Scales" },
   { id: "item:mare-alta", kind: "fundo", value: "preset:premio-mare-alta", name: "Maré Alta", nameEn: "High Tide" },
 ] as const;
 

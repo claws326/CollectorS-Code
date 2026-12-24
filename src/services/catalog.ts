@@ -11,6 +11,8 @@ export type { Album, Rarity } from "./catalog-schema.js";
 const catalogPath = fileURLToPath(new URL("../../catalog/cards.json", import.meta.url));
 // Gerado pelo `npm run catalog:upload`: onde estão as cartas montadas (com moldura).
 const manifestPath = fileURLToPath(new URL("../../catalog/gerado.json", import.meta.url));
+// Imagens que caem no clima ("weather-pieces"). O build copia para web/dist/clima/.
+const weatherFolders = ["../../web/public/clima/", "../../web/dist/clima/"].map((folder) => fileURLToPath(new URL(folder, import.meta.url)));
 
 /** Modo de teste: ligado só pelos comandos npm run start:teste e npm run dev. */
 export const testMode = process.argv.includes("--teste");
@@ -85,6 +87,11 @@ function loadCatalog() {
   const uncredited = cards.filter((card) => card.active && !card.test && !card.artist).map((card) => card.name);
   if (uncredited.length) {
     console.warn(`⚠ Cartas sem o crédito do artista (${uncredited.join(", ")}). Preencha "artist" em catalog/cards.json.`);
+  }
+
+  const missingPieces = parsedAlbums.flatMap((album) => album["weather-pieces"] ?? []).filter((name) => !weatherFolders.some((folder) => existsSync(folder + name)));
+  if (missingPieces.length) {
+    console.warn(`⚠ Imagens do clima que não achei (${missingPieces.join(", ")}). Coloque em web/public/clima/ e rode "npm run build".`);
   }
 
   // Álbum de cada carta (o primeiro, se a coleção estiver em mais de um).

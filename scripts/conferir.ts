@@ -80,6 +80,20 @@ async function migration11(): Promise<State["migration11"]> {
   return tableError ? "falta" : "antiga";
 }
 
+/** A 012 foi rodada? Só lê: a lista de perfis abertos, pedindo um nome. */
+async function migration12(): Promise<State["migration12"]> {
+  const { error } = await supabase.rpc("list_players", { p_offset: 0, p_limit: 1 });
+  if (error && !isMissing(error)) unreachable(error);
+  return error ? "falta" : "atual";
+}
+
+/** A 013 foi rodada? Só lê: pede para concluir a troca 0, que não existe (a função para antes de gravar). */
+async function migration13(): Promise<State["migration13"]> {
+  const { error } = await supabase.rpc("finish_trade", { p_trade_id: 0, p_timezone: "UTC", p_rules: {} });
+  if (error && !isMissing(error)) unreachable(error);
+  return error ? "falta" : "atual";
+}
+
 // ---------------------------------------------------------------- imagens
 async function checkImages(): Promise<Pick<State, "bucket" | "missingImages" | "testArt">> {
   const file = join(root, "catalog/gerado.json");
@@ -136,6 +150,8 @@ const state: State = {
   running: await isRunning(),
   oldIds: missingTable ? 0 : await countOldIds(),
   migration11: missingTable ? "falta" : await migration11(),
+  migration12: missingTable ? "falta" : await migration12(),
+  migration13: missingTable ? "falta" : await migration13(),
   ...(await checkImages()),
   build: checkBuild(),
 };

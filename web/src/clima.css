@@ -17,6 +17,13 @@
   opacity: 0.75;
   animation: clima-cai linear infinite;
 }
+/* Imagem escolhida no cards.json ("weather-pieces"): cabe inteira num quadrado do tamanho da peça,
+   sem esticar nem cortar, qualquer que seja o tamanho do arquivo. */
+.clima span.clima__imagem {
+  width: var(--size);
+  height: var(--size);
+  background: center / contain no-repeat;
+}
 @keyframes clima-cai {
   from {
     transform: translate(0, -40px) rotate(0);

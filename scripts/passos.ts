@@ -9,6 +9,10 @@ export type State = {
   /** Coleções, favoritos, mostruários ou álbuns ainda com a identificação antiga (exemplo-*). */
   oldIds: number;
   migration11: "falta" | "antiga" | "atual";
+  /** 012: lista de perfis abertos embaixo da busca do site. */
+  migration12: "falta" | "atual";
+  /** 013: trocas com confirmação dos dois lados e espera de 5 segundos. */
+  migration13: "falta" | "atual";
   /** null = o bucket ainda não existe. */
   bucket: "privado" | "publico" | null;
   /** Cartas ativas sem a imagem pronta no Supabase. */
@@ -51,6 +55,12 @@ export function describe(state: State): Line[] {
             antiga: { ok: false, text: "Banco: a 011 foi rodada, mas numa versão anterior." },
             atual: { ok: true, text: "Banco: a 011 está na versão atual." },
           }[state.migration11],
+          state.migration12 === "atual"
+            ? { ok: true, text: "Banco: a 012 (lista de perfis) foi rodada." }
+            : { ok: false, text: "Banco: a 012 (lista de perfis) ainda não foi rodada." },
+          state.migration13 === "atual"
+            ? { ok: true, text: "Banco: a 013 (confirmação das trocas) foi rodada." }
+            : { ok: false, text: "Banco: a 013 (confirmação das trocas) ainda não foi rodada." },
         ]),
     state.bucket === null
       ? { ok: false, text: "Imagens: a pasta das cartas ainda não existe no Supabase." }
@@ -92,6 +102,12 @@ export function nextSteps(state: State): Step[] {
       why: state.migration11 === "antiga" ? "O arquivo mudou desde a última vez. Pode rodar de novo: não apaga cartas." : "Liga as novidades. Não apaga cartas.",
       stopBot: true,
     });
+  }
+  if (state.migration12 !== "atual") {
+    steps.push({ run: sql("supabase/migrations/012_lista_de_perfis.sql"), why: "Liga a lista de perfis abertos embaixo da busca do site. Não apaga nada." });
+  }
+  if (state.migration13 !== "atual") {
+    steps.push({ run: sql("supabase/migrations/013_trocas_dupla_confirmacao.sql"), why: "Sem ela, ninguém consegue confirmar uma troca. Não apaga nada." });
   }
   if (state.bucket !== "privado" || state.missingImages.length || state.testArt === "misturada") {
     const neutral = state.testArt === "misturada" || state.testArt === "neutra";

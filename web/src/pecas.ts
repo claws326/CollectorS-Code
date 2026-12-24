@@ -1,6 +1,9 @@
 import "./pecas.css";
 import { avatarElement } from "./avatar";
 import type { Album, Card, Look, Piece, PieceKind, PublicUser, TitleReward } from "./api";
+
+/** Cor livre de destaque, do seletor RGB. */
+export const isAccentColor = (value: string | null): value is string => Boolean(value && /^#[0-9a-f]{6}$/i.test(value));
 import { el } from "./card";
 import { pick, t } from "./i18n";
 
@@ -25,35 +28,30 @@ export const isTestPiece = (piece: Piece) => Boolean(testReward && piece.reward 
 /** "Nova estampa: Lascas", para o resumo do pacote e os avisos. */
 export const pieceNews = (piece: Piece) => (piece.kind === "moldura" ? t().newFrame : t().newPattern)(pick(piece.name, piece.nameEn));
 
-/** Quantas raridades a pessoa já tem, das que têm carta. As especiais não contam. */
-export function rarityProgress(owned: Card[], all: Iterable<Card>) {
-  const count = (cards: Iterable<Card>) => new Set([...cards].filter((card) => !card.special).map((card) => card.rarity)).size;
-  return { have: count(owned), total: count(all) };
-}
-
 /** Peças liberadas pelas cartas que acabaram de chegar. */
-export function newPieces(before: Card[], now: Card[], all: Card[]) {
-  const can = (piece: Piece, cards: Card[]) => {
-    const { have, total } = rarityProgress(cards, all);
-    return (!piece.cards || cards.length >= piece.cards) && (!piece.everyRarity || have >= total);
-  };
-  return list.filter((piece) => (piece.cards || piece.everyRarity) && !can(piece, before) && can(piece, now));
+export function newPieces(before: Card[], now: Card[]) {
+  return list.filter((piece) => piece.cards && before.length < piece.cards && now.length >= piece.cards);
 }
 
 export const piecesOf = (kind: PieceKind) => list.filter((piece) => piece.kind === kind);
 
+/** Cor de destaque: a da peça ou a cor livre. null = sem destaque. */
+export const accentOf = (look: Pick<Look, "destaque">) =>
+  isAccentColor(look.destaque) ? look.destaque : (piecesOf("destaque").find((piece) => piece.id === look.destaque)?.color ?? null);
+
 /** Pinta o perfil com a cor de destaque escolhida (sem escolha, fica como sempre foi). */
 export function applyAccent(node: HTMLElement, look: Look) {
-  const color = piecesOf("destaque").find((piece) => piece.id === look.destaque)?.color;
+  const color = accentOf(look);
   if (color) node.style.setProperty("--destaque", color);
   else node.style.removeProperty("--destaque");
   node.classList.toggle("has-destaque", Boolean(color));
   return node;
 }
 
-/** Põe a estampa por cima do fundo e sempre atrás das cartas. */
-export function applyPattern(node: HTMLElement, look: Look) {
-  if (look.estampa) node.prepend(el("div", { class: `estampa estampa--${look.estampa}`, ariaHidden: "true" }));
+/** Põe a estampa por cima do fundo e sempre atrás das cartas. where: a do banner ("estampa") ou a do Display. */
+export function applyPattern(node: HTMLElement, look: Look, where: "estampa" | "estampa-display" = "estampa") {
+  const pattern = look[where];
+  if (pattern) node.prepend(el("div", { class: `estampa estampa--${pattern}`, ariaHidden: "true" }));
   return node;
 }
 
@@ -66,13 +64,6 @@ const outlines: Record<string, string> = {
 
 const color = "var(--destaque, var(--accent))";
 let gradients = 0;
-let rarityColors: string[] = [];
-
-/** Cores das raridades que têm carta, para a moldura "Cinco Cores". */
-export function setRarityColors(colors: string[]) {
-  // Vão para dentro de um SVG em texto: só cor no formato #rrggbb passa.
-  rarityColors = colors.filter((tone) => /^#[0-9a-f]{3,8}$/i.test(tone));
-}
 
 // Texto fixo do código, nunca da pessoa: por isso pode ir em innerHTML.
 function frameMarkup(frame: string, outline: string) {
@@ -92,20 +83,6 @@ function frameMarkup(frame: string, outline: string) {
       );
     case "brilho":
       return line('stroke-width="4" class="moldura__brilho"');
-    case "escamas":
-      return (
-        `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fe3c4"/><stop offset=".5" stop-color="#1f8f7a"/><stop offset="1" stop-color="#c8a24a"/></linearGradient></defs>` +
-        `<path d="${outline}" fill="none" stroke="url(#${id})" stroke-width="10" stroke-linejoin="round"/>` +
-        `<path d="${outline}" pathLength="120" fill="none" stroke="rgba(4,30,28,.6)" stroke-width="10" stroke-dasharray="1 3"/>` +
-        `<path d="${outline}" pathLength="120" fill="none" stroke="rgba(4,30,28,.6)" stroke-width="2" stroke-dasharray="3 1" stroke-dashoffset="3"/>`
-      );
-    case "cinco-cores": {
-      // Uma faixa por raridade, nas cores do catálogo.
-      const size = 120 / Math.max(rarityColors.length, 1);
-      return rarityColors
-        .map((tone, index) => `<path d="${outline}" pathLength="120" fill="none" stroke="${tone}" stroke-width="8" stroke-dasharray="${size - 1} ${121 - size}" stroke-dashoffset="${-index * size}"/>`)
-        .join("");
-    }
     case "primeiro-teste":
       return (
         `<path d="${outline}" fill="none" stroke="#101820" stroke-width="10" stroke-linejoin="round"/>` +
@@ -121,6 +98,21 @@ function frameMarkup(frame: string, outline: string) {
 export function frameElement(frame: string, shape: string | null) {
   const wrapper = el("span", { class: "moldura", ariaHidden: "true" });
   wrapper.innerHTML = `<svg viewBox="-64 -64 128 128">${frameMarkup(frame, outlines[shape ?? "circulo"] ?? outlines.circulo!)}</svg>`;
+  return wrapper;
+}
+
+/**
+ * Ícone de uma forma com a moldura escolhida (sem moldura, só o contorno). Usado nas opções de forma,
+ * para mostrar como a moldura fica em cada uma.
+ */
+export function shapeIcon(shape: string, frame: string | null) {
+  const outline = outlines[shape] ?? outlines.circulo!;
+  const wrapper = el("span", { class: "forma-icone", ariaHidden: "true" });
+  // Texto fixo do código, nunca da pessoa: por isso pode ir em innerHTML.
+  wrapper.innerHTML =
+    `<svg viewBox="-64 -64 128 128"><path d="${outline}" transform="scale(.82)" fill="var(--panel-3)"/>` +
+    (frame ? frameMarkup(frame, outline) : `<path d="${outline}" fill="none" stroke="${color}" stroke-width="5" stroke-linejoin="round"/>`) +
+    `</svg>`;
   return wrapper;
 }
 

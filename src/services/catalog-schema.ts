@@ -52,6 +52,10 @@ const holoTypeSchema = z
 /** Climas prontos para o mostruário. */
 export const weathers = ["doces"] as const;
 
+/** Nome de uma imagem do clima: só o arquivo, sem pastas (fica em web/public/clima/). */
+export const weatherPiecePattern = /^[A-Za-z0-9][A-Za-z0-9_-]*\.(png|webp|svg)$/i;
+export const maxWeatherPieces = 8;
+
 /** Texto opcional: "" conta como não preenchido. */
 const optionalText = (max: number) =>
   z
@@ -143,14 +147,21 @@ const albumSchema = z.object({
   "reward-title-en": optionalText(40),
   /** Clima do mostruário, também prêmio do álbum (visual em web/src/clima.css). */
   weather: z.enum(weathers).optional(),
+  /**
+   * Imagens que caem no clima, no lugar dos emojis (arquivos em web/public/clima/).
+   * Sem esta lista, o clima usa os emojis de sempre.
+   */
+  "weather-pieces": z
+    .array(z.string().trim().regex(weatherPiecePattern, 'Use só o nome do arquivo, com letras, números, - ou _, terminado em .png, .webp ou .svg (ex.: "bala.png").'))
+    .min(1)
+    .max(maxWeatherPieces, `No máximo ${maxWeatherPieces} imagens no clima.`)
+    .optional(),
 });
 
 /** Trocas entre pessoas. Sem este bloco no cards.json, elas ficam desligadas e não aparecem em lugar nenhum. */
 const tradesSchema = z
   .object({
     enabled: z.boolean().default(false),
-    /** Distância máxima entre as raridades: 0 = só a mesma, 1 = vizinha. */
-    "max-rarity-distance": z.number().int().min(0).max(10).default(1),
     "per-day": z.number().int().min(1).max(20).default(1),
     /** Conta nova não troca: pacotes abertos e dias desde o primeiro. */
     "min-packs": z.number().int().min(0).max(100).default(3),
@@ -174,6 +185,22 @@ const catalogSchema = z
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["albums", index, "id"], message: `ID de álbum repetido: ${album.id}` });
       }
       albumIds.add(album.id);
+      const pieces = album["weather-pieces"];
+      if (pieces && !album.weather) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["albums", index, "weather-pieces"],
+          message: `O álbum "${album.title}" tem "weather-pieces", mas não tem "weather". Preencha "weather" (ex.: "doces") para o clima aparecer.`,
+        });
+      }
+      const repeated = pieces?.filter((name, at) => pieces.findIndex((other) => other.toLowerCase() === name.toLowerCase()) !== at);
+      if (repeated?.length) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["albums", index, "weather-pieces"],
+          message: `Imagem repetida no clima do álbum "${album.title}": ${[...new Set(repeated)].join(", ")}.`,
+        });
+      }
       const count = catalog.cards.filter((card) => card.active && !card.special && card.collection === album.collection).length;
       if (count > album.size) {
         ctx.addIssue({

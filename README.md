@@ -11,20 +11,21 @@ Documentação completa das funcionalidades: **`CollectorS - Funcionalidades.pdf
 | Onde | O quê |
 | --- | --- |
 | `/pacote` | Abre o pacote do dia: 3 cartas, reveladas uma a uma (da mais comum para a mais rara). Cartas holográficas chegam como **GIF animado**. Reinicia à meia-noite (`PACK_TIME_ZONE`). Cada carta tem os botões **⭐ favoritar** (com o total de favoritos) e **📒 ver o álbum**. |
-| `/colecao [usuario] [pagina]` | Mostra a coleção, com o progresso (`12/40 · 30%`), menus para **⭐ favoritar** e **📒 ver o álbum** de cada carta, e o botão **Abrir inventory**. |
+| `/colecao [usuario] [pagina]` | Mostra a coleção, com o progresso (`12/40 · 30%`), menus para **⭐ favoritar** e **📒 ver o álbum** de cada carta, e o botão **Abrir inventory**. Holográficas como **GIF animado** (até 8 MB de GIFs por página; o resto vai como imagem parada). |
 | `/figurinha carta:<nome>` | Envia a figurinha vinculada a uma carta que a pessoa já tem. |
 | `/apagar-dados` | Apaga tudo o que a plataforma guarda de quem usou o comando, depois de confirmar. |
 | `/inventory` | Abre a **Activity**: inventory com o verso neutro das cartas que faltam, quantidade de cada carta, favoritos, holo que segue o mouse/toque/giroscópio, abertura do pacote animada e o **perfil**. |
-| `/perfil [usuario]` | Mostra o perfil de alguém no Discord: carta em destaque, progresso da coleção e dos álbuns. Com o perfil fechado, `/perfil`, `/colecao` e `/pacote` respondem só para a própria pessoa, com o botão **📣 Mostrar no canal**. |
+| `/perfil [nome] [usuario]` | Mostra o perfil de alguém no Discord: imagem do Display (o banner fica só no `/banner`), descrição, título, progresso da coleção e dos álbuns. Com o perfil fechado, `/perfil`, `/banner`, `/display`, `/colecao` e `/pacote` respondem só para a própria pessoa, com o botão **📣 Mostrar no canal**. |
+| `/banner nome:<pessoa>` / `/display nome:<pessoa>` | Só a imagem do banner ou do Display de alguém. Em `nome` vale o nome de usuário, o `@usuário`, o apelido ou a menção; as sugestões e a busca mostram só perfis abertos (`src/discord/alvo.ts`). No canal, carta especial não entra no Display. As imagens são montadas por `src/services/vitrine.ts` (cada carta passa por `marca.ts`) com o fundo e a estampa de `src/services/vitrine-desenho.ts`, uma cópia aproximada do CSS do site. |
 | Página web | O mesmo inventory fora do Discord, com login pelo Discord (opcional, via `PUBLIC_URL`). |
 
 **Pacotes e repetidas:** cada pessoa ganha 1 pacote por dia, e eles se acumulam até 7. Carta repetida vale 1 ponto, e 10 pontos (`pointsPerCard` no `cards.json`) dão uma carta escolhida entre as que faltam.
 
 **Privacidade:** o perfil começa fechado e fora da busca. Em **⚙️ Configurações** dá para abrir o perfil e apagar os próprios dados.
 
-**Prêmios:** completar um álbum libera um título e, se o álbum tiver `weather`, um clima no mostruário (`reward-title`, `reward-title-en` e `weather` no `cards.json`). Com todas as cartas, a barra das repetidas libera três itens de perfil (`src/services/itens.ts`).
+**Prêmios:** completar um álbum libera um título e, se o álbum tiver `weather`, um clima no mostruário (`reward-title`, `reward-title-en` e `weather` no `cards.json`). Com `weather`, o campo opcional `weather-pieces` troca os emojis por imagens: lista de 1 a 8 nomes de arquivo (`.png`, `.webp` ou `.svg`, só letras, números, `-` e `_`) que ficam em `web/public/clima/` e vão para `web/dist/clima/` no build. A página encolhe cada uma para caber num quadrado (`background-size: contain`, em `web/src/clima.css`); o catálogo recusa nome inválido, repetido ou lista sem `weather`, e o terminal avisa se faltar o arquivo (`src/services/catalog.ts`). Exemplos neutros: `exemplo-circulo.svg` e `exemplo-estrela.svg`. Teste: `testes/clima.test.ts`. Com todas as cartas, a barra das repetidas libera dois itens de perfil, os fundos Lua Vermelha e Maré Alta (`src/services/itens.ts`).
 
-**Trocas entre pessoas (desligadas):** uma repetida por outra, com um código passado por fora do app. Ligam com `"trades": { "enabled": true }` no `cards.json`, e cada pessoa ainda precisa ligar na própria conta. Os outros campos são `max-rarity-distance`, `per-day`, `min-packs` e `min-days`. Não ligue para menores antes de falar com um advogado. As regras estão na seção 3 do PDF.
+**Trocas entre pessoas (ligadas desde 24/12/2026):** uma repetida por outra **da mesma raridade** (quem recebe pode já ter a carta e ganha mais uma cópia; só não vale trocar a carta por ela mesma), com um código passado por fora do app, na tela **🔁 Trocas** do menu. Ligam com `"trades": { "enabled": true }` no `cards.json` (já está), e cada pessoa ainda precisa ligar na própria conta. Os outros campos são `per-day`, `min-packs` e `min-days` (o `max-rarity-distance` saiu: a raridade tem que ser igual, `sameRarity` em `src/services/trocas.ts`). Confirmação em dois passos: as duas pessoas confirmam (`POST /api/trades/confirm` com `ok`, função `set_trade_ok`; o lado de quem confirmou fica verde) e, com as duas confirmadas, a troca acontece em 5 segundos (`finishSeconds`), nos quais qualquer uma pode cancelar. Quem conclui é `finish_trade`, chamada por um temporizador do servidor e, se ele reiniciar, pela próxima leitura da tela (`getTrades`). A tela confere a cada 2 segundos durante a confirmação (`web/src/trocas.ts`). Precisa da migração `013_trocas_dupla_confirmacao.sql`. Risco: público com menores; ainda não há denunciar nem bloquear. As regras estão na seção 3 do PDF.
 
 **Cartas especiais:** `"special": true` no `cards.json`. Não saem em pacote; são entregues com `npm run carta:entregar`, junto com a moldura e o título do primeiro teste (`--so-carta` manda só a carta), e quem não tem não vê nada delas.
 
@@ -36,13 +37,15 @@ Documentação completa das funcionalidades: **`CollectorS - Funcionalidades.pdf
 
 **Favoritos:** cada pessoa tem sua lista, sem limite. A ⭐ marca e desmarca (clicar de novo tira dos favoritos), e o número ao lado é quantas pessoas favoritaram a carta. Só dá para favoritar cartas que você tem.
 
-**Perfil:** aberto pela bolinha com a foto, no canto do inventory (menu com Inventory, Perfil, Álbuns, Procurar pessoas e Configurações). Começa fechado; quem abre pode ser visto pelos outros (pelo **🔎 Procurar pessoas** ou pelo `/perfil`), mas só a dona edita. Não há envio de imagens.
+**Perfil:** aberto pela bolinha com a foto, no canto do inventory (menu com Inventory, Perfil, Álbuns, Procurar pessoas e Configurações). Começa fechado; quem abre pode ser visto pelos outros (pelo **🔎 Procurar pessoas** ou pelo `/perfil`), mas só a dona edita. O **🔎 Procurar pessoas** busca pelo nome de usuário, `@usuário` ou apelido do Discord (a própria pessoa sempre se acha, rota `GET /api/players`) e mostra embaixo a lista de perfis abertos em ordem alfabética: 8 nomes e "… ver mais" de 20 em 20 (`GET /api/players/list?from=N`, `listPlayers` em `src/services/profile.ts`, função `list_players` da 012). Não há envio de imagens.
 
-O botão **🎨 Personalizar** abre uma tela só, com o perfil mudando na hora e nada salvo até tocar em **Salvar**: disposição e cartas do mostruário, fundo e estampa, forma, moldura e cor de destaque da foto, e título. O **🎲 Me surpreenda** mistura o que a pessoa já tem. As peças ficam em `src/services/pecas.ts` (lista) e `web/src/pecas.css` (visual).
+O botão **🎨 Personalizar** abre uma aba lateral, com o perfil mudando na hora e nada salvo até tocar em **Salvar**. O menu tem dois níveis: **Coleção** (Display: disposição, cartas, fundo e estampa do Display; Álbuns: abre o álbum em tela cheia para arrumar e mudar o fundo) e **Perfil** (Fundo da página inteira, Título, Banner: fundo e estampa do banner, Descrição de até 100 caracteres, Foto: forma em ícone, moldura, cor de destaque e foto). O **🎨 Personalizar álbum**, ao lado da seção Álbuns, abre direto em Coleção → Álbuns. A cor de destaque aceita as 8 prontas ou qualquer cor pelo controle RGB (`web/src/cor.ts`: roda, brilho, `#rrggbb` e `R, G, B`). O **🎲 Me surpreenda** mistura o que a pessoa já tem. As peças ficam em `src/services/pecas.ts` (lista) e `web/src/pecas.css` (visual).
+
+No banco, `look` (em `user_profiles`) guarda as peças e também `estampa-display` (estampa do Display; `"nenhuma"` = sem estampa; sem a chave, usa a do banner), `fundo-pagina` e `descricao`, lidos e conferidos por `src/services/perfil-dados.ts`. Não precisa de migração. A cor livre de destaque fica em `look.destaque` como `#rrggbb`. A descrição é texto livre, sem filtro de conteúdo (decisão do dono): só tira quebras de linha e caracteres invisíveis. Saíram a moldura Escamas (era item da barra), a moldura Cinco Cores (objetivo "uma carta de cada raridade") e a estampa Constelação; quem usava volta ao padrão.
 
 O perfil tem duas seções, uma embaixo da outra:
 - **Mostruário:** até 3 cartas entre as que a pessoa tem (uma carta, lado a lado ou pódio), sobre um fundo pronto ou uma cor.
-- **Álbuns:** coleções menores, com um número fixo de vagas, definidas no `cards.json` (veja abaixo). Em **✏️ Arrumar**, a pessoa arrasta as cartas para mudar de lugar e puxa o canto ↘ para mudar o tamanho; em **🎨 Fundo**, escolhe o fundo da página. A página do álbum ocupa a largura do perfil (proporção 4:3), nada fica por cima das cartas, e tudo fica salvo na conta e se ajusta a qualquer tela.
+- **Álbuns:** coleções menores, com um número fixo de vagas, definidas no `cards.json` (veja abaixo). No editor em tela cheia (Personalizar → Coleção → Álbuns), a pessoa arrasta as cartas para mudar de lugar, puxa o canto ↘ para mudar o tamanho e escolhe o fundo; **Salvar** grava e volta ao perfil, **Cancelar** volta ao menu. Na página do perfil, o álbum é só para ver. A página do álbum ocupa a largura do perfil (proporção 4:3), nada fica por cima das cartas, e tudo fica salvo na conta e se ajusta a qualquer tela.
 
 Os fundos prontos ficam em `src/services/backgrounds.ts` (lista) e `web/src/backgrounds.css` (visual, classe `.bg--<id>`).
 
@@ -68,7 +71,7 @@ Um cuidado: projetos gratuitos **pausam depois de uma semana sem uso**. Com o bo
 1. Crie um projeto em <https://supabase.com>.
 2. Abra o **SQL Editor** e execute [`supabase/schema.sql`](supabase/schema.sql). Ele cria as tabelas, a função `claim_daily_pack` e o bucket **privado** `cards` (veja [Proteção das artes](#proteção-das-artes)).
    - Já usava a versão antiga (com a tabela `cards` no banco)? Rode [`supabase/migrations/002_catalogo_em_arquivo.sql`](supabase/migrations/002_catalogo_em_arquivo.sql). O início do arquivo tem uma consulta que exporta suas cartas no formato do `cards.json`.
-   - Projeto já existente? Rode também, em ordem, `004_quantidade_e_nomes.sql` (quantidade em `card_count`, nomes e servidor; já inclui a `003`) e `005_tabela_users.sql` (troca `daily_pack_claims` pela tabela `users`) e `006_renomear_user_daily_pack.sql` (renomeia `users` para `user_daily_pack`) e `007_favoritos_e_albuns.sql` (favoritos e arrumação dos álbuns) e `008_perfil.sql` (perfil e fundo dos álbuns) e `009_bucket_privado.sql` (fecha o bucket de imagens; o `npm run catalog:upload` também faz isso sozinho) e `010_ids_das_cartas.sql` (troca a identificação de teste das cartas reais, `exemplo-*`, por `carta-00N`; rode com o bot parado) e `011_plataforma.sql` (perfil fechado, apagar dados, histórico, pontos, pacotes guardados, prêmios, peças do perfil, trocas, medidas e comandos do teste; não apaga cartas, e o bot funciona sem ela, só sem essas novidades).
+   - Projeto já existente? Rode também, em ordem, `004_quantidade_e_nomes.sql` (quantidade em `card_count`, nomes e servidor; já inclui a `003`) e `005_tabela_users.sql` (troca `daily_pack_claims` pela tabela `users`) e `006_renomear_user_daily_pack.sql` (renomeia `users` para `user_daily_pack`) e `007_favoritos_e_albuns.sql` (favoritos e arrumação dos álbuns) e `008_perfil.sql` (perfil e fundo dos álbuns) e `009_bucket_privado.sql` (fecha o bucket de imagens; o `npm run catalog:upload` também faz isso sozinho) e `010_ids_das_cartas.sql` (troca a identificação de teste das cartas reais, `exemplo-*`, por `carta-00N`; rode com o bot parado) e `011_plataforma.sql` (perfil fechado, apagar dados, histórico, pontos, pacotes guardados, prêmios, peças do perfil, trocas, medidas e comandos do teste; não apaga cartas, e o bot funciona sem ela, só sem essas novidades). Depois, `012_lista_de_perfis.sql` (função `list_players`: lista de perfis abertos embaixo da busca do site; sem ela a lista fica vazia) e `013_trocas_dupla_confirmacao.sql` (trocas com as duas confirmações e a espera de 5 segundos: `set_trade_ok` e `finish_trade`; sem ela ninguém confirma uma troca).
 3. Em **Project Settings → API**, copie a **Project URL** e a chave **service_role** para o `.env`.
 
 **Opcional, e sem volta:** `supabase/opcional/apagar-servidores-antigos.sql` apaga de qual servidor do Discord vieram as cartas antigas. O jogo não usa mais esse dado. O `npm run conferir` avisa se ainda há algum guardado.
@@ -127,7 +130,7 @@ Copie o endereço `xxxx.trycloudflare.com` para o **Root Mapping** (passo 2.4) e
 ## 4. Adicionar cartas
 
 1. Coloque a **arte** em `catalog/images/` (PNG ou WebP). Pode ser só a ilustração: a borda é colocada automaticamente e a arte preenche a carta. A carta tem proporção 5:7 (ex.: 630×882); artes com outra proporção têm as pontas cortadas, e o campo `focus` escolhe que parte manter.
-2. Opcional: crie a **máscara holográfica** `nome.mask.png`, do mesmo tamanho da arte e em tons de cinza. **Branco brilha, preto não.** A borda da moldura já brilha sozinha; a máscara decide o brilho dentro da arte.
+2. Opcional: crie a **máscara holográfica** `nome.mask.png`, do mesmo tamanho da arte e em tons de cinza. **Branco brilha, preto não.** O holo fica só na arte: a borda, a faixa do nome e os textos nunca brilham (`maskWithArt` em `src/services/frame.ts`; o teste `testes/moldura.test.ts` confere). Sem máscara, a arte inteira brilha; com ela, a máscara decide onde.
 3. Adicione a carta em `catalog/cards.json`:
 
 ```json
@@ -252,7 +255,7 @@ As artes das cartas são protegidas por contrato com os artistas: **nenhuma inte
 | **Login e links temporários** | A lista de cartas e as imagens só abrem para quem entrou com o Discord. Cada pessoa recebe a imagem e os textos só das cartas que tem (e das que aparecem no perfil de quem ela visita). O link de cada imagem só funciona para quem o recebeu, dentro da página, e vence em 6 a 12 horas. | `src/web/links.ts`, `src/web/server.ts` |
 | **Só versões reduzidas no site** | O navegador recebe cópias menores (320 e 480 pixels de largura), nunca a carta em tamanho cheio nem a arte original. Elas ficam só na memória da página, sem cópia no disco. | `src/web/imagens.ts` |
 | **Sem "salvar imagem"** | As cartas são desenhadas na página em vez de abertas por um link, e o botão direito, o toque longo e o arrastar ficam desligados em cima delas. | `web/src/media.ts` |
-| **Marca-d'água no Discord** | As mensagens do bot levam uma cópia pequena (240 pixels de largura) com o nome CollectorS uma vez, reto, a 30% da altura a partir da borda de baixo, inclusive nos GIFs. Para subir ou descer a marca, mude `distanceFromBottom`, rode `npm run build` e reinicie o bot (aumente também `watermarkVersion`, para refazer os GIFs). | `src/services/marca.ts` |
+| **Cópia pequena no Discord** | As mensagens do bot levam só uma cópia pequena da carta (240×336), inclusive nos GIFs e nas imagens do Display. Desde 23/12/2026 ela vai **sem marca-d'água escrita**, por decisão do dono (o contrato não exige marca). Ao mudar o tamanho, aumente `watermarkVersion` para refazer os GIFs. | `src/services/marca.ts` |
 | **Artes fora do Git** | As artes originais e as máscaras não entram no histórico do código. | `.gitignore` |
 | **Bloqueio de robôs de IA** | Robôs de IA conhecidos (do ChatGPT, Claude, Gemini, Meta, Perplexity, Common Crawl e outros) recebem **"acesso negado"** ao tentar abrir qualquer parte do site, inclusive as imagens. Funciona com qualquer túnel, até o `trycloudflare`. | `src/web/protecao.ts` (lista `aiBots`) |
 | **robots.txt** | O endereço `/robots.txt` avisa a todos os robôs (de IA e de busca) que eles não podem ler o site. | `src/web/protecao.ts` |
@@ -266,7 +269,7 @@ As artes das cartas são protegidas por contrato com os artistas: **nenhuma inte
 
 **Limites (o que essas proteções não impedem):**
 - **Print e cópia técnica:** quem vê uma carta pode tirar um print, e alguém com conhecimento técnico consegue extrair a versão reduzida da página. Nenhum site consegue impedir isso.
-- No chat do Discord, qualquer pessoa pode salvar a cópia pequena com a marca-d'água.
+- No chat do Discord, qualquer pessoa pode salvar a cópia pequena, e ela não tem marca-d'água.
 - As figurinhas do servidor (`/figurinha`) são imagens enviadas ao Discord e ficam fora destas proteções.
 - As artes originais (`catalog/images/`) não vão para o Git: guarde uma cópia de segurança com `npm run copia`.
 - Um robô que **finge ser um navegador comum** não é reconhecido pelo nome. Para pegar esses, use as proteções do Cloudflare abaixo.
@@ -353,8 +356,9 @@ src/
     efeitos.ts          ★ configuração dos efeitos holográficos (holo-type)
     camadas.ts          peças usadas pelos efeitos do GIF
     render.ts           gera o GIF a partir dos efeitos
-  discord/commands/     /pacote, /colecao, /figurinha, /inventory, /perfil
-  discord/telas.ts      mensagens do /perfil e do /colecao, e quem pode vê-las
+  discord/commands/     /pacote, /colecao, /figurinha, /inventory, /perfil, /banner, /display
+  discord/telas.ts      mensagens do /perfil, /banner, /display e /colecao, e quem pode vê-las
+  discord/alvo.ts       achar a pessoa pela menção ou pelo nome (@usuário), com sugestões
   discord/texto.ts      quebra e corte dos textos, para as embeds terem o mesmo tamanho
   discord/responders/   botões "Abrir inventory", ⭐ favoritar, 📒 ver álbum e 📣 mostrar no canal
   services/
@@ -373,15 +377,18 @@ src/
     favorites.ts        favoritos (marcar/desmarcar e totais)
     albums.ts           arrumação e fundo dos álbuns de cada pessoa
     profile.ts          perfil (banner, foto, mostruário) e busca de pessoas
+    perfil-dados.ts     descrição, fundo da página e busca por @ (sem banco, testável)
+    vitrine.ts          imagens do banner e do Display para o Discord (cartas em cópia pequena)
+    vitrine-desenho.ts  ★ fundos e estampas em SVG para essas imagens (cópia do CSS)
     backgrounds.ts      ★ lista de fundos prontos
     pecas.ts            ★ peças do perfil: forma, cor, moldura, estampa e disposição
     itens.ts            itens de perfil para quem tem todas as cartas
     estreia.ts          data de estreia das cartas
-    trocas.ts           regras das trocas entre pessoas (desligadas no cards.json)
+    trocas.ts           regras das trocas entre pessoas (mesma raridade, duas confirmações, espera de 5 s)
     vistos.ts           o que a pessoa já viu uma vez (convite, cena, dica)
     cartas-especiais.ts entregar e tirar carta especial, zerar e restaurar
     teste-fechado.ts    arquivos da pasta dados-do-teste (período, participantes, cópias)
-    marca.ts            cópia pequena com marca-d'água para o Discord e largura das embeds
+    marca.ts            cópia pequena das cartas para o Discord e largura das embeds
     holo.ts             busca as imagens e guarda o GIF holográfico em cache
     entry-point.ts      mantém o comando de entrada da Activity
   web/
@@ -396,12 +403,13 @@ supabase/
   migrations/           mudanças para projetos que já existem (rodar em ordem)
 web/                    página do inventory / Activity (Vite + TypeScript)
   src/profile.ts        perfil: banner, foto, mostruário e álbuns
-  src/personalizar.ts   tela "Personalizar", com a prévia
+  src/personalizar.ts   tela "Personalizar" (Coleção/Perfil), com a prévia e o editor de álbum
+  src/cor.ts            controle de cor livre (roda, brilho, #rrggbb e R, G, B)
   src/pecas.ts, .css    ★ visual das peças do perfil
   src/foco.ts           teclado e leitor de tela com uma janela aberta
   src/cena.ts, .css     cena de coleção completa
   src/media.ts          carrega e desenha as cartas, sem link para salvar
-  src/album.ts          página do álbum e arrumação (arrastar/tamanho)
+  src/album.ts          página do álbum e o editor em tela cheia (arrastar/tamanho/fundo)
   src/backgrounds.css   ★ visual dos fundos prontos (.bg--<id>)
   src/holo.css          ★ efeitos holográficos (.holo--<nome>)
 ```

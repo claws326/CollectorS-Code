@@ -1,11 +1,11 @@
 import { albumList, albumPage } from "./album";
 import { api, type Album, type AlbumLayout, type Card, type ProfileData, type ProfileSettings, type Rarity } from "./api";
 import { attachWeather, weatherLayer } from "./clima";
-import { openBackgroundPicker, paintBackground } from "./backgrounds";
+import { paintBackground } from "./backgrounds";
 import { attachGyro, cardElement, el, rarityText } from "./card";
 import { pick, t } from "./i18n";
 import { applyAccent, applyPattern, photoElement, titlesOf } from "./pecas";
-import { openCustomize, slotName, slotsOf, type ProfileUpdate, type Slot } from "./personalizar";
+import { openCustomize, pageLayer, slotName, slotsOf, type CustomizeStart, type ProfileUpdate, type Slot } from "./personalizar";
 
 // Página de perfil: banner (some de cima para baixo), foto, o Display (um
 // mostruário com até 3 cartas) e, abaixo, a seção Álbuns (arrumação livre + fundo).
@@ -44,16 +44,28 @@ export function profilePage(options: ProfilePageOptions) {
     options.onChange({ ...data, profile: result.profile });
   };
 
-  const customize = (slot?: Slot) =>
+  const saveAlbum = async (album: Album, body: { layout?: AlbumLayout | null; background?: string | null }) => {
+    const result = await api<{ layout: AlbumLayout; background: string | null }>(`/api/albums/${album.id}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    });
+    options.onChange({ ...data, albums: { ...data.albums, [album.id]: result } });
+  };
+
+  const customize = (start: CustomizeStart = {}) =>
     openCustomize({
+      ...start,
       data,
       albums,
       cardsById,
       raritiesById,
       obtained,
-      slot,
       onSave: async (update) => {
         await saveProfile(update);
+        options.onCustomized();
+      },
+      onSaveAlbum: async (album, layout, background) => {
+        await saveAlbum(album, { layout, background });
         options.onCustomized();
       },
     });
@@ -66,7 +78,7 @@ export function profilePage(options: ProfilePageOptions) {
     el("span", { class: "profile__stats" }, t().cardsCount(ownedCards, totalCards)),
   ]);
   if (data.isMe) {
-    head.append(el("div", { class: "profile__edit" }, el("button", { class: "button", type: "button", onclick: () => customize() }, `🎨 ${t().customize}`)));
+    head.append(el("div", { class: "profile__edit" }, el("button", { class: "button", type: "button", onclick: () => customize({ tab: "display" }) }, `🎨 ${t().customize}`)));
   }
 
   // ---------------------------------------------------------------- Álbuns
@@ -75,13 +87,6 @@ export function profilePage(options: ProfilePageOptions) {
   if (openAlbum) {
     const album = openAlbum;
     const saved = data.albums[album.id];
-    const saveAlbum = async (body: { layout?: AlbumLayout | null; background?: string | null }) => {
-      const result = await api<{ layout: AlbumLayout; background: string | null }>(`/api/albums/${album.id}`, {
-        method: "PUT",
-        body: JSON.stringify(body),
-      });
-      options.onChange({ ...data, albums: { ...data.albums, [album.id]: result } });
-    };
     albumsContent = albumPage({
       album,
       cardsById,
@@ -89,19 +94,10 @@ export function profilePage(options: ProfilePageOptions) {
       owned,
       saved: saved?.layout,
       background: saved?.background ?? null,
-      editable: data.isMe,
       highlight: options.highlight,
       reward: rewardView(album, data, saveProfile, options.onWatch),
       onBack: () => options.onOpenAlbum(undefined),
       onOpenCard: options.onOpenCard,
-      onSave: (layout) => saveAlbum({ layout }),
-      onEditBackground: () =>
-        openBackgroundPicker({
-          title: t().albumBackground(pick(album.title, album.titleEn)),
-          value: saved?.background ?? null,
-          noneLabel: t().defaultOption,
-          onPick: (value) => saveAlbum({ background: value }),
-        }),
     });
   } else {
     albumsContent = albumList(
@@ -116,7 +112,8 @@ export function profilePage(options: ProfilePageOptions) {
   stopShowcaseGyro = () => undefined;
   const page = el(
     "section",
-    { class: "profile" },
+    { class: `profile ${data.profile.pageBackground ? "has-fundo" : ""}` },
+    pageLayer(data.profile.pageBackground),
     banner,
     head,
     el(
@@ -128,14 +125,21 @@ export function profilePage(options: ProfilePageOptions) {
         cardsById,
         raritiesById,
         onOpenCard: options.onOpenCard,
-        onEditSlot: data.isMe ? customize : undefined,
+        onEditSlot: data.isMe ? (slot) => customize({ tab: "display", slot }) : undefined,
         onCenter: (card) => (stopShowcaseGyro = attachGyro(card)),
       }),
     ),
     el(
       "section",
       { class: "display", id: "albuns" },
-      el("div", { class: "display__head" }, el("h2", {}, t().albumsSection)),
+      el(
+        "div",
+        { class: "display__head" },
+        el("h2", {}, t().albumsSection),
+        data.isMe && albums.length
+          ? el("button", { class: "button", type: "button", onclick: () => customize({ tab: "albuns" }) }, `🎨 ${t().customizeAlbum}`)
+          : null,
+      ),
       albumsContent,
     ),
   );
@@ -158,6 +162,8 @@ export function profileHead(data: ProfileData, albums: Album[], extra: (HTMLElem
         el("h1", {}, user.name),
         title ? el("span", { class: "profile__title" }, `🏅 ${pick(title.name, title.nameEn)}`) : null,
         user.username ? el("span", { class: "muted" }, `@${user.username}`) : null,
+        // Texto da pessoa: vai como texto (textContent), nunca como HTML.
+        profile.bio?.trim() ? el("p", { class: "profile__bio" }, profile.bio.trim()) : null,
         ...extra,
       ),
     ),
@@ -184,7 +190,7 @@ function rewardView(album: Album, data: ProfileData, saveProfile: (update: { tit
     "div",
     { class: `reward ${earned ? "is-earned" : ""}` },
     reward.weather
-      ? el("div", { class: "reward__preview", ariaHidden: "true" }, weatherLayer(reward.weather, 6))
+      ? el("div", { class: "reward__preview", ariaHidden: "true" }, weatherLayer(reward.weather, reward.weatherPieces, 6))
       : el("span", { ariaHidden: "true" }, "🏅"),
     el("div", {}, el("strong", {}, t().rewardTitle), el("p", {}, t().rewardText(pick(reward.name, reward.nameEn), Boolean(reward.weather))), status),
     earned && data.isMe
@@ -252,7 +258,7 @@ export function showcaseStage(data: ProfileData, { albums, cardsById, raritiesBy
     );
   };
 
-  const stage = applyPattern(paintBackground(el("div", { class: "showcase" }), showcase.background), look);
+  const stage = applyPattern(paintBackground(el("div", { class: "showcase" }), showcase.background), look, "estampa-display");
   const visible = slotsOf(layout);
   const slots = visible.map(place).filter((node) => node !== null);
   if (slots.length) stage.append(el("div", { class: `showcase__row showcase__row--${layout}` }, ...slots));
@@ -261,6 +267,6 @@ export function showcaseStage(data: ProfileData, { albums, cardsById, raritiesBy
   // Clima: só com a carta do meio de uma coleção que a pessoa completou.
   const card = cardAt("cardId");
   const album = card ? albums.find((entry) => entry.cards.includes(card.id)) : undefined;
-  if (album?.reward.weather && data.rewards.includes(album.reward.id)) attachWeather(stage, album.reward.weather);
+  if (album?.reward.weather && data.rewards.includes(album.reward.id)) attachWeather(stage, album.reward.weather, album.reward.weatherPieces);
   return stage;
 }

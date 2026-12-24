@@ -78,10 +78,6 @@
 .estampa--lascas {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' fill='%23fff'%3E%3Cpath d='M10 12L30 4L24 30Z'/%3E%3Cpath d='M58 16L88 30L66 40Z' opacity='.6'/%3E%3Cpath d='M20 56L40 66L16 88Z' opacity='.7'/%3E%3Cpath d='M62 66L84 60L78 92Z'/%3E%3C/svg%3E") 0 0 / 100px 100px;
 }
-.estampa--constelacao {
-  opacity: 0.45;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='120' fill='%23fff'%3E%3Cpath d='M16 24L54 44L92 22L138 52M54 44L70 94L120 100' fill='none' stroke='%23fff' stroke-width='1.2' opacity='.7'/%3E%3Ccircle cx='16' cy='24' r='3'/%3E%3Ccircle cx='54' cy='44' r='4'/%3E%3Ccircle cx='92' cy='22' r='3'/%3E%3Ccircle cx='138' cy='52' r='4'/%3E%3Ccircle cx='70' cy='94' r='3'/%3E%3Ccircle cx='120' cy='100' r='3'/%3E%3C/svg%3E") 0 0 / 160px 120px;
-}
 
 /* ---------- Disposição do mostruário ---------- */
 .showcase__row--lado .showcase__slot {
@@ -146,7 +142,7 @@
 }
 .custom__side {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
   min-height: 0;
 }
 .custom__side h2 {
@@ -329,4 +325,188 @@
     font-size: 13px;
     white-space: nowrap;
   }
+}
+
+/* ---------- Fundo da página inteira do perfil ---------- */
+.profile.has-fundo,
+.custom__profile {
+  isolation: isolate;
+}
+.custom__profile {
+  position: relative;
+}
+/* De ponta a ponta, como o banner; fica atrás de tudo do perfil. */
+.profile__fundo {
+  position: absolute;
+  inset: 0 calc(50% - 50vw);
+  z-index: -1;
+  pointer-events: none;
+}
+.custom__profile .profile__fundo {
+  inset: 0;
+}
+
+/* ---------- Descrição do perfil ---------- */
+.profile__bio {
+  max-width: 60ch;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+/* ---------- Menu de dois níveis (Coleção / Perfil e as abas de cada um) ---------- */
+.custom__tabs--sub {
+  padding-top: 10px;
+  background: var(--panel);
+}
+.custom__tabs--sub .custom__tab {
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+.custom__panel h4 {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---------- Forma da foto em ícone (mostra a moldura escolhida) ---------- */
+.picker__swatch--icon {
+  justify-items: center;
+  padding: 8px;
+}
+.forma-icone {
+  display: block;
+  width: 44px;
+  height: 44px;
+}
+.forma-icone svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* ---------- Coleção → Álbuns ---------- */
+.custom__albums {
+  display: grid;
+  gap: 8px;
+}
+.custom__album {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.custom__album:hover,
+.custom__album:focus-visible {
+  border-color: var(--destaque, var(--accent));
+}
+/* Álbum aberto em tela cheia para arrumar. */
+.overlay--album-editor {
+  place-items: stretch;
+  align-content: start;
+  background: var(--bg);
+}
+.overlay--album-editor .album-view {
+  width: min(1100px, 100%);
+  margin: 0 auto;
+}
+
+/* ---------- Perfil → Descrição ---------- */
+.custom__bio {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.custom__bio-count {
+  justify-self: end;
+  font-size: 12px;
+}
+
+/* ---------- Cor livre: roda de cores, brilho, código e R, G, B ---------- */
+.cor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+/* Matiz em volta, branco no centro; o brilho escurece por cima. */
+.cor__roda {
+  --brilho: 0;
+  position: relative;
+  flex: none;
+  width: 150px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, #fff, transparent),
+    conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+  cursor: crosshair;
+  touch-action: none;
+}
+.cor__roda::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #000;
+  opacity: var(--brilho);
+  pointer-events: none;
+}
+.cor__roda:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+}
+.cor__marcador {
+  position: absolute;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #000, 0 1px 4px rgba(0, 0, 0, 0.5);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.cor__campos {
+  display: grid;
+  flex: 1 1 180px;
+  gap: 10px;
+}
+.cor__linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.cor__linha label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cor__brilho {
+  flex: 1 1 100px;
+}
+.cor__amostra {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.cor__rgb {
+  width: 140px;
 }

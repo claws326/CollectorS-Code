@@ -52,7 +52,14 @@ export type Album = {
   /** Cartas do álbum, na ordem das vagas. Vagas além delas ficam "Em breve". */
   cards: string[];
   /** Prêmio de quem completa: um título e, em alguns álbuns, um clima para o mostruário. */
-  reward: { id: string; name: string; nameEn: string; weather: Weather | null };
+  reward: {
+    id: string;
+    name: string;
+    nameEn: string;
+    weather: Weather | null;
+    /** Imagens que caem no clima (arquivos em /clima/). Vazio = os emojis de sempre. */
+    weatherPieces: string[];
+  };
 };
 
 /** Climas do mostruário (visual em clima.css). */
@@ -67,13 +74,29 @@ export type Progress = {
   item: ProfileItem | null;
 };
 
-/** Item de perfil. value: o fundo ("preset:<id>") ou a moldura da foto. */
-export type ProfileItem = { id: string; kind: "fundo" | "moldura"; value: string; name: string; nameEn: string };
+/** Item de perfil: um fundo de prêmio ("preset:<id>"). */
+export type ProfileItem = { id: string; kind: "fundo"; value: string; name: string; nameEn: string };
 
 /** Quem está do outro lado da troca. O ID não vem. */
 export type TradePerson = { name: string; username: string | null };
 
-type TradeSides = { id: number; code: string | null; status: "aberta" | "proposta" | "recusada"; expiresAt: string; give: Card | null; get: Card | null; other: TradePerson | null };
+type TradeSides = {
+  id: number;
+  code: string | null;
+  status: "aberta" | "proposta" | "recusada";
+  expiresAt: string;
+  /** Número da proposta: vai junto na confirmação (se mudou, o servidor recusa). */
+  proposal: number;
+  give: Card | null;
+  get: Card | null;
+  other: TradePerson | null;
+  /** Esta pessoa já confirmou (o lado dela fica verde). */
+  myOk: boolean;
+  /** A outra pessoa já confirmou. */
+  theirOk: boolean;
+  /** Os dois confirmaram: milissegundos até a troca acontecer. null = ainda falta alguém. */
+  msLeft: number | null;
+};
 
 /** Tela de trocas. on: false = a pessoa ainda não ligou. barrier: por que não pode trocar agora. */
 export type Trades = { perDay: number; minPacks: number; minDays: number } & (
@@ -81,7 +104,7 @@ export type Trades = { perDay: number; minPacks: number; minDays: number } & (
   | {
       on: true;
       barrier: "OFF" | "NEW_ACCOUNT" | "LIMIT" | null;
-      offer: (TradeSides & { proposal: number }) | null;
+      offer: TradeSides | null;
       proposal: TradeSides | null;
       /** Resultados que a pessoa ainda não viu. */
       results: { done: boolean; get: Card | null; other: TradePerson | null }[];
@@ -136,10 +159,13 @@ export type Catalog = {
 };
 
 export type PieceKind = "forma" | "destaque" | "moldura" | "estampa" | "disposicao";
-export type Look = Record<PieceKind, string | null>;
+/** Onde cada peça vai. "estampa" é a do banner e "estampa-display" a do Display. */
+export type LookKey = PieceKind | "estampa-display";
+/** "destaque" aceita também uma cor livre ("#rrggbb"). */
+export type Look = Record<LookKey, string | null>;
 
-/** Peça para personalizar o perfil (visual em pecas.css). cards, everyRarity e reward: o que falta para liberar. */
-export type Piece = { kind: PieceKind; id: string; name: string; nameEn: string; color?: string; cards?: number; everyRarity?: boolean; reward?: string };
+/** Peça para personalizar o perfil (visual em pecas.css). cards e reward: o que falta para liberar. */
+export type Piece = { kind: PieceKind; id: string; name: string; nameEn: string; color?: string; cards?: number; reward?: string };
 /** Prêmio de título que não vem de álbum. */
 export type TitleReward = { id: string; name: string; nameEn: string };
 
@@ -154,6 +180,10 @@ export type ProfileSettings = {
   title: string | null;
   /** Peças escolhidas (null = padrão). */
   look: Look;
+  /** Fundo atrás da página inteira do perfil (null = padrão). */
+  pageBackground: string | null;
+  /** Descrição do perfil, até 100 caracteres. */
+  bio: string | null;
 };
 
 export type PublicUser = { id: string; name: string; username: string | null; avatar: string };

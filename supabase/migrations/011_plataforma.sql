@@ -1126,3 +1126,5 @@ to service_role;
 notify pgrst, 'reload schema';
 
 commit;
+
+--comentario importante: não mexer em nada depois do commit, porque o Supabase não vê as mudanças. Se precisar mudar, rodar tudo de novo.

@@ -1,5 +1,6 @@
 import { env } from "../env.js";
 import { isMissing, NotReadyError } from "./banco.js";
+import { backgroundPresets } from "./backgrounds.js";
 import { earnedPieces, testReward } from "./pecas.js";
 import type { Backup } from "./teste-fechado.js";
 import { supabase } from "./supabase.js";
@@ -44,7 +45,8 @@ export async function resetCollections(options: { keep: string[]; apply: boolean
     p_keep: options.keep,
     p_apply: options.apply,
     p_expected_cards: options.expectedCards,
-    p_earned: earnedPieces,
+    // Os fundos de prêmio também: o fundo da página fica na coluna look, junto das peças.
+    p_earned: [...earnedPieces, ...backgroundPresets.filter((preset) => preset.id.startsWith("premio-")).map((preset) => `preset:${preset.id}`)],
   });
   if (error) throw isMissing(error) ? new NotReadyError() : error;
   return (Array.isArray(data) ? data[0] : data) as ResetCounts;

@@ -8,7 +8,7 @@ import type { Focus, FrameStyle, ParsedCard } from "./catalog-schema.js";
 export const cardWidth = 630;
 export const cardHeight = 882;
 /** Mude ao alterar o desenho da moldura: força todas as cartas a serem montadas de novo. */
-const frameVersion = 12;
+const frameVersion = 13;
 
 const font = "Segoe UI, DejaVu Sans, Arial, sans-serif";
 
@@ -174,13 +174,22 @@ function stripSvg(card: FrameInput) {
   </g>`;
 }
 
-/** Na máscara, a faixa brilha como a borda; o texto não, para continuar legível. */
-function stripMaskSvg(card: FrameInput) {
+/**
+ * Máscara do holo: branco = brilha, preto = não brilha. O holo fica só na arte:
+ * a borda, a faixa com o nome e os textos ficam sempre pretos (sem brilho).
+ */
+function maskWithArt(box: Box) {
+  return svg(`
+  <rect width="${cardWidth}" height="${cardHeight}" fill="#000"/>
+  <rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="${box.r}" fill="#fff"/>`);
+}
+
+/** Na máscara, a faixa do nome (que fica por cima da arte) não brilha. */
+function stripMaskSvg() {
   return `
   <defs><clipPath id="sash-mask-clip">${innerClip}</clipPath></defs>
   <g clip-path="url(#sash-mask-clip)">
-    ${sashPolygon("#fff")}
-    ${sashText(card, `fill="#000" stroke="#000" stroke-width="2.5"`)}
+    ${sashPolygon("#000")}
   </g>`;
 }
 
@@ -225,14 +234,9 @@ function classicLayers(card: FrameInput) {
   ${lines.map((line, index) => `<text x="74" y="${646 + index * 32}" font-family="${font}" font-size="22" fill="#c9c6dd">${escapeXml(line)}</text>`).join("")}
   ${footer(card, cardHeight - 44)}`);
 
-  // Máscara: a borda brilha; textos e caixa de descrição não.
-  const maskBase = svg(`
-  <rect width="${cardWidth}" height="${cardHeight}" fill="#000"/>
-  <rect width="${cardWidth}" height="${cardHeight}" rx="34" fill="#fff"/>
-  <rect x="22" y="22" width="${cardWidth - 44}" height="${cardHeight - 44}" rx="22" fill="#000"/>
-  <rect x="${art.x - 2}" y="${art.y - 2}" width="${art.w + 4}" height="${art.h + 4}" rx="${art.r + 2}" fill="#8a8a8a"/>
-  <rect x="${art.x}" y="${art.y}" width="${art.w}" height="${art.h}" rx="${art.r}" fill="#000"/>`);
-  const maskOverlay = svg(stripMaskSvg(card));
+  // Máscara: só a janela da arte brilha; borda, textos e caixa de descrição não.
+  const maskBase = maskWithArt(art);
+  const maskOverlay = svg(stripMaskSvg());
 
   return { art, base, overlay, maskBase, maskOverlay };
 }
@@ -280,17 +284,15 @@ function fullArtLayers(card: FrameInput) {
   }
   ${footer(card, cardHeight - 40)}`);
 
-  const maskBase = svg(`
-  <rect width="${cardWidth}" height="${cardHeight}" fill="#000"/>
-  <rect width="${cardWidth}" height="${cardHeight}" rx="34" fill="#fff"/>
-  <rect x="22" y="22" width="${cardWidth - 44}" height="${cardHeight - 44}" rx="22" fill="#000"/>`);
+  // Máscara: a arte brilha (dentro da borda); a borda não.
+  const maskBase = maskWithArt(art);
 
   // Sem brilho atrás do nome, da descrição e do rodapé, para o texto continuar legível.
   const maskOverlay = svg(`
   <rect x="22" y="22" width="${cardWidth - 44}" height="100" fill="#000"/>
   ${lines.length ? `<rect x="40" y="${panelY}" width="${cardWidth - 80}" height="${panelHeight}" rx="16" fill="#000"/>` : ""}
   <rect x="22" y="${cardHeight - 22 - 52}" width="${cardWidth - 44}" height="52" fill="#000"/>
-  ${stripMaskSvg(card)}`);
+  ${stripMaskSvg()}`);
 
   return { art, base, overlay, maskBase, maskOverlay };
 }
@@ -335,18 +337,13 @@ async function renderBorderCard(card: FrameInput, art: Buffer, mask: Buffer | nu
     .png()
     .toBuffer();
 
-  // Máscara: a borda brilha; dentro, vale a máscara da arte, com o mesmo recorte.
+  // Máscara: a borda não brilha; dentro, a arte inteira brilha ou, se o artista mandou máscara, vale ela, com o mesmo recorte.
   const maskComposites: OverlayOptions[] = mask
     ? [{ input: await cropTo(mask, region, box, true), left: box.x, top: box.y }]
     : [];
 
-  const maskImage = await sharp(
-    svg(`
-  <rect width="${cardWidth}" height="${cardHeight}" fill="#000"/>
-  <rect width="${cardWidth}" height="${cardHeight}" rx="34" fill="#fff"/>
-  <rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="${box.r}" fill="#000"/>`),
-  )
-    .composite([...maskComposites, { input: svg(stripMaskSvg(card)), left: 0, top: 0 }])
+  const maskImage = await sharp(maskWithArt(box))
+    .composite([...maskComposites, { input: svg(stripMaskSvg()), left: 0, top: 0 }])
     .flatten({ background: "#000000" })
     .greyscale()
     .png()

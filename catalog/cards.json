@@ -1,5 +1,6 @@
 {
   "pointsPerCard": 10,
+  "trades": { "enabled": true },
   "rarities": [
     { "id": "comum", "name": "Comum", "name-en": "Common", "symbol": "◆", "color": "#a3a3a3", "chance": 50, "holo": true },
     { "id": "incomum", "name": "Incomum", "name-en": "Uncommon", "symbol": "◆◆", "color": "#03C04A", "chance": 25, "holo": true },
@@ -25,12 +26,12 @@
     {
       "id": "carta-001",
       "test": true,
-      "name": "Jabbleblashe",
-      "rarity": "epica",
-      "image": "JabbleCard.png",
-      "mask": "JabbleCard.mask.png",
-      "holo-type":"glitch",
-      "description": "Uma frenesi açucarado voraz com sabores desenfreados, mas apesar do que parece uma mordida dessa sobremesa não é nada doce.",
+      "name": "Oblivix",
+      "rarity": "lendaria"  ,
+      "image": "Oblivix01-01.jpg",
+      "mask": "Oblivix01-01.mask.png",
+      "holo-type":"arco-iris suave",
+      "description": "Um andarilho de passado misterioso e história duvidosa, dizem que até hoje observam toda Sonaria",
       "description-en": "A ravenous sugary frenzy of unbridled flavors, but despite how it looks, a bite of this dessert is anything but sweet.",
       "collection": "Candy Gacha #1",
       "artist": "Fray"
